@@ -288,12 +288,8 @@ export class InfoTemNccService {
     size: number,
     filters?: Record<string, string>,
   ): Observable<DeliveryNotificationPage> {
-    // Mặc định đơn mới nhất lên đầu (sort theo createdAt giảm dần, id phụ)
-    let params = new HttpParams()
-      .set("page", page)
-      .set("size", size)
-      .append("sort", "createdAt,desc")
-      .append("sort", "id,desc");
+    // Không truyền sort — để BE tự sắp xếp mặc định
+    let params = new HttpParams().set("page", page).set("size", size);
 
     // Gắn filter params theo JHipster Criteria format
     if (filters) {

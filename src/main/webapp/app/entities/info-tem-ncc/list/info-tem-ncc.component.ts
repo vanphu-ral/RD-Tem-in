@@ -332,13 +332,8 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
       .getDeliveryNotifications(this.pageIndex, this.pageSize, filters)
       .subscribe({
         next: ({ items, total }) => {
-          // Sắp xếp lại phía FE phòng khi backend bỏ qua tham số sort
-          this.dataSource.data = [...items]
-            .sort(
-              (a, b) =>
-                this.createdTime(b) - this.createdTime(a) || b.id - a.id,
-            )
-            .map((dto) => this.mapDelivery(dto));
+          // Giữ nguyên thứ tự BE trả về
+          this.dataSource.data = items.map((dto) => this.mapDelivery(dto));
           this.totalItems = total;
           this.isLoading = false;
           this.expandedDeliveryIds.clear();
@@ -869,12 +864,6 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
         row.assignee = result.assignee;
         this.saveReceiving(row);
       });
-  }
-
-  /** createdAt → ms (không có / sai định dạng → 0) */
-  private createdTime(dto: DeliveryNotificationDto): number {
-    const t = new Date(toText(dto.createdAt)).getTime();
-    return Number.isNaN(t) ? 0 : t;
   }
 
   private mapDelivery(dto: DeliveryNotificationDto): DeliveryNoticeItem {
