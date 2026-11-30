@@ -142,6 +142,8 @@ export interface DeliveryNoticeItem {
   invoiceNumber: string;
   contractCode: string;
   vendorName: string;
+  /** Đầu mối mua hàng */
+  employee: string;
   vehicleNumber: string;
   /** Loại thông báo (type), VD "Transport" */
   type: string;
@@ -168,6 +170,7 @@ export interface FilterValues {
   invoiceNumber: string;
   contractCode: string;
   vendorName: string;
+  employee: string;
   vehicleNumber: string;
   /** Ngày nhập (yyyy-MM-dd, từ input type="date"); rỗng = không lọc */
   importDate: string;
@@ -222,6 +225,7 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
     "invoiceNumber",
     "contractCode",
     "vendorName",
+    "employee",
     "vehicleNumber",
     "type",
     "noticeDate",
@@ -253,6 +257,7 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
     invoiceNumber: "",
     contractCode: "",
     vendorName: "",
+    employee: "",
     vehicleNumber: "",
     importDate: "",
     poCount: "",
@@ -881,6 +886,7 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
       invoiceNumber: dto.invoiceNumber ?? "",
       contractCode: dto.contractCode ?? "",
       vendorName: dto.vendorName ?? "",
+      employee: toText(dto.employee),
       vehicleNumber: dto.contNo ?? "",
       type: toText(dto.type),
       noticeDate: toText(dto.noticeDate),
@@ -897,8 +903,8 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
   }
   /**
    * Map FE filterValues → query params của GET /delivery-notifications (tham số rời).
-   * Chuỗi (deliveryNotificationCode, invoiceNumber, contractCode, vendorName, contNo,
-   * status, source): BE lọc "chứa" không phân biệt hoa thường;
+   * Chuỗi (deliveryNotificationCode, invoiceNumber, contractCode, vendorName, employee,
+   * contNo, status, source): BE lọc "chứa" không phân biệt hoa thường;
    * importDate → entryDateFrom/entryDateTo (khoảng trong ngày);
    * poCount → numberOfPo, materialQuantity → numberOfItem: bằng đúng giá trị (số nguyên).
    */
@@ -917,6 +923,7 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
     addText("invoiceNumber", f.invoiceNumber);
     addText("contractCode", f.contractCode);
     addText("vendorName", f.vendorName);
+    addText("employee", f.employee);
     addText("contNo", f.vehicleNumber);
     addText("source", f.source);
 

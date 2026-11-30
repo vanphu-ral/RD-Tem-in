@@ -89,19 +89,22 @@
       width: 96px;
     }
     &.mat-column-deliveryNotice {
-      width: 7.5%;
-    }
-    &.mat-column-importDate {
-      width: 6.5%;
-    }
-    &.mat-column-invoiceNumber {
-      width: 6.5%;
-    }
-    &.mat-column-contractCode {
       width: 7%;
     }
+    &.mat-column-importDate {
+      width: 6%;
+    }
+    &.mat-column-invoiceNumber {
+      width: 6%;
+    }
+    &.mat-column-contractCode {
+      width: 6.5%;
+    }
     &.mat-column-vendorName {
-      width: 9%;
+      width: 8%;
+    }
+    &.mat-column-employee {
+      width: 5.5%;
     }
     &.mat-column-vehicleNumber {
       width: 5.5%;
@@ -110,7 +113,7 @@
       width: 4%;
     }
     &.mat-column-noticeDate {
-      width: 5%;
+      width: 4.5%;
     }
     &.mat-column-factory {
       width: 4.5%;
@@ -122,16 +125,16 @@
       width: 4.5%;
     }
     &.mat-column-receivingStation {
-      width: 9%;
+      width: 8%;
     }
     &.mat-column-assignee {
-      width: 6%;
+      width: 5.5%;
     }
     &.mat-column-source {
       width: 4.5%;
     }
     &.mat-column-status {
-      width: 6%;
+      width: 5.5%;
     }
   }
 
@@ -189,7 +192,11 @@
   gap: 4px;
   padding: 8px 0 6px;
 
+  // Vùng tiêu đề luôn cao đủ 2 dòng → ô tìm kiếm bên dưới thẳng hàng dù tiêu đề 1 hay 2 dòng
   > span {
+    display: flex;
+    align-items: center;
+    min-height: calc(2 * 1.25em);
     white-space: normal;
     line-height: 1.25;
     font-weight: 600;

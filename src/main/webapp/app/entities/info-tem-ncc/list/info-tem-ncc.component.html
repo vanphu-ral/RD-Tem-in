@@ -179,6 +179,27 @@
         </td>
       </ng-container>
 
+      <!-- Đầu mối mua hàng -->
+      <ng-container matColumnDef="employee">
+        <th
+          mat-header-cell
+          *matHeaderCellDef
+          jhiResizableColumn="employee"
+          resizeStorageKey="info-tem-ncc-list"
+        >
+          <div class="th-wrap">
+            <span mat-sort-header="employee">Đầu mối mua hàng</span>
+            <input
+              class="col-filter"
+              [(ngModel)]="filterValues.employee"
+              (ngModelChange)="applyFilter()"
+              placeholder="Tìm kiếm..."
+            />
+          </div>
+        </th>
+        <td mat-cell *matCellDef="let row">{{ row.employee }}</td>
+      </ng-container>
+
       <!-- Số xe -->
       <ng-container matColumnDef="vehicleNumber">
         <th
@@ -331,7 +352,6 @@
                 [value]="s.code"
                 [title]="s.name"
               >
-                <span class="station-code">{{ s.code }}</span>
                 <span class="station-name">{{ s.shortName }}</span>
               </mat-option>
             </mat-autocomplete>
@@ -776,6 +796,13 @@
           />
         </div>
         <div class="filter-field">
+          <label>Đầu mối mua hàng</label>
+          <input
+            [(ngModel)]="filterValues.employee"
+            placeholder="Tìm theo đầu mối mua hàng"
+          />
+        </div>
+        <div class="filter-field">
           <label>Trạng thái</label>
           <select class="status-filter" [(ngModel)]="filterValues.status">
             <option value="">Tất cả</option>
@@ -822,6 +849,9 @@
           <strong>{{ row.deliveryNotice }}</strong>
         </div>
         <div class="delivery-vendor">{{ row.vendorName }}</div>
+        <div class="delivery-date" *ngIf="row.employee">
+          Đầu mối mua hàng: {{ row.employee }}
+        </div>
         <div class="delivery-date">{{ formatDisplayDate(row.importDate) }}</div>
         <div class="delivery-receiving">
           <div class="delivery-receiving-text">

@@ -39,10 +39,12 @@ export interface DeliveryNotificationDto {
   factory?: string | null;
   /** Số lần đã gửi SAP của đơn — FE tăng 1 sau mỗi lần gửi thành công */
   numberOfSapSubmissions?: number | null;
-  /** Khu vực xe đang ở — tên location (WarehouseDB) */
+  /** Trạm tiếp nhận — mã trạm (receiving-station.util) */
   receivingStation?: string | null;
   /** Người tiếp nhận */
   assignee?: string | null;
+  /** Đầu mối mua hàng */
+  employee?: string | null;
   deletedAt: string | null;
   deletedBy: string | null;
   createdBy: string | null;
