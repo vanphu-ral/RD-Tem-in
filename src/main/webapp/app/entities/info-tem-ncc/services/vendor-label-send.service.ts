@@ -112,6 +112,8 @@ export interface SapGatewayItem {
   deliveryDate: string;
   /** Các trường dưới lấy từ dòng Smart tương ứng (cùng docEntry + itemCode); không có → null */
   poSmart: string | null;
+  /** Số dòng PO trên SAP do Smart gửi */
+  poLineItem: string | null;
   prNumber: string | null;
   contractNo: string | null;
   invoiceSmartNo: string | null;
@@ -815,6 +817,7 @@ export class VendorLabelSendService {
           quantitySend: sumQty(lotBoxes),
           deliveryDate,
           poSmart: toText(smart.poSmart) || null,
+          poLineItem: toText(smart.poLineItem) || null,
           prNumber: toText(smart.prNumber) || null,
           contractNo: toText(smart.contractNo) || null,
           invoiceSmartNo: toText(smart.invoiceSmartNo) || null,

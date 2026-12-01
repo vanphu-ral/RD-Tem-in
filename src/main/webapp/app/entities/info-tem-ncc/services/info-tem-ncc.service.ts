@@ -200,6 +200,8 @@ export interface SapPor1R1Dto {
   deliveryTurn?: number | null;
   deliveryScheduleNo?: string | null;
   deliveryLineId?: string | null;
+  /** Số dòng PO trên SAP do Smart gửi — dùng làm lineNum khi gửi SAP */
+  poLineItem?: string | null;
   timeEdd?: string | null;
   timeEtd?: string | null;
   timeEta?: string | null;
