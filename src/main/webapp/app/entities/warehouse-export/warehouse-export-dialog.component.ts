@@ -3980,6 +3980,7 @@ export class WarehouseExportDialogComponent
     if (!split) {
       return;
     }
+    const itemName = this.findItems(parent.materialCode)[0]?.materialName;
     this.accountService
       .identity()
       .pipe(
@@ -4005,6 +4006,8 @@ export class WarehouseExportDialogComponent
                 lot: child.lot || parent.lot || null,
                 partNumber: child.partNumber ?? parent.partNumber ?? null,
                 sapCode: parent.materialCode || null,
+                // Tên vật tư theo lệnh chuyển kho (như in trên tem), không có → giữ tên từ tồn PanaCIM
+                ...(itemName ? { spMaterialName: itemName } : {}),
                 locationOverride: split.location || null,
               },
             }),

@@ -51,6 +51,18 @@ import { HttpErrorResponse } from "@angular/common/http";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import { downloadVendorImportSampleExcel } from "../../shared/import-sample.util";
 import {
+  parseMauImportReelCsvContent,
+  parseMauImportReelExcelArrayBuffer,
+  toVendorImportedReelEntry,
+  VendorReelLogImportRow,
+  VendorReelLogParseResult,
+} from "app/entities/generate-tem-in/receiving-supplies/vendor-reel-log-import.util";
+import {
+  ImportBoxPreviewData,
+  ImportBoxPreviewDialogComponent,
+  ImportBoxPreviewRow,
+} from "../import-box-preview-dialog/import-box-preview-dialog.component";
+import {
   isVendorQrFieldMapped,
   normalizeVendorDateToYyyyMmDd,
   parseVendorQrByMappingConfig,
@@ -213,6 +225,19 @@ interface ParentItem {
   poCode?: string;
 }
 
+/** Chế độ import: kết quả lưu từng thùng báo qua callback (không toast / âm thanh) */
+interface BoxImportCtx {
+  onResult: (ok: boolean, message?: string) => void;
+}
+
+/** 1 dòng file import đã tách trường — dòng "new" sẽ lưu qua submitBoxFields */
+interface ImportBoxCandidate {
+  preview: ImportBoxPreviewRow;
+  fieldMap: Record<string, string>;
+  rawCode: string;
+  isMapped: (key: string) => boolean;
+}
+
 /** Local copy — tránh eslint any từ type-import */
 interface ScenarioOption {
   id: number;
@@ -240,6 +265,8 @@ export class ScanImportDialogComponent
   locationInputRef?: ElementRef<HTMLInputElement>;
   @ViewChild("importFileInput")
   importFileInput?: ElementRef<HTMLInputElement>;
+  @ViewChild("scenarioInputRef")
+  scenarioInputRef?: ElementRef<HTMLInputElement>;
 
   readonly data: ScanImportDialogData;
 
@@ -280,6 +307,8 @@ export class ScanImportDialogComponent
 
   selectedFileName = "";
   isDragging = false;
+  /** Đang lưu các thùng từ file import (null = không import) */
+  importProgress: { done: number; total: number } | null = null;
 
   /** Mobile — Chi tiết thông tin */
   mobileInfoStep: MobileInfoStep = "scan";
@@ -347,7 +376,6 @@ export class ScanImportDialogComponent
   private lastInfoBoxes: VendorLabelInfoDto[] = [];
   /** Part number lấy từ OITM theo mã SAP (key = sapCode) */
   private partsBySapCode = new Map<string, string[]>();
-  private selectedFile: File | null = null;
   private expandedPalletIds = new Set<string>();
   private expandedLotIds = new Set<string>();
   private readonly mobileBreakpoint = 768;
@@ -872,12 +900,24 @@ export class ScanImportDialogComponent
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.selectedFile = input.files?.[0] ?? null;
-    this.selectedFileName = this.selectedFile?.name ?? "";
+    const file = input.files?.[0];
+    // Cho phép chọn lại cùng file
+    input.value = "";
+    if (file) {
+      this.importFile(file);
+    }
   }
 
   openImportFilePicker(): void {
+    if (this.importProgress !== null || !this.checkScenarioForImport()) {
+      return;
+    }
     this.importFileInput?.nativeElement?.click();
+  }
+
+  /** Ô kịch bản scan đang trống → báo ngay dưới ô */
+  get scenarioMissing(): boolean {
+    return !toText(this.scenarioCodeValue);
   }
 
   downloadTemplate(): void {
@@ -897,8 +937,10 @@ export class ScanImportDialogComponent
   onDrop(event: DragEvent): void {
     event.preventDefault();
     this.isDragging = false;
-    this.selectedFile = event.dataTransfer?.files?.[0] ?? null;
-    this.selectedFileName = this.selectedFile?.name ?? "";
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.importFile(file);
+    }
   }
 
   onCancel(): void {
@@ -1633,8 +1675,37 @@ export class ScanImportDialogComponent
     }
 
     const fieldMap = parseVendorQrByMappingConfig(rawCode, mappingConfig);
+    this.submitBoxFields(
+      fieldMap,
+      rawCode,
+      (key) => isVendorQrFieldMapped(mappingConfig, key),
+      deliveryNotificationId,
+    );
+  }
+
+  /**
+   * Lưu 1 thùng từ các trường đã tách (QR theo kịch bản / cột file import):
+   * đối chiếu vật tư trong đơn → phân bổ PO → POST vendor-label-infos.
+   * Có importCtx → chế độ import: không toast / âm thanh từng thùng, luôn là thùng lẻ,
+   * kết quả báo qua importCtx.onResult.
+   */
+  private submitBoxFields(
+    fieldMap: Record<string, string>,
+    rawCode: string,
+    isMapped: (key: string) => boolean,
+    deliveryNotificationId: number,
+    importCtx?: BoxImportCtx,
+  ): void {
+    const reject = (message: string): void => {
+      if (importCtx) {
+        importCtx.onResult(false, message);
+        return;
+      }
+      this.notificationService.warning(message);
+      playScanSound(false);
+    };
     const mapped = (key: string, ...aliases: string[]): string => {
-      if (!isVendorQrFieldMapped(mappingConfig, key)) {
+      if (!isMapped(key)) {
         return "";
       }
       return this.firstNonEmpty(
@@ -1655,25 +1726,18 @@ export class ScanImportDialogComponent
 
     const reelId = toText(fieldMap["reelId"]);
     if (!reelId) {
-      this.notificationService.warning(
-        "Không tách được ReelID từ mã vừa quét.",
-      );
-      playScanSound(false);
+      reject("Không tách được ReelID từ mã vừa quét.");
       return;
     }
     if (this.usedReelIds.has(reelId)) {
-      this.notificationService.warning(
-        `ReelID "${reelId}" đã được scan trước đó.`,
-      );
-      playScanSound(false);
+      reject(`ReelID "${reelId}" đã được scan trước đó.`);
       return;
     }
     const quantity = Number(fieldMap["initialQuantity"]) || 0;
     if (quantity <= 0) {
-      this.notificationService.warning(
+      reject(
         `Số lượng không hợp lệ (${quantity}) — mã "${reelId}" không được lưu.`,
       );
-      playScanSound(false);
       return;
     }
     // Phân bổ PO + lưu
@@ -1721,10 +1785,7 @@ export class ScanImportDialogComponent
       let manufacturingDate = mapped("manufacturingDate")
         ? normalizeVendorDateToYyyyMmDd(fieldMap["manufacturingDate"])
         : "";
-      if (
-        !manufacturingDate &&
-        isVendorQrFieldMapped(mappingConfig, "manufacturingDate")
-      ) {
+      if (!manufacturingDate && isMapped("manufacturingDate")) {
         manufacturingDate = normalizeVendorDateToYyyyMmDd(
           this.data.arrivalDate ? this.toIsoDate(this.data.arrivalDate) : "",
         );
@@ -1840,7 +1901,9 @@ export class ScanImportDialogComponent
         sapPor1Id: matchedRow?.id ?? null,
       };
 
-      if (overflowQueued) {
+      if (importCtx) {
+        // Import: không toast từng thùng — tổng kết sau khi chạy hết file
+      } else if (overflowQueued) {
         const code = toText(candidates[0].sapCode) || scannedPartNumber;
         this.notificationService.warning(
           maxRemaining > 0
@@ -1863,11 +1926,287 @@ export class ScanImportDialogComponent
           `PO ${qrPo} đã đủ SL — thùng "${reelId}" được thêm vào PO ${toText(matchedRow.poCode)}.`,
         );
       }
-      this.saveScannedBox(payload, matchedRow, reelId, quantity, noPoMatched);
+      this.saveScannedBox(
+        payload,
+        matchedRow,
+        reelId,
+        quantity,
+        noPoMatched,
+        importCtx,
+      );
     };
 
     this.usedReelIds.add(reelId);
     proceed();
+  }
+
+  /** Import cần kịch bản scan hợp lệ — trống / không khớp kịch bản nào → báo + focus ô kịch bản */
+  private checkScenarioForImport(): boolean {
+    if (this.isLoadingScenarios) {
+      this.notificationService.warning(
+        "Đang tải danh sách kịch bản scan — thử lại sau giây lát.",
+      );
+      return false;
+    }
+    let message = "";
+    if (this.scenarioMissing) {
+      message = "Chưa chọn kịch bản scan — chọn kịch bản trước khi import.";
+    } else if (!this.ensureMappingConfig()?.fieldMappings?.length) {
+      message = `Kịch bản "${toText(this.scenarioCodeValue)}" không hợp lệ — chọn lại kịch bản trong danh sách.`;
+    }
+    if (!message) {
+      return true;
+    }
+    this.notificationService.warning(message);
+    this.scenarioInputRef?.nativeElement?.focus();
+    return false;
+  }
+
+  /**
+   * Import file mẫu (xlsx / csv): dòng chỉ có cột QR code → tách theo kịch bản scan của NCC;
+   * dòng có Ngày / STT thùng / Part Number → dựng thùng từ các cột. Xem trước (mới / đã có
+   * trong đơn / trùng trong file / lỗi) → xác nhận mới lưu các mã mới như khi scan (thùng lẻ).
+   */
+  private importFile(file: File): void {
+    if (this.importProgress !== null || !this.checkScenarioForImport()) {
+      return;
+    }
+    const deliveryNotificationId = this.data.deliveryNotificationId ?? null;
+    if (deliveryNotificationId === null) {
+      this.notificationService.warning(
+        "Chưa có đơn giao hàng — không thể import thùng.",
+      );
+      return;
+    }
+    this.selectedFileName = file.name;
+    const isExcel = /\.(xlsx|xls)$/i.test(file.name);
+    const poSapCodes = (this.data.parentItems ?? [])
+      .map((p) => toText(p.sapCode))
+      .filter(Boolean);
+    const reader = new FileReader();
+    reader.onload = () => {
+      // PO đơn không truyền vào parser: PO trên file / QR được phân bổ như khi scan
+      const parsed: VendorReelLogParseResult = isExcel
+        ? parseMauImportReelExcelArrayBuffer(
+            reader.result as ArrayBuffer,
+            "",
+            poSapCodes,
+            { requireSap: false },
+          )
+        : parseMauImportReelCsvContent(
+            String(reader.result ?? ""),
+            "",
+            poSapCodes,
+            { requireSap: false },
+          );
+      if (!parsed.rows.length) {
+        this.notificationService.warning(
+          parsed.errors.slice(0, 2).join(" · ") ||
+            "File không có dòng dữ liệu.",
+        );
+        this.cdr.markForCheck();
+        return;
+      }
+      const candidates = this.buildImportCandidates(parsed.rows);
+      const data: ImportBoxPreviewData = {
+        fileName: file.name,
+        rows: candidates.map((c) => c.preview),
+        errors: parsed.errors,
+      };
+      this.dialog
+        .open<ImportBoxPreviewDialogComponent, ImportBoxPreviewData, boolean>(
+          ImportBoxPreviewDialogComponent,
+          {
+            width: "1100px",
+            maxWidth: "96vw",
+            maxHeight: "92vh",
+            autoFocus: false,
+            data,
+          },
+        )
+        .afterClosed()
+        .subscribe((ok) => {
+          if (ok) {
+            this.runImport(
+              candidates.filter((c) => c.preview.status === "new"),
+              deliveryNotificationId,
+              data.rows.filter((r) => r.status === "existing").length,
+              data.rows.filter((r) => r.status === "duplicate").length,
+            );
+          }
+        });
+    };
+    reader.onerror = () => {
+      this.notificationService.error(`Đọc file "${file.name}" thất bại.`);
+    };
+    if (isExcel) {
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.readAsText(file);
+    }
+  }
+
+  /**
+   * Tách trường từng dòng file + phân loại cho màn xem trước. Dòng có QR → tách theo kịch bản
+   * (ưu tiên QR, bỏ qua các cột khác). ReelID đã có trong đơn hoặc lặp lại trong file → không nhận.
+   */
+  private buildImportCandidates(
+    rows: VendorReelLogImportRow[],
+  ): ImportBoxCandidate[] {
+    const mappingConfig = this.ensureMappingConfig();
+    const parsed = rows.map((row) => {
+      const fromQr = !!row.sourceQrCode;
+      if (fromQr) {
+        const rawCode = toText(row.sourceQrCode);
+        return {
+          row,
+          fromQr,
+          rawCode,
+          fieldMap: parseVendorQrByMappingConfig(rawCode, mappingConfig),
+          isMapped: (key: string): boolean =>
+            isVendorQrFieldMapped(mappingConfig, key),
+        };
+      }
+      // Không có QR → QR dựng từ các cột (như import ở dialog cũ)
+      return {
+        row,
+        fromQr,
+        rawCode: toVendorImportedReelEntry(row, this.data.vendorCode ?? "")
+          .qrCode,
+        fieldMap: {
+          reelId: row.reelId,
+          partNumber: row.partNumber,
+          sapCode: row.sapCode,
+          initialQuantity: String(row.quantity),
+          manufacturingDate: row.mfgDate,
+          lotNumber: row.lotNumber,
+          userData5: row.poNumber,
+          spMaterialName: row.itemName,
+        } as Record<string, string>,
+        isMapped: (): boolean => true,
+      };
+    });
+    // Số lần mỗi ReelID xuất hiện trong file
+    const reelCount = new Map<string, number>();
+    for (const p of parsed) {
+      const id = toText(p.fieldMap["reelId"]);
+      if (id) {
+        reelCount.set(id, (reelCount.get(id) ?? 0) + 1);
+      }
+    }
+    return parsed.map(
+      ({ row, fromQr, rawCode, fieldMap, isMapped }): ImportBoxCandidate => {
+        const reelId = toText(fieldMap["reelId"]);
+        const quantity = Number(fieldMap["initialQuantity"]) || 0;
+        const partNumber = toText(fieldMap["partNumber"]);
+        const sapCode = toText(fieldMap["sapCode"]);
+        let status: ImportBoxPreviewRow["status"] = "new";
+        let note = "";
+        if (!reelId) {
+          status = "error";
+          note = fromQr
+            ? "QR không khớp kịch bản scan — không tách được ReelID."
+            : "Thiếu ReelID.";
+        } else if (this.usedReelIds.has(reelId)) {
+          status = "existing";
+          note = "ReelID đã có trong đơn.";
+        } else if ((reelCount.get(reelId) ?? 0) > 1) {
+          status = "duplicate";
+          note = `ReelID lặp lại ${reelCount.get(reelId) ?? 0} lần trong file.`;
+        } else if (quantity <= 0) {
+          status = "error";
+          note = `Số lượng không hợp lệ (${quantity}).`;
+        } else if (
+          (this.data.parentItems ?? []).length > 0 &&
+          !this.findParentCandidates(partNumber, sapCode).length
+        ) {
+          note = "Không khớp vật tư trong đơn → vào Hàng chờ vật tư.";
+        }
+        return {
+          preview: {
+            lineNo: row.lineNo,
+            source: fromQr ? "qr" : "columns",
+            reelId,
+            partNumber,
+            sapCode,
+            quantity,
+            lot: toText(fieldMap["lotNumber"] ?? fieldMap["lot"]),
+            poCode: this.firstNonEmpty(
+              fieldMap["userData5"],
+              fieldMap["poNumber"],
+            ),
+            status,
+            note,
+          },
+          fieldMap,
+          rawCode,
+          isMapped,
+        };
+      },
+    );
+  }
+
+  /** Lưu lần lượt từng thùng mới (tuần tự — phân bổ PO đúng thứ tự file, không dồn request) */
+  private runImport(
+    items: ImportBoxCandidate[],
+    deliveryNotificationId: number,
+    existingCount: number,
+    duplicateCount: number,
+  ): void {
+    if (!items.length) {
+      return;
+    }
+    const total = items.length;
+    let saved = 0;
+    const failures: string[] = [];
+    this.importProgress = { done: 0, total };
+    const next = (i: number): void => {
+      if (i >= total) {
+        this.importProgress = null;
+        const skipped = [
+          existingCount ? `${existingCount} mã đã có trong đơn` : "",
+          duplicateCount
+            ? `${duplicateCount} dòng trùng ReelID trong file`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(", ");
+        const skippedText = skipped ? ` · không nhận ${skipped}` : "";
+        if (failures.length) {
+          this.notificationService.warning(
+            `Import ${saved}/${total} thùng${skippedText}. Lỗi ${failures.length}: ${failures[0]}`,
+          );
+        } else {
+          this.notificationService.success(
+            `Đã import ${saved}/${total} thùng${skippedText}.`,
+          );
+        }
+        this.cdr.markForCheck();
+        return;
+      }
+      const item = items[i];
+      this.submitBoxFields(
+        item.fieldMap,
+        item.rawCode,
+        item.isMapped,
+        deliveryNotificationId,
+        {
+          onResult: (ok, message) => {
+            if (ok) {
+              saved++;
+            } else {
+              failures.push(
+                `Dòng ${item.preview.lineNo}: ${message ?? "lỗi không rõ"}`,
+              );
+            }
+            this.importProgress = { done: i + 1, total };
+            this.cdr.markForCheck();
+            next(i + 1);
+          },
+        },
+      );
+    };
+    next(0);
   }
 
   /** SL dòng PO còn nhận được (dòng SL = 0 → không giới hạn) */
@@ -1894,9 +2233,13 @@ export class ScanImportDialogComponent
     reelId: string,
     quantity: number,
     noPoMatched: boolean,
+    importCtx?: BoxImportCtx,
   ): void {
     // Đang có pallet → POST /vendor-label-infos/pallet; không có → POST /vendor-label-infos
-    const palletCode = this.activePallet?.palletCode ?? null;
+    // Import luôn là thùng lẻ
+    const palletCode = importCtx
+      ? null
+      : (this.activePallet?.palletCode ?? null);
     const save$: Observable<VendorLabelInfoDto | undefined> = palletCode
       ? this.infoTemNccService
           .createPalletVendorLabelInfos({
@@ -1935,10 +2278,12 @@ export class ScanImportDialogComponent
             saved?.deliveryNotificationId ?? payload.deliveryNotificationId,
           sapPor1Id: saved?.sapPor1Id ?? payload.sapPor1Id,
         };
-        playScanSound(true);
+        if (!importCtx) {
+          playScanSound(true);
+        }
         this.ensureOrderScanning(record.deliveryNotificationId);
         const row = this.toBoxRow(record, this.nowTime());
-        if (noPoMatched) {
+        if (noPoMatched && !importCtx) {
           this.notificationService.warning(
             `Thùng "${reelId}" chưa xác định được PO — xem ở "Hàng chờ vật tư".`,
           );
@@ -1960,6 +2305,7 @@ export class ScanImportDialogComponent
           seq: ++this.followSeq,
         };
         this.bumpSummary();
+        importCtx?.onResult(true);
         this.cdr.markForCheck();
       },
       error: (err: unknown) => {
@@ -1969,12 +2315,16 @@ export class ScanImportDialogComponent
         this.usedReelIds.delete(reelId);
         this.addReceived(matchedRow?.id ?? null, -quantity);
         // Hiện mã HTTP + API đã gọi + nội dung lỗi gốc (chẩn đoán lỗi trên mobile, không debug được)
-        playScanSound(false);
         const base = `Lưu thùng "${reelId}"${palletCode ? ` vào pallet ${palletCode}` : ""} thất bại`;
         console.error(`[scan-import] ${base}`, err, payload);
-        this.notificationService.error(
-          `${base} — ${this.describeSaveError(err)}`,
-        );
+        if (importCtx) {
+          importCtx.onResult(false, `${base} — ${this.describeSaveError(err)}`);
+        } else {
+          playScanSound(false);
+          this.notificationService.error(
+            `${base} — ${this.describeSaveError(err)}`,
+          );
+        }
         this.cdr.markForCheck();
       },
     });

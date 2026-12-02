@@ -3,8 +3,10 @@ import * as XLSX from "xlsx";
 /**
  * Header file mẫu mau-import-reel — cột hữu ích (bỏ cột #),
  * ví dụ giá trị nằm trong ngoặc ở tên cột, không điền dòng data.
+ * Cột QR code: dòng chỉ điền QR → tách theo kịch bản scan của NCC.
  */
 export const MAU_IMPORT_REEL_HEADERS: string[] = [
+  "QR code (chuỗi QR trên tem)",
   "Ngày (20260702)",
   "STT thùng (0025)",
   "Part Number (00012836_V1)",
@@ -67,7 +69,7 @@ export function downloadVendorImportSampleExcel(
     s: { r: 0, c: 0 },
     e: { r: maxDataRows, c: headers.length - 1 },
   });
-  sheet["!cols"] = headers.map(() => ({ wch: 24 }));
+  sheet["!cols"] = headers.map((_, C) => ({ wch: C === 0 ? 48 : 24 }));
 
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, "Import");

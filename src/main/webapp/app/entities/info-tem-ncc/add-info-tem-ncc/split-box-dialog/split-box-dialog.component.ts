@@ -346,6 +346,11 @@ export class SplitBoxDialogComponent implements OnInit {
           quantity,
           user: this.currentUser || toText(original.createdBy) || "unknown",
           overrides: {
+            // Thùng NCC thường không có spMaterialName → lấy tên vật tư SAP của dialog
+            spMaterialName:
+              toText(this.data.materialName) ||
+              toText(remainder.spMaterialName) ||
+              null,
             locationOverride: remainder.locationOverride ?? null,
             comments: remainder.comments ?? null,
           },

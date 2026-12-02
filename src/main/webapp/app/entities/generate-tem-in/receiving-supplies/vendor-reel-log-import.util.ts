@@ -524,6 +524,7 @@ export function parseMauImportReelFromMatrix(
   const colQtyTem = findCol("sl tem", "số lượng tem", "so luong tem");
   const colItem = findCol("tên sp", "ten sp", "itemname", "item");
   const colPo = findColExact("po") >= 0 ? findColExact("po") : findCol("po");
+  const colQr = findCol("qr code", "qrcode");
 
   const readCell = (rowIndex: number, colIndex: number): string => {
     if (colIndex < 0) {
@@ -541,6 +542,30 @@ export function parseMauImportReelFromMatrix(
     const datePrefix = readCell(i, colDate);
     const boxSttRaw = readCell(i, colBox);
     const partNumber = readCell(i, colPart);
+    const qrCode = readCell(i, colQr);
+    // Có QR → ưu tiên QR, bỏ qua các cột khác: ReelID / Part / SL... để bên gọi tách theo
+    // kịch bản scan của NCC
+    if (qrCode) {
+      rows.push({
+        lineNo,
+        reelId: "",
+        boxStt: "",
+        partNumber: "",
+        quantity: 0,
+        mfgDate: "",
+        lotNumber: "",
+        sapCode: "",
+        temQuantity: 1,
+        itemName: "",
+        poNumber: "",
+        madeIn: "",
+        contractNo: "",
+        sourceQrCode: qrCode,
+        reconcileStatus: "matched",
+        reconcileMessage: "",
+      });
+      continue;
+    }
     if (!datePrefix && !boxSttRaw && !partNumber) {
       continue;
     }

@@ -2045,6 +2045,16 @@ $pallet-row-height: 48px;
   color: #4b5563;
 }
 
+.scenario-input.invalid {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.scenario-error {
+  font-size: 12px;
+  color: #dc2626;
+}
+
 .ws-left .scenario-input {
   width: 100%;
   min-width: 0;

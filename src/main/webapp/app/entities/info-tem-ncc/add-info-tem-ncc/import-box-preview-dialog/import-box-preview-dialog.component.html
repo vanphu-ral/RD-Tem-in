@@ -1,0 +1,95 @@
+<div class="ibp">
+  <div class="ibp-header">
+    <div>
+      <h2>Xem trước import</h2>
+      <p class="ibp-file">{{ data.fileName }}</p>
+    </div>
+    <button mat-icon-button type="button" (click)="onCancel()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <div class="ibp-chips">
+    <button
+      *ngFor="let f of filters"
+      type="button"
+      class="ibp-chip"
+      [attr.data-status]="f"
+      [class.active]="filter === f"
+      (click)="filter = f"
+    >
+      {{ filterLabel(f) }} <b>{{ counts[f] }}</b>
+    </button>
+  </div>
+
+  <div class="ibp-errors" *ngIf="data.errors.length">
+    <mat-icon>warning</mat-icon>
+    <div>
+      <div *ngFor="let e of data.errors.slice(0, 5)">{{ e }}</div>
+      <div *ngIf="data.errors.length > 5">
+        … và {{ data.errors.length - 5 }} dòng lỗi khác
+      </div>
+    </div>
+  </div>
+
+  <div class="ibp-table-wrap">
+    <table class="ibp-table">
+      <thead>
+        <tr>
+          <th>Dòng</th>
+          <th>Nguồn</th>
+          <th>ReelID</th>
+          <th>Part Number</th>
+          <th>Mã SAP</th>
+          <th class="num">SL</th>
+          <th>Lô</th>
+          <th>PO</th>
+          <th>Trạng thái</th>
+          <th>Ghi chú</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of visibleRows" [attr.data-status]="r.status">
+          <td>{{ r.lineNo }}</td>
+          <td>{{ r.source === "qr" ? "QR code" : "Cột thông tin" }}</td>
+          <td class="mono">{{ r.reelId || "—" }}</td>
+          <td>{{ r.partNumber || "—" }}</td>
+          <td>{{ r.sapCode || "—" }}</td>
+          <td class="num">{{ r.quantity | number }}</td>
+          <td>{{ r.lot || "—" }}</td>
+          <td>{{ r.poCode || "—" }}</td>
+          <td>
+            <span class="ibp-badge" [attr.data-status]="r.status">{{
+              statusLabels[r.status]
+            }}</span>
+            <span class="ibp-tag" [class.accept]="r.status === 'new'">{{
+              r.status === "new" ? "Nhận" : "Không nhận"
+            }}</span>
+          </td>
+          <td class="note">{{ r.note }}</td>
+        </tr>
+        <tr *ngIf="!visibleRows.length">
+          <td colspan="10" class="empty">Không có dòng nào.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="ibp-footer">
+    <span class="ibp-summary">
+      Nhận <b>{{ counts.new }}</b> thùng (thùng lẻ) · không nhận
+      {{ counts.existing }} mã đã có trong đơn, {{ counts.duplicate }} dòng
+      trùng ReelID trong file, {{ counts.error }} dòng lỗi
+    </span>
+    <button mat-stroked-button type="button" (click)="onCancel()">Hủy</button>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      [disabled]="!counts.new"
+      (click)="onConfirm()"
+    >
+      Thêm {{ counts.new }} thùng
+    </button>
+  </div>
+</div>

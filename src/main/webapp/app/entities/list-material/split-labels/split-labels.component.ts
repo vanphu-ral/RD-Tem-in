@@ -218,7 +218,7 @@ export class SplitLabelsComponent implements OnInit {
   }
 
   nameOf(record: SplitInventoryRecord): string {
-    return (record.spMaterialName ?? "").trim() || (record.userData3 ?? "");
+    return (record.spMaterialName ?? "").trim();
   }
 
   trackById(_: number, record: SplitInventoryRecord): number {

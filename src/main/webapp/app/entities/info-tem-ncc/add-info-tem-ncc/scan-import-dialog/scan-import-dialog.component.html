@@ -182,10 +182,14 @@
             >
               <mat-icon class="drop-icon">cloud_upload</mat-icon>
               <p class="drop-title">
-                Kéo thả file .csv / .txt vào đây hoặc click chọn
+                Kéo thả file .xlsx / .csv vào đây hoặc click chọn
               </p>
               <p class="file-name" *ngIf="selectedFileName">
                 {{ selectedFileName }}
+              </p>
+              <p class="file-name" *ngIf="importProgress">
+                Đang lưu {{ importProgress.done }}/{{ importProgress.total }}
+                thùng…
               </p>
             </div>
             <div class="template-row">
@@ -490,7 +494,9 @@
       <span class="scenario-field">
         <span class="scenario-label">Kịch bản scan</span>
         <input
+          #scenarioInputRef
           class="scenario-input"
+          [class.invalid]="scenarioMissing"
           [(ngModel)]="scenarioCodeValue"
           [matAutocomplete]="autoScenarioDesktop"
           [title]="displayScenario(scenarioCodeValue)"
@@ -528,6 +534,9 @@
             </div>
           </mat-option>
         </mat-autocomplete>
+        <span class="scenario-error" *ngIf="scenarioMissing">
+          Chưa có kịch bản scan — chọn kịch bản của nhà cung cấp để tách mã QR.
+        </span>
         <!-- Mẫu QR của kịch bản đang chọn -->
         <span class="qr-format-box" *ngIf="qrFormat(data.mappingConfig).length">
           <span class="qf-title">Mẫu QR:</span>

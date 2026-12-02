@@ -908,8 +908,8 @@ export class ScanItemDialogComponent
     const removed = before - kept.length;
     if (removed > 0) {
       this.scannedList = kept;
-    this.updateStats();
-    this.saveToCache();
+      this.updateStats();
+      this.saveToCache();
       if (announce) {
         this.notificationService.warning(
           `Đã bỏ qua ${removed} mã không thuộc PO đơn hàng${
@@ -917,7 +917,7 @@ export class ScanItemDialogComponent
           }.`,
         );
       }
-    this.cdr.markForCheck();
+      this.cdr.markForCheck();
     }
     return removed;
   }
@@ -1027,7 +1027,9 @@ export class ScanItemDialogComponent
           const mismatched: typeof parsed.rows = [];
           parsed.rows.forEach((row) => {
             const filePo = (row.poNumber ?? "").trim();
-            if (filePo && filePo === orderPo) {
+            // Dòng chỉ có QR: PO nằm trong QR, chưa tách → giữ lại, kiểm tra sau khi tách
+            const qrOnly = !row.reelId && !!row.sourceQrCode;
+            if (qrOnly || (filePo && filePo === orderPo)) {
               matched.push(row);
             } else {
               mismatched.push(row);
@@ -1494,8 +1496,8 @@ export class ScanItemDialogComponent
         this.isLoadingWarehouses = false;
       })
       .catch(() => {
-      this.isLoadingWarehouses = false;
-    });
+        this.isLoadingWarehouses = false;
+      });
   }
   private drainQueue(): void {
     if (this.processingQueue) {
@@ -1566,7 +1568,10 @@ export class ScanItemDialogComponent
       ? normalizeVendorDateToYyyyMmDd(fieldMap["manufacturingDate"])
       : "";
     let cleanDate = manufacturingDate;
-    if (!cleanDate && isVendorQrFieldMapped(mappingConfig, "manufacturingDate")) {
+    if (
+      !cleanDate &&
+      isVendorQrFieldMapped(mappingConfig, "manufacturingDate")
+    ) {
       cleanDate = normalizeVendorDateToYyyyMmDd(
         this.data?.arrivalDate != null ? String(this.data.arrivalDate) : "",
       );
