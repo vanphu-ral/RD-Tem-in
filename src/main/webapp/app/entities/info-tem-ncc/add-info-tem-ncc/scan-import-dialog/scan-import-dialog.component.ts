@@ -316,6 +316,10 @@ export class ScanImportDialogComponent
   selectedInfoPo: MobileInfoPo | null = null;
   selectedInfoMaterial: MobileInfoMaterial | null = null;
   editingLot: MobileInfoLot | null = null;
+  /** Form LOT (hàng chờ): PO trong đơn có vật tư của LOT — chọn thay vì gõ tay */
+  lotEditPoOptions: Array<{ poCode: string; remaining: number }> = [];
+  /** Đang sửa 1 thùng (bấm vào thẻ thùng) — null khi sửa cả LOT */
+  editingBoxCode: string | null = null;
   unassignedMaterialCount = 0;
   /** Vật tư chưa xác định PO (sapPor1Id rỗng) — gom thành 1 nhóm, vào thẳng màn LOT */
   unassignedMaterial: MobileInfoMaterial | null = null;
@@ -978,8 +982,9 @@ export class ScanImportDialogComponent
     );
   }
 
+  /** Nút "Lưu" (mobile): lưu các thùng đã sửa / HSD tự điền rồi đóng màn scan */
   onSaveDraft(): void {
-    this.confirmLeaveUnsaved(() =>
+    this.onUpdateInfo(() =>
       this.dialogRef.close({
         mode: this.mode,
         boxRows: [...this.boxRows],
@@ -1206,6 +1211,7 @@ export class ScanImportDialogComponent
    */
   openLotEdit(lot: MobileInfoLot, event?: Event): void {
     event?.stopPropagation();
+    this.editingBoxCode = null;
     const sapCode = this.distinctText(
       lot.boxes.map((b) => this.infoRecords.get(b.recordId)?.sapCode),
     );
@@ -1223,7 +1229,48 @@ export class ScanImportDialogComponent
           ? `${sapCode}-${mfgKey}`
           : ""),
     };
+    this.lotEditPoOptions = this.infoLotsFromUnassigned
+      ? this.buildLotPoOptions(lot)
+      : [];
+    // PO cũ (gõ tay / trên tem) không có trong đơn → bỏ trống để chọn lại
+    if (
+      this.infoLotsFromUnassigned &&
+      !this.lotEditPoOptions.some((o) => o.poCode === this.editingLot?.po)
+    ) {
+      this.editingLot.po = "";
+    }
     this.syncLotEditPickerDates();
+  }
+
+  /**
+   * Bấm vào thẻ thùng → mở form như LOT nhưng chỉ cho thùng đó (điền theo dữ liệu của thùng);
+   * "Áp dụng" ghi vào thùng, bấm "Cập nhật" mới lưu như thường.
+   */
+  openBoxEdit(lot: MobileInfoLot, box: MobileInfoBox): void {
+    const rec = this.infoRecords.get(box.recordId);
+    if (!rec) {
+      return;
+    }
+    this.openLotEdit({
+      ...lot,
+      id: `${lot.id}-box-${box.recordId}`,
+      boxes: [box],
+      boxCount: 1,
+      totalQty: box.quantity,
+      quantity: box.quantity,
+      po: this.infoLotsFromUnassigned ? toText(rec.userData5) : lot.po,
+      location: boxLocation(rec),
+      mfgDate: this.toDisplayDate(rec.manufacturingDate),
+      userData4: toText(rec.userData4),
+      msl: toText(rec.msdLevel),
+      rankAp: toText(rec.userData1),
+      rankMau: toText(rec.userData2),
+      rankQuang: toText(rec.userData3),
+      hsd: this.toDisplayDate(rec.expirationDate),
+      expiryMode: "month",
+      expiryOffset: null,
+    });
+    this.editingBoxCode = box.code;
   }
 
   closeLotEdit(): void {
@@ -1329,8 +1376,11 @@ export class ScanImportDialogComponent
       });
   }
 
-  /** Nút "Cập nhật": PUT /vendor-label-infos/{id} cho mọi thùng đã áp dụng thay đổi */
-  onUpdateInfo(): void {
+  /**
+   * Nút "Cập nhật": PUT /vendor-label-infos/{id} cho mọi thùng đã áp dụng thay đổi.
+   * `afterAllSaved`: gọi khi không còn gì chưa lưu (nút "Lưu" / "Lưu & thoát" dùng để đóng màn).
+   */
+  onUpdateInfo(afterAllSaved?: () => void): void {
     if (this.isSavingLot) {
       return;
     }
@@ -1353,6 +1403,10 @@ export class ScanImportDialogComponent
       });
     });
     if (!payloads.length) {
+      if (afterAllSaved) {
+        afterAllSaved();
+        return;
+      }
       this.notificationService.info("Không có thùng nào thay đổi.");
       return;
     }
@@ -1374,16 +1428,30 @@ export class ScanImportDialogComponent
       }
       const ok = results.filter((r) => r.ok).length;
       const failed = results.length - ok;
+      // Thùng đã lưu nhưng vẫn chưa gán được dòng PO → vẫn nằm ở "Hàng chờ vật tư"
+      const okIds = new Set(results.filter((r) => r.ok).map((r) => r.id));
+      const stillQueued = payloads.filter(
+        (p) => okIds.has(p.id) && !p.sapPor1Id,
+      ).length;
+      const queuedNote = stillQueued
+        ? ` ${stillQueued} thùng chưa gán được PO — vẫn ở "Hàng chờ vật tư".`
+        : "";
       if (!ok) {
         this.notificationService.error(
           `Cập nhật thất bại ${failed} thùng — vui lòng thử lại.`,
         );
       } else if (failed) {
         this.notificationService.warning(
-          `Cập nhật ${ok}/${results.length} thùng thành công, ${failed} thùng lỗi.`,
+          `Cập nhật ${ok}/${results.length} thùng thành công, ${failed} thùng lỗi.${queuedNote}`,
         );
+      } else if (stillQueued) {
+        this.notificationService.warning(`Đã lưu ${ok} thùng.${queuedNote}`);
       } else {
         this.notificationService.success(`Cập nhật thành công ${ok} thùng.`);
+      }
+      if (!failed && afterAllSaved) {
+        afterAllSaved();
+        return;
       }
       this.loadInfoData();
     });
@@ -1719,14 +1787,19 @@ export class ScanImportDialogComponent
     // Mọi dòng vật tư khớp Part/SAP (có thể nhiều PO cùng mã vật tư)
     const candidates = this.findParentCandidates(scannedPartNumber, scannedSap);
 
-    // Không khớp vật tư/PO nào trong đơn → vẫn lưu (sapPor1Id = null),
-    // hiện ở "Hàng chờ vật tư" để gán PO sau
+    // Không khớp vật tư/PO nào trong đơn → báo lỗi, không lưu (không đưa vào hàng chờ)
     const noPoMatched =
       (this.data.parentItems ?? []).length > 0 && !candidates.length;
 
     const reelId = toText(fieldMap["reelId"]);
     if (!reelId) {
       reject("Không tách được ReelID từ mã vừa quét.");
+      return;
+    }
+    if (noPoMatched) {
+      reject(
+        `Vật tư ${scannedSap || scannedPartNumber || "—"} không thuộc PO nào trong đơn — thùng "${reelId}" không được lưu.`,
+      );
       return;
     }
     if (this.usedReelIds.has(reelId)) {
@@ -1849,10 +1922,7 @@ export class ScanImportDialogComponent
         ? this.firstNonEmpty(matchedRow.poCode, qrPo)
         : overflowPo
           ? this.firstNonEmpty(overflowPo.poCode, qrPo)
-          : this.firstNonEmpty(
-              qrPo,
-              candidates.length || noPoMatched ? "" : this.data.poCode,
-            );
+          : this.firstNonEmpty(qrPo, candidates.length ? "" : this.data.poCode);
       const userData5 =
         (poCodeVal ?? "").trim() || (this.data.poCode ?? "").trim();
       const msdLevel = (mapped("msl", "msdLevel") ?? "").trim() || "1";
@@ -1926,14 +1996,7 @@ export class ScanImportDialogComponent
           `PO ${qrPo} đã đủ SL — thùng "${reelId}" được thêm vào PO ${toText(matchedRow.poCode)}.`,
         );
       }
-      this.saveScannedBox(
-        payload,
-        matchedRow,
-        reelId,
-        quantity,
-        noPoMatched,
-        importCtx,
-      );
+      this.saveScannedBox(payload, matchedRow, reelId, quantity, importCtx);
     };
 
     this.usedReelIds.add(reelId);
@@ -2232,7 +2295,6 @@ export class ScanImportDialogComponent
     matchedRow: ParentItem | undefined,
     reelId: string,
     quantity: number,
-    noPoMatched: boolean,
     importCtx?: BoxImportCtx,
   ): void {
     // Đang có pallet → POST /vendor-label-infos/pallet; không có → POST /vendor-label-infos
@@ -2283,11 +2345,6 @@ export class ScanImportDialogComponent
         }
         this.ensureOrderScanning(record.deliveryNotificationId);
         const row = this.toBoxRow(record, this.nowTime());
-        if (noPoMatched && !importCtx) {
-          this.notificationService.warning(
-            `Thùng "${reelId}" chưa xác định được PO — xem ở "Hàng chờ vật tư".`,
-          );
-        }
         if (palletCode) {
           this.addBoxToPallet(palletCode, row);
           this.setPalletStatus(palletCode, "IN_USE");
@@ -3342,6 +3399,27 @@ export class ScanImportDialogComponent
       leave();
       return;
     }
+    // Chỉ có thay đổi lưu được bằng "Cập nhật" (mobile / HSD tự điền) → cho "Lưu & thoát"
+    if (
+      !this.summaryPanel?.unsavedBoxIds().length &&
+      !this.summaryPanel?.unsavedWhsCount()
+    ) {
+      openChoiceDialog3(this.dialog, {
+        title: "Có thay đổi chưa lưu",
+        message: `Còn ${count} thùng thay đổi chưa lưu (HSD tự điền, PO, Rank, MSL, UserData, vị trí…).`,
+        confirmText: "Lưu & thoát",
+        extraText: "Thoát không lưu",
+        cancelText: "Ở lại",
+        tone: "warning",
+      }).subscribe((choice) => {
+        if (choice === "confirm") {
+          this.onUpdateInfo(leave);
+        } else if (choice === "extra") {
+          leave();
+        }
+      });
+      return;
+    }
     this.confirmAction({
       title: "Có thay đổi chưa lưu",
       message: `Còn ${count} thay đổi chưa lưu (HSD tự điền, Rank, MSL, UserData, vị trí, mã kho…). Bạn chắc chắn muốn thoát?`,
@@ -3893,6 +3971,49 @@ export class ScanImportDialogComponent
       toText(b.expirationDate) &&
       boxLocation(b)
     );
+  }
+
+  /** PO trong đơn có dòng vật tư khớp mã SAP / Part của thùng trong LOT, kèm SL còn nhận */
+  private buildLotPoOptions(
+    lot: MobileInfoLot,
+  ): Array<{ poCode: string; remaining: number }> {
+    const load = new Map<number, number>();
+    this.infoRecords.forEach((r) => {
+      if (r.sapPor1Id) {
+        load.set(
+          r.sapPor1Id,
+          (load.get(r.sapPor1Id) ?? 0) + Number(r.initialQuantity ?? 0),
+        );
+      }
+    });
+    const byPo = new Map<string, Set<ParentItem>>();
+    for (const box of lot.boxes) {
+      const rec = this.infoRecords.get(box.recordId);
+      const sap = toText(rec?.sapCode).toLowerCase();
+      const part = toText(rec?.partNumber).toLowerCase();
+      const parents = this.data.parentItems ?? [];
+      const bySap = parents.filter(
+        (p) => !!sap && toText(p.sapCode).toLowerCase() === sap,
+      );
+      const lines =
+        bySap.length || !part
+          ? bySap
+          : parents.filter((p) => this.partsOf(p).includes(part));
+      for (const l of lines) {
+        const po = toText(l.poCode);
+        if (po) {
+          byPo.set(po, (byPo.get(po) ?? new Set()).add(l));
+        }
+      }
+    }
+    return [...byPo.entries()].map(([poCode, lines]) => ({
+      poCode,
+      remaining: [...lines].reduce(
+        (s, l) =>
+          s + Math.max(0, Number(l.orderQty ?? 0) - (load.get(l.id) ?? 0)),
+        0,
+      ),
+    }));
   }
 
   /**

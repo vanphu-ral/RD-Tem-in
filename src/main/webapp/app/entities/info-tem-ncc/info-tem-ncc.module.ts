@@ -52,6 +52,7 @@ import { ScanAggregateReelDialogComponent } from "./scan-item-dialog/scan-aggreg
 import { ApproveLotDetailDialogComponent } from "../approve-tem-ncc/approve-lot-detail-dialog/approve-lot-detail-dialog.component";
 import { PalletDialogsModule } from "../pallet-management/pallet-dialogs.module";
 import { MiniPagerComponent } from "./shared/mini-pager/mini-pager.component";
+import { ClearInputDirective } from "./shared/clear-input/clear-input.directive";
 @NgModule({
   imports: [
     // MatDialogModule,
@@ -90,6 +91,7 @@ import { MiniPagerComponent } from "./shared/mini-pager/mini-pager.component";
     PalletDialogsModule,
     MiniPagerComponent,
     ResizableColumnDirective,
+    ClearInputDirective,
   ],
 
   declarations: [

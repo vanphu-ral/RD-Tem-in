@@ -180,6 +180,23 @@ export interface FilterValues {
   source: string;
 }
 
+/** sessionStorage: bộ lọc / trang / TBGH đang mở — quay lại từ chi tiết đơn vẫn giữ kết quả tìm */
+const LIST_STATE_KEY = "info-tem-ncc.list.state";
+
+interface ListState {
+  filterValues: FilterValues;
+  pageIndex: number;
+  pageSize: number;
+  expandedDeliveryIds: number[];
+  groupByPo?: boolean;
+}
+
+/** Dòng vật tư ở chế độ không gom theo PO (kèm PO chứa vật tư) */
+export interface FlatMaterialRow {
+  po: PoItem;
+  m: MaterialItem;
+}
+
 /** Nhãn + màu badge cho các nguồn đã biết (key viết thường) */
 const SOURCE_BADGES: Record<string, { label: string; bg: string; fg: string }> =
   {
@@ -270,6 +287,8 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
 
   /** Mobile: mở rộng bộ lọc */
   mobileFilterExpanded = false;
+  /** Hàng con: true = gom vật tư theo PO (mặc định), false = 1 danh sách mã kèm cột PO */
+  groupByPo = true;
   /** Mobile: đơn cha đang xem chi tiết (null = list) */
   selectedDelivery: DeliveryNoticeItem | null = null;
 
@@ -295,6 +314,8 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
   private sapVendors$?: Observable<SapOcrd[]>;
   /** Debounce cho bộ lọc — tránh gọi API quá nhiều khi user đang gõ */
   private filterSubject = new Subject<void>();
+  /** TBGH đang mở lúc rời trang — mở lại sau lần tải đầu tiên */
+  private restoreExpandedIds: number[] = [];
 
   constructor(
     private dialog: MatDialog,
@@ -319,6 +340,7 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
       this.pageIndex = 0;
       this.loadData();
     });
+    this.restoreListState();
     this.loadData();
   }
   ngAfterViewInit(): void {
@@ -343,6 +365,15 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
           this.materialPageStates.clear();
           this.materialFilters.clear();
           this.partLoadedPoIds.clear();
+          // Quay lại trang: mở lại các TBGH đang mở trước đó (nếu còn trong trang)
+          const reopen = this.restoreExpandedIds;
+          this.restoreExpandedIds = [];
+          for (const row of this.dataSource.data) {
+            if (reopen.includes(row.id)) {
+              this.toggleDelivery(row);
+            }
+          }
+          this.saveListState();
         },
         error: () => {
           this.dataSource.data = [];
@@ -629,6 +660,79 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
     return st.pageIndex * st.pageSize + indexInPage + 1;
   }
 
+  // ---------- Hàng con không gom theo PO: mọi vật tư của đơn + cột PO ----------
+  setGroupByPo(value: boolean): void {
+    this.groupByPo = value;
+    this.saveListState();
+  }
+
+  /** Lọc theo key `flat-<id đơn>` (dùng chung map lọc lớp 3) */
+  getFlatFilter(row: DeliveryNoticeItem): {
+    code: string;
+    name: string;
+    part: string;
+    po: string;
+  } {
+    const key = `flat-${row.id}`;
+    let f = this.materialFilters.get(key) as
+      | { code: string; name: string; part: string; po: string }
+      | undefined;
+    if (!f) {
+      f = { code: "", name: "", part: "", po: "" };
+      this.materialFilters.set(key, f);
+    }
+    return f;
+  }
+
+  filteredFlatMaterials(row: DeliveryNoticeItem): FlatMaterialRow[] {
+    const f = this.getFlatFilter(row);
+    const has = (value: string, term: string): boolean =>
+      !term.trim() ||
+      toText(value).toLowerCase().includes(term.trim().toLowerCase());
+    return row.pos.flatMap((po) =>
+      po.materials
+        .filter(
+          (m) =>
+            has(po.poCode, f.po) &&
+            has(m.materialCode, f.code) &&
+            has(m.materialName, f.name) &&
+            has(m.partNumber, f.part),
+        )
+        .map((m) => ({ po, m })),
+    );
+  }
+
+  getFlatPageState(row: DeliveryNoticeItem): MiniPageState {
+    const key = `flat-${row.id}`;
+    let st = this.materialPageStates.get(key);
+    if (!st) {
+      st = { pageIndex: 0, pageSize: this.nestedPageSizeOptions[1] };
+      this.materialPageStates.set(key, st);
+    }
+    return st;
+  }
+
+  pagedFlatMaterials(row: DeliveryNoticeItem): FlatMaterialRow[] {
+    return slicePage(
+      this.filteredFlatMaterials(row),
+      this.getFlatPageState(row),
+    );
+  }
+
+  onFlatFilterChange(row: DeliveryNoticeItem): void {
+    const st = this.getFlatPageState(row);
+    this.materialPageStates.set(`flat-${row.id}`, { ...st, pageIndex: 0 });
+  }
+
+  onFlatPage(row: DeliveryNoticeItem, pageState: MiniPageState): void {
+    this.materialPageStates.set(`flat-${row.id}`, pageState);
+  }
+
+  flatRowNo(row: DeliveryNoticeItem, indexInPage: number): number {
+    const st = this.getFlatPageState(row);
+    return st.pageIndex * st.pageSize + indexInPage + 1;
+  }
+
   /** ISO → dd/MM/yyyy HH:mm (giờ địa phương); không parse được thì trả nguyên */
   formatDateTime(value: string | null | undefined): string {
     const raw = toText(value);
@@ -648,12 +752,19 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
     return this.pageIndex * this.pageSize + index + 1;
   }
 
+  /** Mở TBGH → mở luôn lớp vật tư của tất cả PO (chưa tải chi tiết thì mở sau khi tải xong) */
   toggleDelivery(row: DeliveryNoticeItem): void {
     if (this.expandedDeliveryIds.has(row.id)) {
       this.expandedDeliveryIds.delete(row.id);
+      this.saveListState();
       return;
     }
     this.expandedDeliveryIds.add(row.id);
+    this.saveListState();
+    if (this.detailLoadedIds.has(row.id)) {
+      this.expandAllPos(row);
+      return;
+    }
     this.ensureDetail(row);
   }
 
@@ -967,6 +1078,8 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
         if (expandFirstPo && pos.length) {
           this.expandedPoIds = new Set([pos[0].id]);
           this.loadPartNumbers(pos[0]);
+        } else if (this.expandedDeliveryIds.has(id)) {
+          this.expandAllPos(row);
         }
         this.cdr.markForCheck();
       },
@@ -1081,6 +1194,47 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
           this.cdr.markForCheck();
         });
     });
+  }
+
+  private expandAllPos(row: DeliveryNoticeItem): void {
+    for (const po of row.pos) {
+      this.expandedPoIds.add(po.id);
+      this.loadPartNumbers(po);
+    }
+    this.expandedPoIds = new Set(this.expandedPoIds);
+    this.cdr.markForCheck();
+  }
+
+  private saveListState(): void {
+    const saved: ListState = {
+      filterValues: this.filterValues,
+      pageIndex: this.pageIndex,
+      pageSize: this.pageSize,
+      expandedDeliveryIds: [...this.expandedDeliveryIds],
+      groupByPo: this.groupByPo,
+    };
+    try {
+      sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify(saved));
+    } catch {
+      // sessionStorage bị chặn → bỏ qua, chỉ mất tính năng giữ kết quả tìm
+    }
+  }
+
+  private restoreListState(): void {
+    try {
+      const raw = sessionStorage.getItem(LIST_STATE_KEY);
+      if (!raw) {
+        return;
+      }
+      const saved = JSON.parse(raw) as Partial<ListState>;
+      this.filterValues = { ...this.filterValues, ...saved.filterValues };
+      this.pageIndex = Number(saved.pageIndex) || 0;
+      this.pageSize = Number(saved.pageSize) || this.pageSize;
+      this.restoreExpandedIds = saved.expandedDeliveryIds ?? [];
+      this.groupByPo = saved.groupByPo ?? true;
+    } catch {
+      sessionStorage.removeItem(LIST_STATE_KEY);
+    }
   }
 
   private distinctJoin(values: unknown[]): string {

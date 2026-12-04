@@ -81,6 +81,7 @@
           <div class="th-wrap">
             <span mat-sort-header="deliveryNotice">Thông báo giao hàng</span>
             <input
+              jhiClearInput
               class="col-filter"
               [(ngModel)]="filterValues.deliveryNotice"
               (ngModelChange)="applyFilter()"
@@ -125,6 +126,7 @@
           <div class="th-wrap">
             <span mat-sort-header="invoiceNumber">Số hóa đơn</span>
             <input
+              jhiClearInput
               class="col-filter"
               [(ngModel)]="filterValues.invoiceNumber"
               (ngModelChange)="applyFilter()"
@@ -146,6 +148,7 @@
           <div class="th-wrap">
             <span mat-sort-header="contractCode">Mã hợp đồng</span>
             <input
+              jhiClearInput
               class="col-filter"
               [(ngModel)]="filterValues.contractCode"
               (ngModelChange)="applyFilter()"
@@ -167,6 +170,7 @@
           <div class="th-wrap">
             <span mat-sort-header="vendorName">Nhà cung cấp</span>
             <input
+              jhiClearInput
               class="col-filter"
               [(ngModel)]="filterValues.vendorName"
               (ngModelChange)="applyFilter()"
@@ -190,6 +194,7 @@
           <div class="th-wrap">
             <span mat-sort-header="employee">Đầu mối mua hàng</span>
             <input
+              jhiClearInput
               class="col-filter"
               [(ngModel)]="filterValues.employee"
               (ngModelChange)="applyFilter()"
@@ -211,6 +216,7 @@
           <div class="th-wrap">
             <span mat-sort-header="vehicleNumber">Số xe</span>
             <input
+              jhiClearInput
               class="col-filter"
               [(ngModel)]="filterValues.vehicleNumber"
               (ngModelChange)="applyFilter()"
@@ -279,6 +285,7 @@
           <div class="th-wrap">
             <span mat-sort-header="poCount">Số lượng PO</span>
             <input
+              jhiClearInput
               class="col-filter"
               [(ngModel)]="filterValues.poCount"
               (ngModelChange)="applyFilter()"
@@ -302,6 +309,7 @@
           <div class="th-wrap">
             <span mat-sort-header="materialQuantity">Số lượng vật tư</span>
             <input
+              jhiClearInput
               class="col-filter"
               [(ngModel)]="filterValues.materialQuantity"
               (ngModelChange)="applyFilter()"
@@ -399,6 +407,7 @@
           <div class="th-wrap">
             <span mat-sort-header="source">Nguồn tạo</span>
             <input
+              jhiClearInput
               class="col-filter"
               [(ngModel)]="filterValues.source"
               (ngModelChange)="applyFilter()"
@@ -462,241 +471,351 @@
           >
             <div class="po-panel" *ngIf="isDeliveryExpanded(row)">
               <div class="panel-title po-title">
-                Chi tiết PO trong đợt giao hàng
+                <span>{{
+                  groupByPo
+                    ? "Chi tiết PO trong đợt giao hàng"
+                    : "Danh sách vật tư trong đợt giao hàng"
+                }}</span>
+                <mat-slide-toggle
+                  class="group-toggle"
+                  color="primary"
+                  [checked]="groupByPo"
+                  (change)="setGroupByPo($event.checked)"
+                  (click)="$event.stopPropagation()"
+                >
+                  Gom theo PO
+                </mat-slide-toggle>
               </div>
 
-              <table class="nested-table po-table">
-                <thead>
-                  <tr>
-                    <th class="col-actions-sm">Thao tác</th>
-                    <th>Mã PO</th>
-                    <th>Thủ kho</th>
-                    <th>Mã nhà cung cấp</th>
-                    <th>Nhà cung cấp</th>
-                    <th>Số xe</th>
-                    <th>Số hóa đơn</th>
-                    <th>Mã hợp đồng</th>
-                    <th>Ngày nhập</th>
-                    <th>Đợt nhập</th>
-                    <th>Số mã vật tư</th>
-                    <th>Tổng SL</th>
-                    <th>Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngIf="isDetailLoading(row)">
-                    <td colspan="13" class="text-center">
-                      Đang tải dữ liệu...
-                    </td>
-                  </tr>
-                  <tr *ngIf="!isDetailLoading(row) && hasDetailError(row)">
-                    <td colspan="13" class="text-center">
-                      Không tải được chi tiết thông báo giao hàng.
-                    </td>
-                  </tr>
-                  <tr
-                    *ngIf="
-                      !isDetailLoading(row) &&
-                      !hasDetailError(row) &&
-                      !row.pos.length
-                    "
-                  >
-                    <td colspan="13" class="text-center">Không có PO.</td>
-                  </tr>
-                  <ng-container *ngFor="let po of pagedPos(row)">
+              <ng-container *ngIf="groupByPo; else flatView">
+                <table class="nested-table po-table">
+                  <thead>
+                    <tr>
+                      <th class="col-actions-sm">Thao tác</th>
+                      <th>Mã PO</th>
+                      <th>Thủ kho</th>
+                      <th>Mã nhà cung cấp</th>
+                      <th>Nhà cung cấp</th>
+                      <th>Số xe</th>
+                      <th>Số hóa đơn</th>
+                      <th>Mã hợp đồng</th>
+                      <th>Ngày nhập</th>
+                      <th>Đợt nhập</th>
+                      <th>Số mã vật tư</th>
+                      <th>Tổng SL</th>
+                      <th>Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngIf="isDetailLoading(row)">
+                      <td colspan="13" class="text-center">
+                        Đang tải dữ liệu...
+                      </td>
+                    </tr>
+                    <tr *ngIf="!isDetailLoading(row) && hasDetailError(row)">
+                      <td colspan="13" class="text-center">
+                        Không tải được chi tiết thông báo giao hàng.
+                      </td>
+                    </tr>
                     <tr
-                      class="po-row"
-                      [class.po-expanded]="isPoExpanded(po)"
-                      (click)="togglePo(po, $event)"
+                      *ngIf="
+                        !isDetailLoading(row) &&
+                        !hasDetailError(row) &&
+                        !row.pos.length
+                      "
                     >
-                      <td
-                        class="col-actions-sm"
-                        (click)="$event.stopPropagation()"
+                      <td colspan="13" class="text-center">Không có PO.</td>
+                    </tr>
+                    <ng-container *ngFor="let po of pagedPos(row)">
+                      <tr
+                        class="po-row"
+                        [class.po-expanded]="isPoExpanded(po)"
+                        (click)="togglePo(po, $event)"
                       >
-                        <button
-                          mat-icon-button
-                          type="button"
-                          (click)="togglePo(po, $event)"
+                        <td
+                          class="col-actions-sm"
+                          (click)="$event.stopPropagation()"
                         >
-                          <mat-icon>{{
-                            isPoExpanded(po) ? "expand_less" : "expand_more"
-                          }}</mat-icon>
-                        </button>
-                      </td>
-                      <td>{{ po.poCode }}</td>
-                      <td>{{ po.warehouseKeeper }}</td>
-                      <td>{{ po.vendorCode }}</td>
-                      <td class="col-vendor">{{ po.vendorName }}</td>
-                      <td>{{ po.vehicleNumber }}</td>
-                      <td>{{ po.invoiceNumber }}</td>
-                      <td>{{ po.contractCode }}</td>
-                      <td>{{ formatDateTime(po.importDate) }}</td>
-                      <td class="text-center">
-                        {{ displayText(po.importBatch) }}
-                      </td>
-                      <td class="text-center">{{ po.materialTypeCount }}</td>
-                      <td class="text-center">{{ po.totalQuantity }}</td>
-                      <td>
-                        <span
-                          class="status-badge"
-                          [class.importing]="po.status === 'IMPORTING'"
-                          [class.waiting]="po.status === 'WAITING'"
-                        >
-                          {{ poStatusLabel(po.status) }}
-                        </span>
-                      </td>
-                    </tr>
+                          <button
+                            mat-icon-button
+                            type="button"
+                            (click)="togglePo(po, $event)"
+                          >
+                            <mat-icon>{{
+                              isPoExpanded(po) ? "expand_less" : "expand_more"
+                            }}</mat-icon>
+                          </button>
+                        </td>
+                        <td>{{ po.poCode }}</td>
+                        <td>{{ po.warehouseKeeper }}</td>
+                        <td>{{ po.vendorCode }}</td>
+                        <td class="col-vendor">{{ po.vendorName }}</td>
+                        <td>{{ po.vehicleNumber }}</td>
+                        <td>{{ po.invoiceNumber }}</td>
+                        <td>{{ po.contractCode }}</td>
+                        <td>{{ formatDateTime(po.importDate) }}</td>
+                        <td class="text-center">
+                          {{ displayText(po.importBatch) }}
+                        </td>
+                        <td class="text-center">{{ po.materialTypeCount }}</td>
+                        <td class="text-center">{{ po.totalQuantity }}</td>
+                        <td>
+                          <span
+                            class="status-badge"
+                            [class.importing]="po.status === 'IMPORTING'"
+                            [class.waiting]="po.status === 'WAITING'"
+                          >
+                            {{ poStatusLabel(po.status) }}
+                          </span>
+                        </td>
+                      </tr>
 
-                    <tr class="material-expand-row" *ngIf="isPoExpanded(po)">
-                      <td [attr.colspan]="13" class="material-expand-cell">
-                        <div class="material-panel">
-                          <div class="material-title">
-                            Chi tiết vật tư trong PO
-                            <strong>{{ po.poCode }}</strong>
-                          </div>
+                      <tr class="material-expand-row" *ngIf="isPoExpanded(po)">
+                        <td [attr.colspan]="13" class="material-expand-cell">
+                          <div class="material-panel">
+                            <div class="material-title">
+                              Chi tiết vật tư trong PO
+                              <strong>{{ po.poCode }}</strong>
+                            </div>
 
-                          <div class="material-table-wrap">
-                            <table class="material-table">
-                              <thead>
-                                <tr>
-                                  <th class="col-stt">STT</th>
-                                  <th>
-                                    <div class="th-filter">
-                                      <span>Mã vật tư</span>
-                                      <input
-                                        class="nested-filter"
-                                        [(ngModel)]="getMaterialFilter(po).code"
-                                        (ngModelChange)="
-                                          onMaterialFilterChange(po)
-                                        "
-                                        (click)="$event.stopPropagation()"
-                                        placeholder="Lọc..."
-                                      />
-                                    </div>
-                                  </th>
-                                  <th>
-                                    <div class="th-filter">
-                                      <span>Tên vật tư</span>
-                                      <input
-                                        class="nested-filter"
-                                        [(ngModel)]="getMaterialFilter(po).name"
-                                        (ngModelChange)="
-                                          onMaterialFilterChange(po)
-                                        "
-                                        (click)="$event.stopPropagation()"
-                                        placeholder="Lọc..."
-                                      />
-                                    </div>
-                                  </th>
-                                  <th>
-                                    <div class="th-filter">
-                                      <span>Partnumber</span>
-                                      <input
-                                        class="nested-filter"
-                                        [(ngModel)]="getMaterialFilter(po).part"
-                                        (ngModelChange)="
-                                          onMaterialFilterChange(po)
-                                        "
-                                        (click)="$event.stopPropagation()"
-                                        placeholder="Lọc..."
-                                      />
-                                    </div>
-                                  </th>
-                                  <th>Mã kho</th>
-                                  <th>Số lượng lô</th>
-                                  <th>Số lượng theo PO</th>
-                                  <!-- Tạm ẩn: SL trong lần giao -->
-                                  <!-- <th>Số lượng trong lần giao</th> -->
-                                  <th>Số lượng đã scan</th>
-                                  <th>Số pallet</th>
-                                  <th>Số thùng</th>
-                                  <th>Người nhập</th>
-                                  <th>Tiến độ</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <tr *ngIf="!filteredMaterials(po).length">
-                                  <td colspan="12" class="text-center">
-                                    {{
-                                      po.materials.length
-                                        ? "Không có vật tư phù hợp."
-                                        : "Không có vật tư."
-                                    }}
-                                  </td>
-                                </tr>
-                                <tr
-                                  *ngFor="
-                                    let m of pagedMaterials(po);
-                                    let mi = index
-                                  "
-                                >
-                                  <td class="text-center">
-                                    {{ materialRowNo(po, mi) }}
-                                  </td>
-                                  <td>{{ m.materialCode }}</td>
-                                  <td>{{ m.materialName }}</td>
-                                  <td>{{ displayText(m.partNumber) }}</td>
-                                  <td class="text-center">
-                                    {{ m.warehouseCode }}
-                                  </td>
-                                  <td class="text-center">
-                                    {{ m.lotQuantity }}
-                                  </td>
-                                  <td class="text-center">
-                                    {{ m.poQuantity }}
-                                  </td>
-                                  <!-- Tạm ẩn: SL trong lần giao (chưa có dữ liệu) -->
-                                  <!-- <td class="text-center">—</td> -->
-                                  <td class="text-center">
-                                    {{ m.receivedQuantity }}
-                                  </td>
-                                  <td class="text-center">
-                                    {{ m.palletCount }}
-                                  </td>
-                                  <td class="text-center">
-                                    {{ m.boxCount }}
-                                  </td>
-                                  <td>{{ m.importedBy || "—" }}</td>
-                                  <td class="col-progress">
-                                    <div class="progress-wrap">
-                                      <div class="progress-track">
-                                        <div
-                                          class="progress-fill"
-                                          [ngClass]="progressClass(m.progress)"
-                                          [style.width.%]="
-                                            m.progress > 100 ? 100 : m.progress
+                            <div class="material-table-wrap">
+                              <table class="material-table">
+                                <thead>
+                                  <tr>
+                                    <th class="col-stt">STT</th>
+                                    <th>
+                                      <div class="th-filter">
+                                        <span>Mã vật tư</span>
+                                        <input
+                                          jhiClearInput
+                                          class="nested-filter"
+                                          [(ngModel)]="
+                                            getMaterialFilter(po).code
                                           "
-                                        ></div>
+                                          (ngModelChange)="
+                                            onMaterialFilterChange(po)
+                                          "
+                                          (click)="$event.stopPropagation()"
+                                          placeholder="Lọc..."
+                                        />
                                       </div>
-                                      <span class="progress-text"
-                                        >{{ m.progress }}%</span
-                                      >
-                                    </div>
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
+                                    </th>
+                                    <th>
+                                      <div class="th-filter">
+                                        <span>Tên vật tư</span>
+                                        <input
+                                          jhiClearInput
+                                          class="nested-filter"
+                                          [(ngModel)]="
+                                            getMaterialFilter(po).name
+                                          "
+                                          (ngModelChange)="
+                                            onMaterialFilterChange(po)
+                                          "
+                                          (click)="$event.stopPropagation()"
+                                          placeholder="Lọc..."
+                                        />
+                                      </div>
+                                    </th>
+                                    <th>
+                                      <div class="th-filter">
+                                        <span>Partnumber</span>
+                                        <input
+                                          jhiClearInput
+                                          class="nested-filter"
+                                          [(ngModel)]="
+                                            getMaterialFilter(po).part
+                                          "
+                                          (ngModelChange)="
+                                            onMaterialFilterChange(po)
+                                          "
+                                          (click)="$event.stopPropagation()"
+                                          placeholder="Lọc..."
+                                        />
+                                      </div>
+                                    </th>
+                                    <th>Mã kho</th>
+                                    <th>Số lượng lô</th>
+                                    <th>Số lượng theo PO</th>
+                                    <!-- Tạm ẩn: SL trong lần giao -->
+                                    <!-- <th>Số lượng trong lần giao</th> -->
+                                    <th>Số lượng đã scan</th>
+                                    <th>Số pallet</th>
+                                    <th>Số thùng</th>
+                                    <th>Người nhập</th>
+                                    <th>Tiến độ</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  <tr *ngIf="!filteredMaterials(po).length">
+                                    <td colspan="12" class="text-center">
+                                      {{
+                                        po.materials.length
+                                          ? "Không có vật tư phù hợp."
+                                          : "Không có vật tư."
+                                      }}
+                                    </td>
+                                  </tr>
+                                  <tr
+                                    *ngFor="
+                                      let m of pagedMaterials(po);
+                                      let mi = index
+                                    "
+                                  >
+                                    <td class="text-center">
+                                      {{ materialRowNo(po, mi) }}
+                                    </td>
+                                    <ng-container
+                                      *ngTemplateOutlet="
+                                        materialCells;
+                                        context: { $implicit: m }
+                                      "
+                                    ></ng-container>
+                                  </tr>
+                                </tbody>
+                              </table>
+                            </div>
+                            <jhi-mini-pager
+                              [total]="filteredMaterials(po).length"
+                              [pageIndex]="getMaterialPageState(po).pageIndex"
+                              [pageSize]="getMaterialPageState(po).pageSize"
+                              [pageSizeOptions]="nestedPageSizeOptions"
+                              (pageChange)="onMaterialPage(po, $event)"
+                            ></jhi-mini-pager>
                           </div>
-                          <jhi-mini-pager
-                            [total]="filteredMaterials(po).length"
-                            [pageIndex]="getMaterialPageState(po).pageIndex"
-                            [pageSize]="getMaterialPageState(po).pageSize"
-                            [pageSizeOptions]="nestedPageSizeOptions"
-                            (pageChange)="onMaterialPage(po, $event)"
-                          ></jhi-mini-pager>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-container>
-                </tbody>
-              </table>
-              <jhi-mini-pager
-                [total]="row.pos.length"
-                [pageIndex]="getPoPageState(row).pageIndex"
-                [pageSize]="getPoPageState(row).pageSize"
-                [pageSizeOptions]="nestedPageSizeOptions"
-                (pageChange)="onPoPage(row, $event)"
-              ></jhi-mini-pager>
+                        </td>
+                      </tr>
+                    </ng-container>
+                  </tbody>
+                </table>
+                <jhi-mini-pager
+                  [total]="row.pos.length"
+                  [pageIndex]="getPoPageState(row).pageIndex"
+                  [pageSize]="getPoPageState(row).pageSize"
+                  [pageSizeOptions]="nestedPageSizeOptions"
+                  (pageChange)="onPoPage(row, $event)"
+                ></jhi-mini-pager>
+              </ng-container>
+
+              <!-- Không gom: mọi mã vật tư của đơn trong 1 bảng, thêm cột PO -->
+              <ng-template #flatView>
+                <div class="material-panel flat-material-panel">
+                  <div class="text-center" *ngIf="isDetailLoading(row)">
+                    Đang tải dữ liệu...
+                  </div>
+                  <div
+                    class="text-center"
+                    *ngIf="!isDetailLoading(row) && hasDetailError(row)"
+                  >
+                    Không tải được chi tiết thông báo giao hàng.
+                  </div>
+                  <div
+                    class="material-table-wrap"
+                    *ngIf="!isDetailLoading(row)"
+                  >
+                    <table class="material-table">
+                      <thead>
+                        <tr>
+                          <th class="col-stt">STT</th>
+                          <th>
+                            <div class="th-filter">
+                              <span>Mã PO</span>
+                              <input
+                                jhiClearInput
+                                class="nested-filter"
+                                [(ngModel)]="getFlatFilter(row).po"
+                                (ngModelChange)="onFlatFilterChange(row)"
+                                (click)="$event.stopPropagation()"
+                                placeholder="Lọc..."
+                              />
+                            </div>
+                          </th>
+                          <th>
+                            <div class="th-filter">
+                              <span>Mã vật tư</span>
+                              <input
+                                jhiClearInput
+                                class="nested-filter"
+                                [(ngModel)]="getFlatFilter(row).code"
+                                (ngModelChange)="onFlatFilterChange(row)"
+                                (click)="$event.stopPropagation()"
+                                placeholder="Lọc..."
+                              />
+                            </div>
+                          </th>
+                          <th>
+                            <div class="th-filter">
+                              <span>Tên vật tư</span>
+                              <input
+                                jhiClearInput
+                                class="nested-filter"
+                                [(ngModel)]="getFlatFilter(row).name"
+                                (ngModelChange)="onFlatFilterChange(row)"
+                                (click)="$event.stopPropagation()"
+                                placeholder="Lọc..."
+                              />
+                            </div>
+                          </th>
+                          <th>
+                            <div class="th-filter">
+                              <span>Partnumber</span>
+                              <input
+                                jhiClearInput
+                                class="nested-filter"
+                                [(ngModel)]="getFlatFilter(row).part"
+                                (ngModelChange)="onFlatFilterChange(row)"
+                                (click)="$event.stopPropagation()"
+                                placeholder="Lọc..."
+                              />
+                            </div>
+                          </th>
+                          <th>Mã kho</th>
+                          <th>Số lượng lô</th>
+                          <th>Số lượng theo PO</th>
+                          <th>Số lượng đã scan</th>
+                          <th>Số pallet</th>
+                          <th>Số thùng</th>
+                          <th>Người nhập</th>
+                          <th>Tiến độ</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr *ngIf="!filteredFlatMaterials(row).length">
+                          <td colspan="13" class="text-center">
+                            {{
+                              row.pos.length
+                                ? "Không có vật tư phù hợp."
+                                : "Không có vật tư."
+                            }}
+                          </td>
+                        </tr>
+                        <tr
+                          *ngFor="
+                            let fr of pagedFlatMaterials(row);
+                            let fi = index
+                          "
+                        >
+                          <td class="text-center">{{ flatRowNo(row, fi) }}</td>
+                          <td>{{ fr.po.poCode }}</td>
+                          <ng-container
+                            *ngTemplateOutlet="
+                              materialCells;
+                              context: { $implicit: fr.m }
+                            "
+                          ></ng-container>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <jhi-mini-pager
+                    [total]="filteredFlatMaterials(row).length"
+                    [pageIndex]="getFlatPageState(row).pageIndex"
+                    [pageSize]="getFlatPageState(row).pageSize"
+                    [pageSizeOptions]="nestedPageSizeOptions"
+                    (pageChange)="onFlatPage(row, $event)"
+                  ></jhi-mini-pager>
+                </div>
+              </ng-template>
             </div>
           </div>
         </td>
@@ -747,6 +866,7 @@
         <div class="filter-field flex-1">
           <label>Số xe</label>
           <input
+            jhiClearInput
             [(ngModel)]="filterValues.vehicleNumber"
             placeholder="VD: 29H-123.45"
           />
@@ -766,6 +886,7 @@
         <div class="filter-field">
           <label>Mã TBGH</label>
           <input
+            jhiClearInput
             [(ngModel)]="filterValues.deliveryNotice"
             placeholder="VD: IPR1126/1390"
           />
@@ -777,6 +898,7 @@
         <div class="filter-field">
           <label>Mã hợp đồng</label>
           <input
+            jhiClearInput
             [(ngModel)]="filterValues.contractCode"
             placeholder="VD: RD/001"
           />
@@ -784,6 +906,7 @@
         <div class="filter-field">
           <label>Số hóa đơn</label>
           <input
+            jhiClearInput
             [(ngModel)]="filterValues.invoiceNumber"
             placeholder="VD: 26YDM201"
           />
@@ -791,6 +914,7 @@
         <div class="filter-field">
           <label>Nhà cung cấp</label>
           <input
+            jhiClearInput
             [(ngModel)]="filterValues.vendorName"
             placeholder="VD: Cty TNHH Trần Thành"
           />
@@ -798,6 +922,7 @@
         <div class="filter-field">
           <label>Đầu mối mua hàng</label>
           <input
+            jhiClearInput
             [(ngModel)]="filterValues.employee"
             placeholder="Tìm theo đầu mối mua hàng"
           />
@@ -1018,3 +1143,43 @@
     </p>
   </div>
 </div>
+
+<!-- Các ô vật tư (sau STT / Mã PO) — dùng chung cho chế độ gom theo PO và không gom -->
+<ng-template #materialCells let-m>
+  <td>{{ m.materialCode }}</td>
+  <td>{{ m.materialName }}</td>
+  <td>{{ displayText(m.partNumber) }}</td>
+  <td class="text-center">
+    {{ m.warehouseCode }}
+  </td>
+  <td class="text-center">
+    {{ m.lotQuantity }}
+  </td>
+  <td class="text-center">
+    {{ m.poQuantity }}
+  </td>
+  <!-- Tạm ẩn: SL trong lần giao (chưa có dữ liệu) -->
+  <!-- <td class="text-center">—</td> -->
+  <td class="text-center">
+    {{ m.receivedQuantity }}
+  </td>
+  <td class="text-center">
+    {{ m.palletCount }}
+  </td>
+  <td class="text-center">
+    {{ m.boxCount }}
+  </td>
+  <td>{{ m.importedBy || "—" }}</td>
+  <td class="col-progress">
+    <div class="progress-wrap">
+      <div class="progress-track">
+        <div
+          class="progress-fill"
+          [ngClass]="progressClass(m.progress)"
+          [style.width.%]="m.progress > 100 ? 100 : m.progress"
+        ></div>
+      </div>
+      <span class="progress-text">{{ m.progress }}%</span>
+    </div>
+  </td>
+</ng-template>

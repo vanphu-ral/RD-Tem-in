@@ -345,6 +345,15 @@
 
   &.po-title {
     color: #1e4b7a;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .group-toggle {
+    font-size: 12px;
+    font-weight: 500;
   }
 }
 

@@ -895,6 +895,21 @@
         </button>
       </div>
       <div class="m-footer">
+        <!-- Thùng hàng chờ đã áp dụng PO thì rời hàng chờ → vẫn phải lưu được ở màn này -->
+        <button
+          *ngIf="pendingInfoCount"
+          type="button"
+          class="m-btn outline-blue"
+          [disabled]="isSavingLot"
+          (click)="onUpdateInfo()"
+        >
+          <mat-icon>save</mat-icon>
+          {{
+            isSavingLot
+              ? "Đang cập nhật..."
+              : "Cập nhật (" + pendingInfoCount + ")"
+          }}
+        </button>
         <div class="m-footer-row">
           <button
             type="button"
@@ -1061,8 +1076,9 @@
 
           <div class="lot-boxes" *ngIf="isInfoLotExpanded(lot)">
             <div
-              class="lot-box-row"
+              class="lot-box-row clickable"
               *ngFor="let box of lot.boxes; trackBy: trackInfoBox"
+              (click)="openBoxEdit(lot, box)"
             >
               <div class="box-main">
                 <div class="box-code">
@@ -1126,7 +1142,13 @@
     <!-- ===== ẢNH 4: Form edit LOT ===== -->
     <div class="lot-edit-overlay" *ngIf="editingLot as elot">
       <div class="lot-edit-card">
-        <h3>Điền thông tin LOT</h3>
+        <h3>
+          {{
+            editingBoxCode
+              ? "Sửa thông tin thùng " + editingBoxCode
+              : "Điền thông tin LOT"
+          }}
+        </h3>
         <div class="lot-form-grid">
           <div class="field">
             <label>Số lượng</label>
@@ -1134,7 +1156,32 @@
           </div>
           <div class="field">
             <label>PO</label>
-            <input [(ngModel)]="elot.po" />
+            <!-- Hàng chờ: chọn PO trong đơn có vật tư này (không gõ tay) -->
+            <ng-container *ngIf="infoLotsFromUnassigned; else lotPoReadonly">
+              <select
+                [(ngModel)]="elot.po"
+                [disabled]="!lotEditPoOptions.length"
+              >
+                <option value="">
+                  {{
+                    lotEditPoOptions.length
+                      ? "— Chọn PO —"
+                      : "Đơn không có PO chứa vật tư này"
+                  }}
+                </option>
+                <option *ngFor="let o of lotEditPoOptions" [value]="o.poCode">
+                  {{ o.poCode }} (còn nhận {{ o.remaining | number }})
+                </option>
+              </select>
+            </ng-container>
+            <ng-template #lotPoReadonly>
+              <input
+                [value]="elot.po || '—'"
+                readonly
+                tabindex="-1"
+                class="readonly-input"
+              />
+            </ng-template>
           </div>
           <div class="field">
             <label>Vị trí</label>
@@ -1307,7 +1354,7 @@
             [disabled]="isSavingLot"
             (click)="applyLotEditToAllBoxes()"
           >
-            Áp dụng tất cả thùng
+            {{ editingBoxCode ? "Áp dụng" : "Áp dụng tất cả thùng" }}
           </button>
         </div>
       </div>

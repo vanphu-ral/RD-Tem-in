@@ -1448,6 +1448,15 @@ $pallet-row-height: 48px;
   padding: 10px 0;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 
+  /* Bấm vào thẻ thùng để sửa thông tin thùng */
+  &.clickable {
+    cursor: pointer;
+
+    &:active {
+      background: #f3f4f6;
+    }
+  }
+
   &:last-child {
     border-bottom: none;
     padding-bottom: 2px;
