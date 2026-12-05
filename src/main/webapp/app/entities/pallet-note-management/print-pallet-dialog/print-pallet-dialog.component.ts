@@ -1472,6 +1472,17 @@ export class PrintPalletDialogComponent implements OnInit {
       height: ${pageH}mm !important;
       box-sizing: border-box;
     }
+    ${
+      isA4Dom
+        ? `
+      /* A4: nhiều tờ nối tiếp, không ép vào 1 khung 210mm */
+      .domestic-content {
+        display: block !important;
+        height: auto !important;
+      }
+    `
+        : ""
+    }
  
     .domestic-page {
       display: flex; flex-direction: row;
@@ -1595,18 +1606,27 @@ export class PrintPalletDialogComponent implements OnInit {
       display: flex; justify-content: flex-end; align-items: flex-end;
       flex-shrink: 0; margin-top: auto; padding-top: 1mm;
     }
+    /* A4 ngang chia 4 ô bằng nhau (148.5 x ~105mm), phiếu xếp trái→phải, trên→dưới */
     .domestic-sheet-a4 {
       display: flex !important;
       flex-direction: column !important;
-      align-items: center !important;
+      align-items: flex-start !important;
+      justify-content: flex-start !important;
       width: ${pageW}mm !important;
+      height: 209.5mm !important;
+      overflow: hidden !important;
     }
     .domestic-sheet-a4 .domestic-page {
       display: flex !important;
       flex-direction: row !important;
-      width: auto !important;
-      height: ${cardH}mm !important;
+      justify-content: flex-start !important;
+      align-items: center !important;
+      width: ${pageW}mm !important;
+      height: 50% !important;
       overflow: hidden !important;
+    }
+    .domestic-sheet-a4 .domestic-card {
+      margin: 0 ${(pageW / 2 - cardW) / 2}mm !important;
     }
     .watermark-overlay { display: none !important; }
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }

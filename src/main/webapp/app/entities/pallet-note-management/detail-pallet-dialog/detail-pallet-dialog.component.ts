@@ -104,6 +104,7 @@ export interface PalletBoxItem {
   noSKU?: string;
   scannedBoxes?: string[];
   thuTuPallet?: number;
+  printStatus?: boolean;
 }
 
 // Multi-mode data interface
@@ -409,6 +410,12 @@ export class PalletDetailDialogComponent implements OnInit {
   }
   // SỬA LẠI HÀM onDeletePallet
   onDeletePallet(item: PalletBoxItem): void {
+    if (item.printStatus) {
+      this.snackBar.open("Pallet đã in, không thể xóa!", "Đóng", {
+        duration: 3000,
+      });
+      return;
+    }
     // 1) Try get sourceData by index first
     let sourceData: any;
     if (this.isMultipleMode) {
@@ -1108,6 +1115,7 @@ export class PalletDetailDialogComponent implements OnInit {
           tenSanPham: source.tenSanPham,
           noSKU: source.noSKU,
           thuTuPallet: source.thuTuPallet ?? 1,
+          printStatus: source.printStatus,
 
           // SỬ DỤNG DỮ LIỆU ĐÃ CÓ TỪ SOURCE
           scannedBoxes: source.scannedBoxes ?? [],

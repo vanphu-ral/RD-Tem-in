@@ -114,6 +114,7 @@
               <button
                 mat-icon-button
                 (click)="onDeletePallet(element)"
+                [disabled]="element.printStatus"
                 matTooltip="Xóa pallet"
                 matTooltipPosition="left"
                 class="delete-button"
@@ -201,6 +202,7 @@
             <button
               mat-icon-button
               (click)="onDeletePallet(item)"
+              [disabled]="item.printStatus"
               class="delete-icon-btn"
               color="warn"
             >
