@@ -61,6 +61,8 @@ export class PrintPalletDialogComponent implements OnInit {
   pallets: PrintPalletData[] = [];
   pages: PrintPage[] = [];
   totalPages = 0;
+  // true khi đã cập nhật trạng thái in thành công, để màn hình cha tải lại
+  hasPrinted = false;
   displayPages: PrintPage[] = [];
   domesticA4Sheets: DomesticA4Sheet[] = [];
   isMultiMode = false;
@@ -1879,6 +1881,7 @@ export class PrintPalletDialogComponent implements OnInit {
       pallets.forEach((p) => {
         p.printStatus = true;
       });
+      this.hasPrinted = true;
 
       console.log(`Updated print status for ${pallets.length} pallets`);
       this.snackBar.open(

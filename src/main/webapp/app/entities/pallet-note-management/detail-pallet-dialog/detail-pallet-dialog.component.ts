@@ -153,6 +153,8 @@ export class PalletDetailDialogComponent implements OnInit {
   ];
   warehouseNoteInfo!: WarehouseNoteInfo;
   palletBoxItems: PalletBoxItem[] = [];
+  // true nếu đã in trong dialog này, để trang add-new tải lại trạng thái
+  hasPrinted = false;
   paginatedItems: PalletBoxItem[] = [];
 
   isLoadingProgress: { [maPallet: string]: boolean } = {};
@@ -1024,13 +1026,30 @@ export class PalletDetailDialogComponent implements OnInit {
     return "mode" in data;
   }
   private openPrintDialog(data: PrintPalletData | PrintPalletData[]): void {
-    this.dialog.open(PrintPalletDialogComponent, {
+    const printRef = this.dialog.open(PrintPalletDialogComponent, {
       width: "100vw",
       height: "100vh",
       maxWidth: "100vw",
       maxHeight: "100vh",
       panelClass: "print-dialog-fullscreen",
       data: data,
+    });
+    const printInstance = printRef.componentInstance;
+    printRef.afterClosed().subscribe(() => {
+      if (!printInstance.hasPrinted) {
+        return;
+      }
+      this.hasPrinted = true;
+      const printedSerials = new Set(
+        (Array.isArray(data) ? data : [data])
+          .filter((d) => d.printStatus)
+          .map((d) => d.serialPallet),
+      );
+      this.palletBoxItems.forEach((item) => {
+        if (printedSerials.has(item.maPallet)) {
+          item.printStatus = true;
+        }
+      });
     });
   }
 

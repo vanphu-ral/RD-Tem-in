@@ -1909,8 +1909,15 @@ export class AddNewLenhSanXuatComponent implements OnInit {
       disableClose: false,
       autoFocus: false,
     });
+    const detailInstance = dialogRef.componentInstance;
     dialogRef.afterClosed().subscribe((result) => {
       console.log("Dialog closed with result:", result);
+
+      // Đã in trong dialog → tải lại từ server để cập nhật trạng thái in
+      if (detailInstance.hasPrinted) {
+        this.reloadData();
+        return;
+      }
 
       if (!result) {
         console.log("Dialog closed without changes");
@@ -2332,10 +2339,14 @@ export class AddNewLenhSanXuatComponent implements OnInit {
         autoFocus: true,
       });
 
+      const detailInstance = dialogRef.componentInstance;
       dialogRef.afterClosed().subscribe((result) => {
         if (result) {
           // console.log("Package completed:", result);
           this.handlePackageComplete(result);
+        }
+        if (detailInstance.hasPrinted) {
+          this.reloadData();
         }
       });
     });
@@ -5254,7 +5265,7 @@ export class AddNewLenhSanXuatComponent implements OnInit {
 
   //in tat ca
   private openPrintDialogFromAddNew(data: PrintPalletData[]): void {
-    this.dialog.open(PrintPalletDialogComponent, {
+    const printRef = this.dialog.open(PrintPalletDialogComponent, {
       width: "100vw",
       height: "100vh",
       maxWidth: "100vw",
@@ -5262,6 +5273,12 @@ export class AddNewLenhSanXuatComponent implements OnInit {
       panelClass: "print-dialog-fullscreen",
       data: data, // Truyền array
       disableClose: false,
+    });
+    const printInstance = printRef.componentInstance;
+    printRef.afterClosed().subscribe(() => {
+      if (printInstance.hasPrinted) {
+        this.reloadData();
+      }
     });
   }
   //load tien do trong package
