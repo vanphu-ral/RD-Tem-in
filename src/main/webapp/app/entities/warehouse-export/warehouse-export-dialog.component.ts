@@ -78,6 +78,7 @@ import {
   PickSuggestionDialogData,
 } from "./pick-suggestion-dialog/pick-suggestion-dialog.component";
 import { openExportCancel } from "./export-confirm-dialog/export-confirm-dialog.component";
+import { UnknownRegisterService } from "app/entities/info-tem-ncc/shared/unknown-register.service";
 import {
   ExportPlannedReel,
   ExportPlanningSummary,
@@ -339,6 +340,8 @@ export class WarehouseExportDialogComponent
   /** Mỗi tab (Yêu cầu lĩnh vật tư / Khuyến nghị Planning) giữ dữ liệu scan riêng */
   /** Đang tra tồn kho các thùng khuyến nghị */
   private inventorySubs: Subscription[] = [];
+  /** Mã QR vừa tự nhận vào tem đại diện → quét lại không tự nhận lần 2 */
+  private autoRegisteredScan = "";
   /** Xuất chuyển kho: tồn kho theo mã SAP (key chữ thường) */
   private itemStocks = new Map<string, ItemStockState>();
   /** Bảng đối chiếu: vị trí / part đang mở (key = mã WO | key nhóm) */
@@ -395,6 +398,7 @@ export class WarehouseExportDialogComponent
     private accountService: AccountService,
     private listMaterialService: ListMaterialService,
     private splitInventoryService: SplitInventoryService,
+    private unknownRegisterService: UnknownRegisterService,
     @Optional()
     @Inject(MAT_DIALOG_DATA)
     private dialogData: WarehouseExportDialogData | null,
@@ -1629,7 +1633,7 @@ export class WarehouseExportDialogComponent
       return;
     }
     if (this.isPlanning) {
-      this.scanPlannedReel(reelId);
+      this.scanPlannedReel(reelId, rawScan);
       return;
     }
     this.isBusy = true;
@@ -1657,11 +1661,22 @@ export class WarehouseExportDialogComponent
           box.scanCode = rawScan;
         }
         if (!box) {
-          this.notificationService.error(
-            `Mã thùng không tồn tại trong hệ thống ("${reelId}").`,
+          this.tryAutoRegister(
+            rawScan,
+            () => {
+              this.ws.boxCode = rawScan;
+              this.onBoxEnter();
+            },
+            () => {
+              this.notificationService.error(
+                `Mã thùng không tồn tại trong hệ thống ("${reelId}").`,
+              );
+              this.setScanRetry(reelId, "pallet");
+              this.scanFeedback(false);
+              this.focus(this.boxInput);
+            },
           );
-          this.setScanRetry(reelId, "pallet");
-          this.scanFeedback(false);
+          return;
         } else if (box.quantity <= 0) {
           this.notificationService.warning(
             `Thùng "${reelId}" không còn tồn khả dụng` +
@@ -3268,11 +3283,24 @@ export class WarehouseExportDialogComponent
    * Khuyến nghị Planning — scan 1 thùng: tra kho, thùng có trong khuyến nghị thì tích chọn,
    * không có nhưng cùng part với WO thì bổ sung để xuất cho đủ SL khuyến nghị.
    */
-  private scanPlannedReel(reelId: string): void {
+  private scanPlannedReel(reelId: string, rawScan = ""): void {
     this.ws.boxCode = "";
     this.isBusy = true;
     this.resolvePlanningReel(reelId).subscribe((res) => {
       this.isBusy = false;
+      if (!res.box && res.reason === "notInStock" && rawScan) {
+        this.tryAutoRegister(
+          rawScan,
+          () => this.scanPlannedReel(reelId),
+          () => {
+            this.notificationService.error(this.planningRejectText(res));
+            this.setScanRetry(res.reelId, "pallet");
+            this.scanFeedback(false);
+            this.focus(this.boxInput);
+          },
+        );
+        return;
+      }
       if (!res.box) {
         this.notificationService.error(this.planningRejectText(res));
         if (res.reason === "notInStock") {
@@ -3292,6 +3320,77 @@ export class WarehouseExportDialogComponent
       }
       this.focus(this.boxInput);
     });
+  }
+
+  /**
+   * Thùng chưa có trong kho: thử nhận là thùng thuộc tem đại diện "có tem, chưa quét"
+   * (vật tư không xác định) → đăng ký thùng, tách khỏi tem đại diện trên PanaCIM rồi quét lại.
+   * Không khớp tem nào → notFound(); quét lại mà vẫn chưa thấy thì không tự nhận lần nữa.
+   */
+  private tryAutoRegister(
+    rawScan: string,
+    retry: () => void,
+    notFound: () => void,
+  ): void {
+    if (rawScan === this.autoRegisteredScan) {
+      this.autoRegisteredScan = "";
+      notFound();
+      return;
+    }
+    this.isBusy = true;
+    this.accountService
+      .identity()
+      .pipe(
+        take(1),
+        switchMap((account) =>
+          this.unknownRegisterService.findRepForScan(rawScan).pipe(
+            switchMap((found) =>
+              found
+                ? this.unknownRegisterService
+                    .registerBox({
+                      rep: found.rep,
+                      box: found.box,
+                      fields: found.fields,
+                      user: account?.login ?? "unknown",
+                      materialName: "",
+                      comment: `Cấp phát · tự nhận thùng của tem đại diện ${found.rep.reelId ?? ""}`,
+                    })
+                    .pipe(map((reg) => ({ found, reg })))
+                : of(null),
+            ),
+          ),
+        ),
+      )
+      .subscribe({
+        next: (res) => {
+          this.isBusy = false;
+          if (!res) {
+            notFound();
+            return;
+          }
+          const { found, reg } = res;
+          this.notificationService.success(
+            `Thùng thuộc tem đại diện ${found.rep.reelId ?? ""} — đã đăng ký` +
+              ` (${found.box.quantity.toLocaleString("vi-VN")}), tem đại diện còn ` +
+              `${Number(reg.rep.initialQuantity ?? 0).toLocaleString("vi-VN")}.`,
+          );
+          if (reg.warning) {
+            this.notificationService.warning(reg.warning);
+          }
+          this.autoRegisteredScan = rawScan;
+          retry();
+        },
+        error: (err: unknown) => {
+          this.isBusy = false;
+          this.notificationService.error(
+            err instanceof Error
+              ? err.message
+              : "Tự nhận thùng của tem đại diện thất bại.",
+          );
+          this.scanFeedback(false);
+          this.focus(this.boxInput);
+        },
+      });
   }
 
   /**

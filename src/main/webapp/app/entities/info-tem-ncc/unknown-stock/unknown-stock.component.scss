@@ -1,0 +1,180 @@
+$violet: #7c3aed;
+$muted: #6b7280;
+
+.us-page {
+  padding: 16px;
+  color: #111827;
+}
+
+.us-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+}
+
+.us-muted {
+  margin: 0;
+  font-size: 12px;
+  color: $muted;
+}
+
+.us-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+
+.us-tabs {
+  display: inline-flex;
+  border: 1px solid #ddd6fe;
+  border-radius: 8px;
+  overflow: hidden;
+
+  button {
+    padding: 6px 14px;
+    border: 0;
+    background: #fff;
+    font-size: 13px;
+    cursor: pointer;
+
+    &.on {
+      background: $violet;
+      color: #fff;
+      font-weight: 600;
+    }
+  }
+}
+
+.us-search {
+  width: 320px;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 13px;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+    border-color: $violet;
+  }
+}
+
+.us-empty {
+  padding: 24px;
+  text-align: center;
+  color: $muted;
+}
+
+.us-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.us-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #f1f5f9;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  th {
+    background: #f5f3ff;
+    color: #5b21b6;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .act {
+    text-align: right;
+    width: 120px;
+  }
+}
+
+.mono {
+  font-family: monospace;
+}
+
+.pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #f3f4f6;
+  color: #374151;
+
+  &[data-cat="Thiếu lot"] {
+    background: #fef3c7;
+    color: #b45309;
+  }
+
+  &[data-cat="Chờ quét"] {
+    background: #ede9fe;
+    color: #6d28d9;
+  }
+}
+
+.btn-act {
+  background: $violet;
+  color: #fff;
+}
+
+@media (max-width: 600px) {
+  .us-page {
+    padding: 10px;
+  }
+
+  .us-table {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: block;
+      padding: 8px 0;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    td {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      border: 0;
+      padding: 3px 10px;
+
+      &[data-label]::before {
+        content: attr(data-label);
+        color: $muted;
+        font-size: 12px;
+      }
+    }
+
+    .act {
+      width: auto;
+    }
+  }
+}

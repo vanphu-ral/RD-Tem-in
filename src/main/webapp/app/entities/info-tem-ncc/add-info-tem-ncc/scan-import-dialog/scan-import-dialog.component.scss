@@ -267,9 +267,46 @@
     color: #111827;
     border-bottom-color: #1e3a5f;
   }
+
+  // Tab vật tư không xác định
+  &.unknown-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #a21caf;
+
+    &.active {
+      border-bottom-color: #a21caf;
+    }
+
+    .unknown-count {
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #c026d3;
+      color: #fff;
+      font-size: 11px;
+      line-height: 18px;
+      text-align: center;
+    }
+  }
 }
 
 /* Table */
+.table-wrap.unknown-wrap {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 0;
+
+  jhi-unknown-list-dialog {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
 .table-wrap {
   flex: 1;
   min-height: 200px;
@@ -1110,6 +1147,11 @@ $pallet-row-height: 48px;
   padding: 8px 0;
 }
 
+.unassigned-chip.unknown-chip {
+  background: #fae8ff;
+  color: #a21caf;
+}
+
 .unassigned-chip {
   align-self: flex-start;
   position: relative;
@@ -1733,7 +1775,8 @@ $pallet-row-height: 48px;
 
 .ws-modes {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 6px;
 }
 
@@ -1759,6 +1802,18 @@ $pallet-row-height: 48px;
 
   &[data-mode="location"] {
     --c: #ea580c;
+  }
+
+  // Vật tư không xác định — mở dialog khai báo (không phải mode quét)
+  &[data-mode="unknown"] {
+    --c: #c026d3;
+    color: #a21caf;
+  }
+
+  // Quét bù tem đại diện — công tắc bật / tắt
+  &[data-mode="rescan"] {
+    --c: #d97706;
+    color: #b45309;
   }
 
   mat-icon {
@@ -1816,6 +1871,11 @@ $pallet-row-height: 48px;
     --c: #ea580c;
     --bg: #fff7ed;
   }
+
+  &[data-mode="rescan"] {
+    --c: #b45309;
+    --bg: #fef3c7;
+  }
 }
 
 .ws-badge-dot {
@@ -1851,6 +1911,11 @@ $pallet-row-height: 48px;
   &[data-mode="location"] {
     --c: #ea580c;
     --ring: rgba(234, 88, 12, 0.15);
+  }
+
+  &[data-mode="rescan"] {
+    --c: #d97706;
+    --ring: rgba(217, 119, 6, 0.2);
   }
 
   &:disabled {
@@ -2153,7 +2218,8 @@ $pallet-row-height: 48px;
 /* ===== Mobile: chọn mode Thùng / Pallet ===== */
 .m-modes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 6px;
   padding: 4px;
   border-radius: 12px;
@@ -2183,6 +2249,33 @@ $pallet-row-height: 48px;
       color: #1e3a5f;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
     }
+  }
+}
+
+// Mobile: công tắc Quét bù (bật = nền cam)
+.m-modes button.m-rescan {
+  color: #b45309;
+
+  &.active {
+    background: #d97706;
+    color: #fff;
+  }
+}
+
+.m-rescan-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 13px;
+  font-weight: 700;
+
+  mat-icon {
+    flex-shrink: 0;
   }
 }
 

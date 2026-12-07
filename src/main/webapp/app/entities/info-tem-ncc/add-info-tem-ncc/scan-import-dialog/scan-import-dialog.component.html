@@ -80,9 +80,34 @@
                 <span>Thùng</span>
                 <kbd>F2</kbd>
               </button>
+              <button
+                type="button"
+                class="ws-mode"
+                data-mode="unknown"
+                *ngIf="data.deliveryNotificationId != null"
+                (click)="openUnknownDeclare()"
+                matTooltip="Khai báo thùng không có tem / có tem nhưng chưa quét được"
+              >
+                <mat-icon>help_outline</mat-icon>
+                <span>Không xác định</span>
+                <kbd>F3</kbd>
+              </button>
+              <button
+                type="button"
+                class="ws-mode"
+                data-mode="rescan"
+                *ngIf="data.deliveryNotificationId != null"
+                [class.active]="rescanMode"
+                (click)="toggleRescanMode()"
+                matTooltip="Bật: thùng quét được trừ vào tem đại diện có tem chưa quét. Tắt: nhận như thùng thường"
+              >
+                <mat-icon>playlist_add_check</mat-icon>
+                <span>{{ rescanMode ? "Đang quét bù" : "Quét bù" }}</span>
+                <kbd>F4</kbd>
+              </button>
             </div>
 
-            <div class="ws-badge" [attr.data-mode]="scanMode">
+            <div class="ws-badge" [attr.data-mode]="scanInputMode">
               <span class="ws-badge-dot"></span>
               Mode: {{ scanModeLabel }}
             </div>
@@ -92,7 +117,7 @@
               #palletInputRef
               #boxInputRef
               class="ws-scan-input"
-              [attr.data-mode]="scanMode"
+              [attr.data-mode]="scanInputMode"
               [(ngModel)]="scanValue"
               (keydown.enter)="onWorkspaceScanEnter()"
               [placeholder]="scanPlaceholder"
@@ -254,6 +279,29 @@
               >
                 Pallet ({{ palletRows.length }})
               </button>
+              <button
+                type="button"
+                class="list-tab unknown-tab"
+                *ngIf="data.deliveryNotificationId != null"
+                [class.active]="listTab === 'unknown'"
+                (click)="setListTab('unknown')"
+              >
+                Không xác định
+                <span class="unknown-count" *ngIf="unknownPendingCount">{{
+                  unknownPendingCount
+                }}</span>
+              </button>
+            </div>
+
+            <div
+              class="table-wrap unknown-wrap"
+              *ngIf="listTab === 'unknown' && unknownListData"
+            >
+              <jhi-unknown-list-dialog
+                [embedded]="true"
+                [listData]="unknownListData"
+                (changedChange)="onUnknownChanged()"
+              ></jhi-unknown-list-dialog>
             </div>
 
             <div class="table-wrap" *ngIf="listTab === 'box'">
@@ -629,6 +677,24 @@
             <mat-icon>layers</mat-icon>
             Pallet
           </button>
+          <button
+            type="button"
+            class="m-rescan"
+            *ngIf="data.deliveryNotificationId != null"
+            [class.active]="rescanMode"
+            (click)="toggleRescanMode()"
+          >
+            <mat-icon>playlist_add_check</mat-icon>
+            Quét bù
+          </button>
+        </div>
+
+        <div class="m-rescan-banner" *ngIf="rescanMode">
+          <mat-icon>playlist_add_check</mat-icon>
+          <span
+            >ĐANG QUÉT BÙ — thùng quét được trừ vào tem đại diện. Thùng thường
+            thì tắt "Quét bù".</span
+          >
         </div>
 
         <div class="m-active-pallet" *ngIf="scanMode === 'box' && activePallet">
@@ -658,7 +724,11 @@
               #boxInputRef
               [(ngModel)]="boxCode"
               (keydown)="onBoxKeydown($event)"
-              placeholder="Quét mã thùng..."
+              [placeholder]="
+                rescanMode
+                  ? 'Quét bù: quét thùng bị khuất...'
+                  : 'Quét mã thùng...'
+              "
               autocomplete="off"
               inputmode="none"
             />
@@ -856,6 +926,17 @@
         >
           Hàng chờ vật tư
           <span class="badge">{{ unassignedMaterialCount }}</span>
+        </button>
+        <button
+          type="button"
+          class="unassigned-chip unknown-chip"
+          *ngIf="data.deliveryNotificationId != null"
+          (click)="openUnknownList()"
+        >
+          Vật tư không xác định
+          <span class="badge" *ngIf="unknownPendingCount">{{
+            unknownPendingCount
+          }}</span>
         </button>
         <div class="info-loading" *ngIf="!isLoadingInfo && !infoPos.length">
           Đơn chưa có PO nào.

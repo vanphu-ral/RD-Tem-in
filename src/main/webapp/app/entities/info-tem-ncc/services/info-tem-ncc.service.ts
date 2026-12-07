@@ -128,7 +128,11 @@ export interface DeliveryNotificationPage {
 export interface VendorLabelInfoDto extends CreateVendorLabelInfoPayload {
   id: number;
   /** Quan hệ đơn / dòng PO dạng object (BE map quan hệ từ các object này khi PUT) */
-  deliveryNotification?: { id?: number | null } | null;
+  deliveryNotification?: {
+    id?: number | null;
+    deliveryNotificationCode?: string | null;
+    vendorName?: string | null;
+  } | null;
   sapPor1?: { id?: number | null } | null;
   serialPallet?: string | null;
   palletBoxMappingId?: number | null;
@@ -423,6 +427,15 @@ export class InfoTemNccService {
       .get<
         VendorLabelInfoDto[] | null
       >(`${this.url}/delivery-notifications/${deliveryId}/vendor-label-infos`)
+      .pipe(map((res) => (Array.isArray(res) ? res : [])));
+  }
+
+  /** Tem vật tư không xác định còn SL trên mọi đơn (kèm serialPallet) */
+  getUnknownVendorLabelInfos(): Observable<VendorLabelInfoDto[]> {
+    return this.http
+      .get<
+        VendorLabelInfoDto[] | null
+      >(`${this.url}/delivery-notifications/unknown-vendor-label-infos`)
       .pipe(map((res) => (Array.isArray(res) ? res : [])));
   }
 

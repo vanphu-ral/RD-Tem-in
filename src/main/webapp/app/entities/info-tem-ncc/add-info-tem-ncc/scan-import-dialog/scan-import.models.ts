@@ -4,7 +4,7 @@ import { Observable } from "rxjs";
 export type ScanImportMode = "scan" | "import";
 
 /** Tab danh sách: Thùng | Pallet */
-export type ScanListTab = "box" | "pallet";
+export type ScanListTab = "box" | "pallet" | "unknown";
 
 export interface ScanBoxRow {
   id: string;

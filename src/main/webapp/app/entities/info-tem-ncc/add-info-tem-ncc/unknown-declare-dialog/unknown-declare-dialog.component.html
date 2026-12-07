@@ -1,0 +1,429 @@
+<div class="ud-dialog" [class.mobile]="data.isMobile">
+  <div class="ud-header">
+    <button
+      *ngIf="step === 'declare'"
+      mat-icon-button
+      type="button"
+      (click)="onBack()"
+      [disabled]="isSaving"
+      aria-label="Quay lại chọn vật tư"
+    >
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <div class="ud-title">
+      <h2>
+        {{
+          step === "pick"
+            ? "Vật tư không xác định"
+            : "Khai báo vật tư không xác định"
+        }}
+      </h2>
+      <p class="ud-sub">
+        TBGH {{ data.deliveryNotice || "—" }}
+        <ng-container *ngIf="data.vendorName">
+          · {{ data.vendorName }}</ng-container
+        >
+        <ng-container *ngIf="data.vehicleNumber">
+          · Số xe {{ data.vehicleNumber }}</ng-container
+        >
+      </p>
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      (click)="onClose()"
+      [disabled]="isSaving"
+      aria-label="Đóng"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <!-- ==================== Bước 1: chọn vật tư ==================== -->
+  <mat-dialog-content class="ud-body" *ngIf="step === 'pick'">
+    <div class="ud-search">
+      <mat-icon>qr_code_scanner</mat-icon>
+      <input
+        class="ud-input"
+        type="text"
+        [(ngModel)]="search"
+        (keydown.enter)="onSearchEnter()"
+        placeholder="Quét tem hoặc nhập part number / mã SAP / tên"
+        autocomplete="off"
+        cdkFocusInitial
+      />
+    </div>
+    <div class="ud-chips">
+      <button
+        type="button"
+        class="ud-chip"
+        [class.on]="onlyMissing"
+        (click)="onlyMissing = true"
+      >
+        Còn thiếu · {{ missingCount }}
+      </button>
+      <button
+        type="button"
+        class="ud-chip"
+        [class.on]="!onlyMissing"
+        (click)="onlyMissing = false"
+      >
+        Tất cả · {{ materials.length }}
+      </button>
+    </div>
+
+    <table class="ud-table">
+      <thead>
+        <tr>
+          <th>Mã SAP</th>
+          <th>Part number</th>
+          <th>Tên vật tư</th>
+          <th>PO</th>
+          <th class="num">SL theo PO</th>
+          <th class="num">Đã nhận</th>
+          <th class="num">Còn thiếu</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let m of filteredMaterials" (click)="onPick(m)">
+          <td class="strong" data-label="Mã SAP">{{ m.sapCode }}</td>
+          <td class="mono" data-label="Part number">
+            {{ m.partNumbers.join(", ") || "—" }}
+          </td>
+          <td data-label="Tên vật tư">{{ m.materialName }}</td>
+          <td data-label="PO">{{ poCodesOf(m) }}</td>
+          <td class="num" data-label="SL theo PO">{{ m.orderQty | number }}</td>
+          <td class="num" data-label="Đã nhận">{{ m.receivedQty | number }}</td>
+          <td class="num strong missing" data-label="Còn thiếu">
+            {{ m.missing === null ? "—" : (m.missing | number) }}
+          </td>
+          <td class="actions">
+            <button mat-flat-button color="primary" type="button">
+              Khai báo
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="!filteredMaterials.length">
+          <td colspan="8" class="empty">Không có vật tư phù hợp</td>
+        </tr>
+      </tbody>
+    </table>
+  </mat-dialog-content>
+
+  <!-- ==================== Bước 2: khai báo ==================== -->
+  <mat-dialog-content
+    class="ud-body"
+    *ngIf="step === 'declare' && selected as m"
+  >
+    <div class="ud-material">
+      <div>
+        <div class="strong">
+          {{ m.sapCode }} · {{ m.partNumbers[0] || "—" }}
+        </div>
+        <div class="ud-muted">{{ m.materialName }}</div>
+      </div>
+      <div class="ud-material-right">
+        <div class="ud-muted">PO {{ poCodesOf(m) }}</div>
+        <div class="strong missing">
+          Còn thiếu {{ m.missing === null ? "—" : (m.missing | number) }}
+        </div>
+      </div>
+    </div>
+
+    <div class="ud-row">
+      <span class="ud-label">Loại hàng</span>
+      <div class="ud-seg">
+        <button
+          type="button"
+          [class.on]="source === 'NO_LABEL'"
+          (click)="source = 'NO_LABEL'"
+        >
+          Không có tem
+        </button>
+        <button
+          type="button"
+          [class.on]="source === 'HIDDEN'"
+          (click)="source = 'HIDDEN'"
+        >
+          Có tem, chưa quét được
+        </button>
+      </div>
+    </div>
+
+    <div class="ud-section">
+      {{ source === "HIDDEN" ? "Số lượng chưa quét được" : "Số lượng" }}
+    </div>
+    <table class="ud-qty">
+      <thead>
+        <tr>
+          <th>SL / thùng</th>
+          <th></th>
+          <th>Số thùng</th>
+          <th class="num">Thành SL</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of qtyRows; let i = index">
+          <td>
+            <input
+              class="ud-input num"
+              type="number"
+              min="1"
+              [(ngModel)]="r.qtyPerBox"
+              placeholder="SL"
+            />
+          </td>
+          <td class="op">×</td>
+          <td>
+            <input
+              class="ud-input num"
+              type="number"
+              min="1"
+              [(ngModel)]="r.boxes"
+            />
+          </td>
+          <td class="num strong">= {{ rowTotal(r) | number }}</td>
+          <td>
+            <button
+              mat-icon-button
+              type="button"
+              (click)="removeRow(i)"
+              [disabled]="qtyRows.length === 1"
+              aria-label="Xóa dòng"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <button type="button" class="ud-link" (click)="addRow()">
+      <mat-icon>add</mat-icon> Thêm dòng
+    </button>
+
+    <div class="ud-total">
+      <span>Tổng</span>
+      <strong>{{ total.boxes }} thùng · {{ total.qty | number }}</strong>
+      <span
+        class="ud-badge"
+        *ngIf="m.missing !== null && total.qty > 0"
+        [class.ok]="total.qty === m.missing"
+        [class.warn]="total.qty > m.missing"
+      >
+        {{
+          total.qty === m.missing
+            ? "✓ Khớp còn thiếu"
+            : total.qty > m.missing
+              ? "Vượt " +
+                (total.qty - m.missing | number) +
+                " → Hàng chờ vật tư"
+              : "Còn thiếu " + (m.missing - total.qty | number)
+        }}
+      </span>
+    </div>
+
+    <div class="ud-row" *ngIf="source === 'NO_LABEL'">
+      <span class="ud-label">Tạo tem</span>
+      <div class="ud-seg">
+        <button
+          type="button"
+          [class.on]="labelKind === 'BOX'"
+          (click)="labelKind = 'BOX'"
+        >
+          Từng thùng · {{ total.boxes }} tem
+        </button>
+        <button
+          type="button"
+          [class.on]="labelKind === 'REP'"
+          (click)="labelKind = 'REP'"
+        >
+          1 tem đại diện
+        </button>
+      </div>
+    </div>
+
+    <div class="ud-alloc" *ngIf="poAllocation.length">
+      <span class="ud-label">Phân bổ PO</span>
+      <table class="ud-alloc-table">
+        <thead>
+          <tr>
+            <th>PO</th>
+            <th class="num">Còn thiếu</th>
+            <th class="num">Nhận</th>
+            <th class="num">{{ kind === "REP" ? "Số thùng" : "Số tem" }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let a of poAllocation; trackBy: trackAlloc"
+            [class.queued]="a.queued"
+            [class.empty]="!a.qty"
+          >
+            <td data-label="PO">{{ a.label }}</td>
+            <td class="num" data-label="Còn thiếu">
+              {{ a.missing === null ? "—" : (a.missing | number) }}
+            </td>
+            <td class="num strong" data-label="Nhận">
+              {{ a.qty | number }}
+            </td>
+            <td class="num" data-label="Số">{{ a.boxes }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="ud-split" *ngIf="splitBoxes.length">
+      <div class="ud-split-head">
+        <mat-icon>call_split</mat-icon>
+        Thùng chia PO · máy chia sẵn để lấp đủ PO trước, sửa nếu thực tế khác
+      </div>
+      <div
+        class="ud-split-row"
+        *ngFor="let b of splitBoxes; trackBy: trackSplit"
+      >
+        <span class="strong"
+          >Thùng {{ b.box }} · {{ b.quantity | number }}</span
+        >
+        <span>=</span>
+        <label>
+          PO {{ b.firstPoCode || "—" }}
+          <input
+            class="ud-input num"
+            type="number"
+            min="0"
+            [max]="b.maxFirst"
+            [ngModel]="b.first"
+            (ngModelChange)="onSplitShareChange(b.box, $event)"
+          />
+        </label>
+        <ng-container *ngFor="let r of b.rest">
+          <span>+</span>
+          <span [class.queued]="r.queued"
+            >{{ r.queued ? "Hàng chờ" : "PO " + r.poCode }}
+            <b>{{ r.quantity | number }}</b></span
+          >
+        </ng-container>
+      </div>
+    </div>
+
+    <div class="ud-section">
+      {{
+        source === "HIDDEN"
+          ? "Thông tin · đọc trên thùng nhìn thấy"
+          : "Thông tin tem"
+      }}
+    </div>
+    <div class="ud-grid">
+      <label>
+        <span>Vị trí *</span>
+        <input
+          #locTrigger="matAutocompleteTrigger"
+          class="ud-input"
+          type="text"
+          [class.valid]="!!location"
+          [(ngModel)]="locationInput"
+          (ngModelChange)="onLocationInput($event)"
+          [matAutocomplete]="locAuto"
+          (keydown.enter)="onLocationCommit(locTrigger)"
+          (blur)="onLocationCommit(undefined, false)"
+          placeholder="Quét / tìm vị trí"
+          autocomplete="off"
+        />
+        <mat-autocomplete
+          #locAuto="matAutocomplete"
+          (optionSelected)="onLocationPicked($event.option.value)"
+        >
+          <mat-option
+            *ngFor="let w of locationOptions"
+            [value]="w.locationFullName || w.locationName"
+          >
+            {{ w.locationFullName || w.locationName }}
+          </mat-option>
+        </mat-autocomplete>
+      </label>
+      <label>
+        <span>Pallet</span>
+        <input
+          class="ud-input"
+          type="text"
+          [(ngModel)]="pallet"
+          placeholder="Quét tem pallet (nếu gom)"
+        />
+      </label>
+      <label>
+        <span>Lot{{ source === "HIDDEN" ? " *" : "" }}</span>
+        <input
+          class="ud-input"
+          type="text"
+          [(ngModel)]="lot"
+          [placeholder]="source === 'HIDDEN' ? 'Lot trên thùng' : 'Bổ sung sau'"
+        />
+      </label>
+      <label>
+        <span>NSX</span>
+        <input
+          class="ud-input"
+          type="date"
+          [(ngModel)]="mfgDate"
+          (ngModelChange)="onMfgChange()"
+        />
+      </label>
+      <label>
+        <span>HSD</span>
+        <input
+          class="ud-input"
+          type="date"
+          [(ngModel)]="expDate"
+          (ngModelChange)="onExpChange()"
+        />
+      </label>
+      <label class="wide">
+        <span>Ghi chú</span>
+        <input
+          class="ud-input"
+          type="text"
+          maxlength="200"
+          [(ngModel)]="note"
+          placeholder="Không bắt buộc"
+        />
+      </label>
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="ud-actions" *ngIf="step === 'declare'">
+    <span class="ud-summary">
+      <ng-container *ngIf="validationError; else summary">
+        <mat-icon>info</mat-icon> {{ validationError }}
+      </ng-container>
+      <ng-template #summary>
+        {{ labelCount }} tem · {{ total.qty | number }}
+        <ng-container *ngIf="source === 'HIDDEN'">
+          · gửi PanaCIM khi lưu</ng-container
+        >
+        <ng-container *ngIf="source === 'NO_LABEL' && !lot.trim()">
+          · thiếu lot: in được, chưa gửi PanaCIM / SAP</ng-container
+        >
+      </ng-template>
+    </span>
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="isSaving || !!validationError"
+      (click)="onSave(false)"
+    >
+      {{ data.isMobile ? "Lưu · " + labelCount + " tem" : "Lưu, in sau" }}
+    </button>
+    <button
+      *ngIf="!data.isMobile"
+      mat-flat-button
+      color="primary"
+      type="button"
+      [disabled]="isSaving || !!validationError"
+      (click)="onSave(true)"
+    >
+      {{ isSaving ? "Đang lưu..." : "Lưu & in " + labelCount + " tem" }}
+    </button>
+  </mat-dialog-actions>
+</div>

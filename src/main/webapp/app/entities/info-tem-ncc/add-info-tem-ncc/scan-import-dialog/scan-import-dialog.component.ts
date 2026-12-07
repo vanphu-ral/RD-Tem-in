@@ -44,7 +44,7 @@ import {
   ReceivingSuppliesService,
   WarehouseLocation,
 } from "app/entities/generate-tem-in/service/receiving-supplies.service";
-import { forkJoin, Observable, of, take } from "rxjs";
+import { firstValueFrom, forkJoin, Observable, of, take } from "rxjs";
 import { catchError, map, switchMap } from "rxjs/operators";
 import { AccountService } from "app/core/auth/account.service";
 import { HttpErrorResponse } from "@angular/common/http";
@@ -102,6 +102,23 @@ import {
   SplitBoxDialogResult,
   SplitBoxResult,
 } from "../split-box-dialog/split-box-dialog.component";
+import {
+  UnknownDeclareDialogComponent,
+  UnknownDeclareDialogData,
+  UnknownDeclareDialogResult,
+} from "../unknown-declare-dialog/unknown-declare-dialog.component";
+import {
+  UnknownListDialogComponent,
+  UnknownListDialogData,
+  UnknownListDialogResult,
+} from "../unknown-list-dialog/unknown-list-dialog.component";
+import {
+  canTakeRescanBox,
+  isUnknownLabel,
+  isUnknownPending,
+} from "../../shared/unknown-material.util";
+import { isPanaSent } from "../../shared/unknown-panacim";
+import { UnknownRegisterService } from "../../shared/unknown-register.service";
 import {
   ScanBoxRow,
   ScanImportDialogData,
@@ -275,6 +292,11 @@ export class ScanImportDialogComponent
   // ===== Màn Scan desktop (3 vùng) =====
   /** Mode ô quét: Pallet / Thùng / Vị trí */
   scanMode: WorkspaceScanMode = "box";
+  /**
+   * Chế độ quét bù (F4 / nút "Quét bù"): bật thì thùng quét được trừ vào tem đại diện
+   * "có tem, chưa quét"; tắt thì mọi thùng nhận như thường (không tự trừ nhầm thùng thường).
+   */
+  rescanMode = false;
   scanValue = "";
   /** % chiều cao vùng trên (scan + kết quả) */
   topPct = DEFAULT_TOP_PCT;
@@ -321,6 +343,10 @@ export class ScanImportDialogComponent
   /** Đang sửa 1 thùng (bấm vào thẻ thùng) — null khi sửa cả LOT */
   editingBoxCode: string | null = null;
   unassignedMaterialCount = 0;
+  /** Số tem vật tư không xác định còn chờ xử lý (thiếu lot / chờ quét bù / chưa in) */
+  unknownPendingCount = 0;
+  /** Dữ liệu tab Không xác định (desktop) — gán object mới khi cần tải lại */
+  unknownListData: UnknownListDialogData | null = null;
   /** Vật tư chưa xác định PO (sapPor1Id rỗng) — gom thành 1 nhóm, vào thẳng màn LOT */
   unassignedMaterial: MobileInfoMaterial | null = null;
   isLoadingInfo = false;
@@ -354,6 +380,10 @@ export class ScanImportDialogComponent
   private usedReelIds = new Set<string>();
   /** Bản ghi thùng đầy đủ theo id dòng — dùng cho PUT / DELETE */
   private boxRecords = new Map<string, VendorLabelInfoDto>();
+  /** Tem đại diện "có tem, chưa quét" còn SL của đơn — quét thùng thật thì tự trừ */
+  private hiddenReps: VendorLabelInfoDto[] = [];
+  /** Trừ tem đại diện chạy tuần tự (quét nhanh liên tiếp không PUT SL tem đại diện chồng nhau) */
+  private repChain: Promise<void> = Promise.resolve();
   /** Cache mẫu QR theo mappingConfig (tránh parse lại mỗi lần render) */
   private qrFormatCache = new Map<string, QrFormatPart[]>();
   /** Đang kéo thanh chia vùng */
@@ -361,6 +391,8 @@ export class ScanImportDialogComponent
   private followSeq = 0;
   /** SL đã nhận theo dòng PO (sapPor1Id) — để phân bổ thùng khi nhiều PO cùng vật tư */
   private receivedByParent = new Map<number, number>();
+  /** Đang mở dialog vật tư không xác định (chặn F3 mở chồng) */
+  private unknownDialogOpen = false;
   /** Thùng đang POST (chưa có trong dữ liệu tải lại) — key = reelId */
   private inFlightBoxes = new Map<
     string,
@@ -406,6 +438,7 @@ export class ScanImportDialogComponent
     private dialog: MatDialog,
     private palletMngtService: PalletMngtService,
     private warehouseCache: WarehouseCacheService,
+    private unknownRegisterService: UnknownRegisterService,
   ) {
     this.data = {
       poCode: data?.poCode,
@@ -555,7 +588,17 @@ export class ScanImportDialogComponent
   }
 
   get scanModeLabel(): string {
-    return this.scanMode === "pallet" ? "SCAN PALLET" : "SCAN THÙNG";
+    if (this.scanMode === "pallet") {
+      return "SCAN PALLET";
+    }
+    return this.rescanMode ? "QUÉT BÙ TEM ĐẠI DIỆN" : "SCAN THÙNG";
+  }
+
+  /** Màu ô quét / badge: quét thùng khi đang bật quét bù → màu riêng */
+  get scanInputMode(): string {
+    return this.scanMode === "box" && this.rescanMode
+      ? "rescan"
+      : this.scanMode;
   }
 
   get locationPlaceholder(): string {
@@ -565,6 +608,9 @@ export class ScanImportDialogComponent
   get scanPlaceholder(): string {
     if (this.scanMode === "pallet") {
       return "Quét mã Pallet...";
+    }
+    if (this.rescanMode) {
+      return "Quét bù: quét thùng bị khuất để trừ vào tem đại diện...";
     }
     return this.activePallet
       ? `Quét mã Thùng vào pallet ${this.activePallet.palletCode}...`
@@ -588,7 +634,32 @@ export class ScanImportDialogComponent
   }
 
   setListTab(tab: ScanListTab): void {
+    if (tab === "unknown" && this.listTab !== "unknown") {
+      this.unknownListData = this.unknownBaseData();
+    }
     this.listTab = tab;
+  }
+
+  /** Bật / tắt quét bù tem đại diện (F4 desktop, nút "Quét bù" mobile) */
+  toggleRescanMode(): void {
+    if (this.data.deliveryNotificationId == null) {
+      return;
+    }
+    this.rescanMode = !this.rescanMode;
+    if (this.rescanMode) {
+      this.notificationService.info(
+        "Đang QUÉT BÙ: thùng quét được trừ vào tem đại diện. Quét xong bấm F4 / Quét bù để tắt.",
+      );
+      this.setScanMode("box");
+      if (this.isMobile) {
+        this.setListTab("box");
+      }
+      return;
+    }
+    this.notificationService.info(
+      "Đã tắt quét bù — thùng quét được nhận như thường.",
+    );
+    this.focusWorkspaceInput();
   }
 
   /** Chọn mode quét (bấm nút hoặc F1/F2/F3) → focus ô quét */
@@ -684,10 +755,72 @@ export class ScanImportDialogComponent
     );
   }
 
-  /** F1 Pallet · F2 Thùng (desktop) */
+  /** Vật tư không xác định: chọn vật tư của đơn → khai báo (không tem / có tem chưa quét được) */
+  openUnknownDeclare(): void {
+    const base = this.unknownBaseData();
+    if (!base || this.unknownDialogOpen) {
+      return;
+    }
+    this.unknownDialogOpen = true;
+    this.dialog
+      .open<
+        UnknownDeclareDialogComponent,
+        UnknownDeclareDialogData,
+        UnknownDeclareDialogResult
+      >(UnknownDeclareDialogComponent, {
+        ...this.unknownDialogSize("1100px"),
+        data: { ...base, takenReelIds: [...this.usedReelIds] },
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        this.afterUnknownDialog(!!result?.saved);
+        // Khai báo xong → chuyển sang tab Không xác định (object mới → tab tải lại)
+        if (result?.saved && !this.isMobile) {
+          this.unknownListData = this.unknownBaseData();
+          this.listTab = "unknown";
+        }
+      });
+  }
+
+  /** Tab Không xác định đổi dữ liệu (lot / in / quét bù / tách) → cập nhật số đếm */
+  onUnknownChanged(): void {
+    this.reloadScannedBoxes();
+  }
+
+  /** Danh sách vật tư không xác định của đơn — dialog (mobile) */
+  openUnknownList(): void {
+    const base = this.unknownBaseData();
+    if (!base || this.unknownDialogOpen) {
+      return;
+    }
+    this.unknownDialogOpen = true;
+    this.dialog
+      .open<
+        UnknownListDialogComponent,
+        UnknownListDialogData,
+        UnknownListDialogResult
+      >(UnknownListDialogComponent, {
+        ...this.unknownDialogSize("1200px"),
+        data: base,
+      })
+      .afterClosed()
+      .subscribe((result) => this.afterUnknownDialog(!!result?.changed));
+  }
+
+  /** F1 Pallet · F2 Thùng · F3 Vật tư không xác định · F4 Quét bù (desktop) */
   @HostListener("document:keydown", ["$event"])
   onWorkspaceHotkey(event: KeyboardEvent): void {
     if (this.isMobile) {
+      return;
+    }
+    if (event.key === "F3" && this.mode === "scan") {
+      event.preventDefault();
+      this.openUnknownDeclare();
+      return;
+    }
+    if (event.key === "F4" && this.mode === "scan") {
+      event.preventDefault();
+      this.toggleRescanMode();
       return;
     }
     const hotkeys: Record<string, WorkspaceScanMode> = {
@@ -1999,8 +2132,140 @@ export class ScanImportDialogComponent
       this.saveScannedBox(payload, matchedRow, reelId, quantity, importCtx);
     };
 
+    // Đang quét bù: thùng phải trừ vào tem đại diện, không nhận như thùng thường
+    if (!importCtx && this.rescanMode) {
+      if (!this.hasHiddenRep(candidates)) {
+        reject(
+          `Đang QUÉT BÙ: vật tư ${toText(candidates[0]?.sapCode) || scannedPartNumber} không có tem đại diện nào còn chờ quét — thùng "${reelId}" không nhận. Tắt quét bù (F4) để nhận như thùng thường.`,
+        );
+        return;
+      }
+      this.usedReelIds.add(reelId);
+      this.registerToHiddenRep({
+        rawCode,
+        reelId,
+        quantity,
+        candidates,
+        qrPo: this.firstNonEmpty(fieldMap["userData5"], fieldMap["poNumber"]),
+        reject: (message) => {
+          this.usedReelIds.delete(reelId);
+          reject(message);
+        },
+      });
+      return;
+    }
     this.usedReelIds.add(reelId);
     proceed();
+  }
+
+  private hasHiddenRep(candidates: ParentItem[]): boolean {
+    const saps = new Set(
+      candidates.map((c) => toText(c.sapCode).toLowerCase()).filter(Boolean),
+    );
+    // Tem đại diện đã quét đủ số thùng khai báo → thùng đi luồng thường (tab Thùng)
+    return this.hiddenReps.some(
+      (r) => canTakeRescanBox(r) && saps.has(toText(r.sapCode).toLowerCase()),
+    );
+  }
+
+  /**
+   * Thùng quét được thuộc tem đại diện "có tem, chưa quét": tạo thùng + trừ tem đại diện
+   * (không cộng thêm SL vào PO; tem đại diện đã gửi PanaCIM thì tách trên PanaCIM).
+   * Chọn tem: đúng PO trên QR trước, không có thì PO thêm trước (trừ đuổi).
+   * Thùng lớn hơn phần còn lại mọi tem → không nhận (đang quét bù).
+   * Tem đã gửi PanaCIM mà lot khác lot thùng → không nhận (PanaCIM tách giữ lot tem đại diện).
+   */
+  private registerToHiddenRep(args: {
+    rawCode: string;
+    reelId: string;
+    quantity: number;
+    candidates: ParentItem[];
+    qrPo: string;
+    reject: (message: string) => void;
+  }): void {
+    const { rawCode, reelId, quantity, candidates, qrPo } = args;
+    const saps = new Set(
+      candidates.map((c) => toText(c.sapCode).toLowerCase()).filter(Boolean),
+    );
+    const po = qrPo.toLowerCase();
+    const task = async (): Promise<void> => {
+      const config = this.ensureMappingConfig();
+      const reps = this.hiddenReps
+        .filter(
+          (r) =>
+            saps.has(toText(r.sapCode).toLowerCase()) && canTakeRescanBox(r),
+        )
+        .sort(
+          (a, b) =>
+            Number(!po || toText(a.userData5).toLowerCase() !== po) -
+              Number(!po || toText(b.userData5).toLowerCase() !== po) ||
+            (a.sapPor1Id ?? 0) - (b.sapPor1Id ?? 0) ||
+            a.id - b.id,
+        );
+      const fitting = reps.filter(
+        (r) => quantity <= Number(r.initialQuantity ?? 0),
+      );
+      if (!config) {
+        args.reject("Chưa có kịch bản scan — không tách được mã QR.");
+        return;
+      }
+      if (!fitting.length) {
+        args.reject(
+          reps.length
+            ? `Thùng "${reelId}" (SL ${quantity}) lớn hơn phần còn lại của tem đại diện — không nhận. Thùng thường thì tắt quét bù (F4).`
+            : `Không còn tem đại diện nào chờ quét cho thùng "${reelId}" — không nhận. Tắt quét bù (F4) để nhận như thùng thường.`,
+        );
+        return;
+      }
+      // Lot thùng (QR không có lot → lấy lot tem đại diện)
+      const boxLotOf = (r: VendorLabelInfoDto): string =>
+        toText(
+          this.unknownRegisterService.parseBox(rawCode, config, r).fields.lot,
+        );
+      const sameLot = (r: VendorLabelInfoDto): boolean =>
+        toText(r.lot) === boxLotOf(r);
+      // Tem đã nhập kho PanaCIM khác lot → không trừ được (PanaCIM tách giữ lot tem đại diện)
+      const lotOk = (r: VendorLabelInfoDto): boolean =>
+        sameLot(r) || !isPanaSent(r) || !toText(r.lot) || !boxLotOf(r);
+      const rep = fitting.find(sameLot) ?? fitting.find(lotOk);
+      if (!rep) {
+        args.reject(
+          `Thùng "${reelId}" lot ${boxLotOf(fitting[0])} khác lot các tem đại diện đã nhập kho PanaCIM (${fitting.map((r) => toText(r.lot)).join(", ")}) — không tự trừ (PanaCIM sẽ sai lot). Kiểm tra lại thùng / tem đại diện.`,
+        );
+        return;
+      }
+      const parsed = this.unknownRegisterService.parseBox(rawCode, config, rep);
+      try {
+        const res = await firstValueFrom(
+          this.unknownRegisterService.registerBox({
+            rep,
+            box: parsed.box,
+            fields: parsed.fields,
+            user: this.currentUser,
+            materialName: toText(candidates[0]?.materialName),
+            comment: `Scan nhập kho · trừ tem đại diện ${toText(rep.reelId)}`,
+          }),
+        );
+        this.hiddenReps = this.hiddenReps.map((r) =>
+          r.id === rep.id ? res.rep : r,
+        );
+        playScanSound(true);
+        this.notificationService.success(
+          `Thùng "${reelId}" thuộc tem đại diện ${toText(rep.reelId)} — đã trừ, tem đại diện còn ${Number(res.rep.initialQuantity ?? 0).toLocaleString("vi-VN")}.` +
+            (res.warning ? ` ${res.warning}` : ""),
+        );
+        this.reloadScannedBoxes();
+        // Tab Không xác định chỉ tải lại khi nhận object mới → cập nhật SL / số thùng tem đại diện
+        if (this.unknownListData) {
+          this.unknownListData = this.unknownBaseData();
+        }
+      } catch (err: unknown) {
+        args.reject(
+          err instanceof Error ? err.message : "Trừ tem đại diện thất bại.",
+        );
+      }
+    };
+    this.repChain = this.repChain.then(task);
   }
 
   /** Import cần kịch bản scan hợp lệ — trống / không khớp kịch bản nào → báo + focus ô kịch bản */
@@ -3104,10 +3369,15 @@ export class ScanImportDialogComponent
           );
           if (serial) {
             pallets.set(serial, [...(pallets.get(serial) ?? []), row]);
-          } else {
+          } else if (!isUnknownLabel(rec)) {
+            // Vật tư không xác định xem ở danh sách riêng, không lẫn vào tab Thùng
             standalone.push(row);
           }
         }
+        this.unknownPendingCount = records.filter((r) =>
+          isUnknownPending(r),
+        ).length;
+        this.hiddenReps = records.filter((r) => canTakeRescanBox(r));
         // Giữ các thùng vừa scan trong lúc đang load (nếu có)
         const loadedIds = new Set(standalone.map((r) => r.id));
         this.boxRows = [
@@ -4140,5 +4410,61 @@ export class ScanImportDialogComponent
     }
     this.onScenarioSelected(matched);
     return (this.data.mappingConfig as VendorQrMappingConfig | null) ?? null;
+  }
+
+  private unknownBaseData(): UnknownListDialogData | null {
+    const deliveryId = this.data.deliveryNotificationId ?? null;
+    if (deliveryId === null) {
+      return null;
+    }
+    return {
+      deliveryNotificationId: deliveryId,
+      deliveryNotice: toText(this.data.deliveryNotice),
+      vendorCode: toText(this.data.vendorCode),
+      vendorName: toText(this.data.vendorName),
+      vehicleNumber: toText(this.data.vehicleNumber),
+      invoiceNumber: "",
+      contractCode: toText(this.data.contractCode),
+      lines: (this.data.parentItems ?? []).map((p) => ({
+        id: p.id,
+        poCode: toText(p.poCode),
+        sapCode: toText(p.sapCode),
+        partNumber: toText(p.partNumber),
+        materialName: toText(p.materialName),
+        whsCode: "",
+        orderQty: Number(p.orderQty ?? 0),
+        receivedQty: this.receivedByParent.get(p.id) ?? 0,
+      })),
+      mappingConfig: this.ensureMappingConfig(),
+      isMobile: this.isMobile,
+    };
+  }
+
+  private unknownDialogSize(width: string): {
+    width: string;
+    maxWidth: string;
+    height: string;
+    maxHeight: string;
+    autoFocus: boolean;
+    disableClose: boolean;
+  } {
+    return {
+      width: this.isMobile ? "100vw" : width,
+      maxWidth: this.isMobile ? "100vw" : "96vw",
+      height: this.isMobile ? "100dvh" : "90vh",
+      maxHeight: this.isMobile ? "100dvh" : "90vh",
+      autoFocus: false,
+      disableClose: true,
+    };
+  }
+
+  private afterUnknownDialog(changed: boolean): void {
+    this.unknownDialogOpen = false;
+    if (changed) {
+      this.reloadScannedBoxes();
+      if (this.isMobile) {
+        this.loadInfoData();
+      }
+    }
   }
 }

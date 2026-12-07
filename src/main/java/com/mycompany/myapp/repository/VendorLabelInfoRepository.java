@@ -69,6 +69,17 @@ public interface VendorLabelInfoRepository
         @Param("sapPor1Ids") Collection<Long> sapPor1Ids
     );
 
+    /**
+     * Tem vật tư không xác định (meta {@code "vtkx":1} trong vendor_additional_data) còn SL > 0.
+     */
+    @Query(
+        "select v from VendorLabelInfo v" +
+        " where v.vendorAdditionalData like '%\"vtkx\":1%'" +
+        " and coalesce(v.initialQuantity, 0) > 0" +
+        " order by v.id asc"
+    )
+    List<VendorLabelInfo> findUnknownWithQuantity();
+
     /** Id các đơn giao hàng có thùng tạo / sửa từ thời điểm {@code since} (nạp lại khi khởi động) */
     @Query(
         "select distinct v.deliveryNotification.id from VendorLabelInfo v" +

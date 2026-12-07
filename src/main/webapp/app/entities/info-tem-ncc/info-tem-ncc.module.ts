@@ -53,6 +53,7 @@ import { ApproveLotDetailDialogComponent } from "../approve-tem-ncc/approve-lot-
 import { PalletDialogsModule } from "../pallet-management/pallet-dialogs.module";
 import { MiniPagerComponent } from "./shared/mini-pager/mini-pager.component";
 import { ClearInputDirective } from "./shared/clear-input/clear-input.directive";
+import { UnknownListDialogComponent } from "./add-info-tem-ncc/unknown-list-dialog/unknown-list-dialog.component";
 @NgModule({
   imports: [
     // MatDialogModule,
@@ -92,6 +93,7 @@ import { ClearInputDirective } from "./shared/clear-input/clear-input.directive"
     MiniPagerComponent,
     ResizableColumnDirective,
     ClearInputDirective,
+    UnknownListDialogComponent,
   ],
 
   declarations: [

@@ -511,6 +511,20 @@ public class DeliveryNotificationResource {
     }
 
     /**
+     * {@code GET  /delivery-notifications/unknown-vendor-label-infos} : tem vật tư không xác định
+     * còn SL trên mọi đơn (kèm serialPallet).
+     */
+    @GetMapping("/unknown-vendor-label-infos")
+    public ResponseEntity<
+        List<VendorLabelInfoDetailDTO>
+    > getUnknownVendorLabelInfos() {
+        LOG.debug("REST request to get unknown VendorLabelInfo list");
+        return ResponseEntity.ok().body(
+            deliveryNotificationDetailService.findUnknownVendorLabelInfos()
+        );
+    }
+
+    /**
      * {@code DELETE  /delivery-notifications/:id} : delete the "id" deliveryNotification.
      *
      * @param id the id of the deliveryNotificationDTO to delete.

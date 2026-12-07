@@ -1,0 +1,171 @@
+<div class="ur-dialog" [class.mobile]="data.isMobile">
+  <div class="ur-header">
+    <div class="ur-title">
+      <h2>Quét bù tem đại diện</h2>
+      <p class="ur-sub">TBGH {{ data.deliveryNotice || "—" }}</p>
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      (click)="onClose()"
+      [disabled]="isBusy"
+      aria-label="Đóng"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <mat-dialog-content class="ur-body">
+    <div class="ur-rep">
+      <div class="ur-rep-main">
+        <div class="ur-label">
+          Tem đại diện
+          <ng-container *ngIf="rep.serialPallet">
+            · pallet {{ rep.serialPallet }}
+            <ng-container *ngIf="palletOtherCount">
+              ({{ palletOtherCount + 1 }} vật tư)</ng-container
+            >
+          </ng-container>
+        </div>
+        <div class="mono">{{ rep.reelId }}</div>
+        <div class="ur-muted">
+          <b>{{ rep.sapCode }}</b> · {{ materialName }} · PO
+          {{ rep.userData5 || "—" }} · {{ rep.storageUnit || "—" }}
+        </div>
+      </div>
+      <div class="ur-progress">
+        <div class="ur-count">
+          <strong>{{ meta.scanned }}</strong
+          >/{{ meta.scanned + meta.boxes }} thùng
+        </div>
+        <div class="ur-muted">
+          Còn {{ meta.boxes }} thùng · {{ remaining | number }}
+        </div>
+      </div>
+    </div>
+
+    <div class="ur-scan" *ngIf="remaining > 0 && meta.boxes > 0; else doneTpl">
+      <mat-icon>qr_code_scanner</mat-icon>
+      <input
+        #scanInput
+        class="ur-input"
+        type="text"
+        [(ngModel)]="scanCode"
+        (keydown.enter)="onScanEnter()"
+        placeholder="Quét mã trên thùng — quét liên tục, không cần bấm gì"
+        autocomplete="off"
+      />
+    </div>
+    <ng-template #doneTpl>
+      <div class="ur-done" *ngIf="remaining <= 0">
+        <mat-icon>check_circle</mat-icon>
+        Tem đại diện đã về 0 — bóc tem đại diện khỏi pallet.
+      </div>
+      <div class="ur-done ur-full" *ngIf="remaining > 0">
+        <mat-icon>warning</mat-icon>
+        Đã quét đủ {{ meta.scanned }} thùng khai báo — không nhận thêm thùng.
+        Tem đại diện còn {{ remaining | number }}: đếm thừa thì bấm "Đưa về 0".
+      </div>
+    </ng-template>
+
+    <div class="ur-logs">
+      <div *ngFor="let l of logs" class="ur-log" [class.bad]="!l.ok">
+        <mat-icon>{{ l.ok ? "check" : "close" }}</mat-icon>
+        <span class="seq" *ngIf="l.ok">{{ l.seq }}</span>
+        <span class="mono code">{{ l.code }}</span>
+        <span class="msg">
+          <ng-container *ngIf="l.ok"
+            >Lot {{ l.lot || "—" }} · <b>{{ l.quantity | number }}</b> ·
+          </ng-container>
+          {{ l.message }}
+        </span>
+      </div>
+      <div class="ur-empty" *ngIf="!logs.length">Chưa quét thùng nào.</div>
+    </div>
+
+    <div class="ur-extra" *ngIf="showNewCode">
+      <div class="ur-extra-title">
+        Thùng tem hỏng — sinh mã mới cho 1 thùng, vẫn trừ tem đại diện
+      </div>
+      <div class="ur-extra-row">
+        <label>
+          <span>SL thùng</span>
+          <input class="ur-input" type="number" min="1" [(ngModel)]="newQty" />
+        </label>
+        <label>
+          <span>Lot</span>
+          <input class="ur-input" type="text" [(ngModel)]="newLot" />
+        </label>
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          [disabled]="isBusy || !newQty"
+          (click)="onCreateNewCode()"
+        >
+          {{ data.isMobile ? "Tạo mã" : "Tạo mã & in" }}
+        </button>
+      </div>
+    </div>
+
+    <div class="ur-extra" *ngIf="showZero">
+      <div class="ur-extra-title">
+        Đã quét hết mà tem đại diện vẫn còn SL (đếm thừa lúc dỡ) → đưa về 0
+      </div>
+      <div class="ur-extra-row">
+        <label class="grow">
+          <span>Lý do *</span>
+          <input
+            class="ur-input"
+            type="text"
+            maxlength="100"
+            [(ngModel)]="zeroReason"
+          />
+        </label>
+        <button
+          mat-flat-button
+          color="warn"
+          type="button"
+          [disabled]="isBusy || !zeroReason.trim()"
+          (click)="onZero()"
+        >
+          Đưa về 0
+        </button>
+      </div>
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="ur-actions">
+    <ng-container *ngIf="remaining > 0">
+      <button
+        *ngIf="meta.boxes > 0"
+        mat-button
+        type="button"
+        (click)="onToggleNewCode()"
+      >
+        <mat-icon>add_box</mat-icon> Thùng tem hỏng?
+      </button>
+      <button mat-button type="button" (click)="onToggleZero()">
+        <mat-icon>exposure_zero</mat-icon> Đưa về 0
+      </button>
+    </ng-container>
+    <button
+      *ngIf="!data.isMobile"
+      mat-button
+      type="button"
+      (click)="onPrintRep()"
+    >
+      <mat-icon>print</mat-icon> In lại tem đại diện
+    </button>
+    <span class="spacer"></span>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      [disabled]="isBusy"
+      (click)="onClose()"
+    >
+      Xong
+    </button>
+  </mat-dialog-actions>
+</div>

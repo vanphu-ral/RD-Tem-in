@@ -82,6 +82,16 @@ import { completeOrderFlow } from "../shared/complete-order.flow";
 import { ScanImportDialogComponent } from "./scan-import-dialog/scan-import-dialog.component";
 import { ScanImportDialogData } from "./scan-import-dialog/scan-import.models";
 import { boxLocation } from "../shared/box-location.util";
+import {
+  isHeldFromSend,
+  isUnknownPending,
+  readUnknownMeta,
+} from "../shared/unknown-material.util";
+import {
+  UnknownListDialogComponent,
+  UnknownListDialogData,
+  UnknownListDialogResult,
+} from "./unknown-list-dialog/unknown-list-dialog.component";
 import { ConfirmDialogComponent } from "app/entities/pallet-note-management/confirm-dialog/confirm-dialog.component";
 
 /** Cấp 3 – lot */
@@ -115,10 +125,15 @@ export interface AddMaterialItem {
   palletCount: number;
   boxCount: number;
   importedBy: string;
-  /** SL thùng đã gửi đủ SAP + PanaCIM */
-  sentQuantity: number;
+  /** SL thùng đã gửi PanaCIM / SAP (tách riêng từng hệ thống) */
+  panaSentQuantity: number;
+  sapSentQuantity: number;
+  /** SL tem vật tư không xác định còn chờ xử lý: chưa xác định / chờ quét bù */
+  unknownQuantity: number;
+  rescanQuantity: number;
   scannedProgress: number;
-  sentProgress: number;
+  panaProgress: number;
+  sapProgress: number;
   lots: AddLotItem[];
 }
 
@@ -138,10 +153,14 @@ export interface AddPoItem {
   totalQuantity: number;
   /** Tổng SL đã scan (mọi thùng của các vật tư trong PO) */
   scannedQuantity: number;
-  /** Tổng SL đã gửi (thùng đã gửi cả SAP + PanaCIM) */
-  sentQuantity: number;
+  /** Tổng SL đã gửi PanaCIM / SAP */
+  panaSentQuantity: number;
+  sapSentQuantity: number;
+  unknownQuantity: number;
+  rescanQuantity: number;
   scannedProgress: number;
-  sentProgress: number;
+  panaProgress: number;
+  sapProgress: number;
   status: "IMPORTING" | "WAITING";
   materials: AddMaterialItem[];
 }
@@ -247,6 +266,8 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   isSavingOrder = false;
   /** Số mã vật tư có thùng chưa xác định PO (sapPor1Id rỗng / không thuộc đơn) */
   unassignedMaterialCount = 0;
+  /** Số tem vật tư không xác định còn chờ xử lý (thiếu lot / chờ quét bù / chưa in) */
+  unknownPendingCount = 0;
   /** Đang kiểm tra / gửi hoàn thành đơn */
   isCompleting = false;
   /** PO đã gọi lấy part-numbers (chỉ gọi khi expand PO lần đầu) */
@@ -260,6 +281,8 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   rejectSelectedPos = new Set<AddPoItem>();
   rejectSelectedMaterials = new Set<AddMaterialItem>();
   private partLoadedPoIds = new Set<number>();
+  /** ?unknown=1 → mở danh sách vật tư không xác định sau lần tải đầu */
+  private openUnknownOnLoad = false;
   /** Thùng đã scan nhưng chưa thuộc dòng PO nào của đơn */
   private unassignedBoxes: VendorLabelInfoDto[] = [];
   /** NCC lưu trong đơn (đơn cũ: vendorName chứa mã; đơn mới: tên, có thể kèm vendorCode) */
@@ -310,6 +333,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     this.dataSource.filterPredicate = this.buildPoFilterPredicate();
 
     const idParam = Number(this.route.snapshot.paramMap.get("id"));
+    // Mở từ màn Thống kê vật tư không xác định → tự mở danh sách sau khi tải đơn
+    this.openUnknownOnLoad =
+      this.route.snapshot.queryParamMap.get("unknown") === "1";
     if (Number.isFinite(idParam) && idParam > 0) {
       this.deliveryId = idParam;
       this.loadDetail(idParam);
@@ -771,6 +797,37 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     return progress > 0 ? Math.max(3, Math.min(100, progress)) : 0;
   }
 
+  /** Phần tím trên thanh Scan = SL tem không xác định chưa xử lý (nằm trong phần đã scan) */
+  unknownWidth(
+    item: Pick<AddPoItem, "unknownQuantity" | "rescanQuantity">,
+    total: number,
+    scannedProgress: number,
+  ): number {
+    const pending = item.unknownQuantity + item.rescanQuantity;
+    if (!total || pending <= 0) {
+      return 0;
+    }
+    return Math.min(
+      this.progressWidth(scannedProgress),
+      (pending / total) * 100,
+    );
+  }
+
+  unknownTitle(
+    item: Pick<AddPoItem, "unknownQuantity" | "rescanQuantity">,
+  ): string {
+    const parts: string[] = [];
+    if (item.unknownQuantity > 0) {
+      parts.push(
+        `${item.unknownQuantity.toLocaleString("vi-VN")} chưa xác định`,
+      );
+    }
+    if (item.rescanQuantity > 0) {
+      parts.push(`${item.rescanQuantity.toLocaleString("vi-VN")} chờ quét bù`);
+    }
+    return parts.length ? ` · ${parts.join(" · ")}` : "";
+  }
+
   progressClass(progress: number): string {
     // Nhận / gửi vượt SL PO → thanh màu cam
     if (progress > 100) {
@@ -1112,6 +1169,62 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
       });
   }
 
+  /** Vật tư không xác định: danh sách tem của đơn (bổ sung lot / in / quét bù) + khai báo mới */
+  onOpenUnknown(): void {
+    if (this.deliveryId === null) {
+      return;
+    }
+    const lines = this.dataSource.data.flatMap((po) =>
+      po.materials
+        .filter((m) => m.id > 0)
+        .map((m) => ({
+          id: m.id,
+          poCode: po.poCode,
+          sapCode: m.materialCode,
+          partNumber: m.partNumber,
+          materialName: m.materialName,
+          whsCode: m.warehouseCode,
+          orderQty: m.poQuantity,
+          receivedQty: m.receivedQuantity,
+        })),
+    );
+    const isMobile = typeof window !== "undefined" && window.innerWidth <= 600;
+    const data: UnknownListDialogData = {
+      deliveryNotificationId: this.deliveryId,
+      deliveryNotice: toText(this.orderInfo.deliveryNotice),
+      vendorCode:
+        (this.orderInfo.vendorCode ?? "").trim() ||
+        (this.selectedScenario?.vendorCode ?? "").trim(),
+      vendorName: toText(this.orderInfo.vendorName),
+      vehicleNumber: toText(this.orderInfo.contNo),
+      invoiceNumber: toText(this.orderInfo.invoiceNumber),
+      contractCode: toText(this.orderInfo.contractCode),
+      lines,
+      mappingConfig: this.activeMappingConfig,
+      isMobile,
+    };
+    this.dialog
+      .open<
+        UnknownListDialogComponent,
+        UnknownListDialogData,
+        UnknownListDialogResult
+      >(UnknownListDialogComponent, {
+        width: isMobile ? "100vw" : "1200px",
+        maxWidth: isMobile ? "100vw" : "96vw",
+        height: isMobile ? "100dvh" : "90vh",
+        maxHeight: isMobile ? "100dvh" : "90vh",
+        autoFocus: false,
+        disableClose: true,
+        data,
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        if (result?.changed) {
+          this.reloadDetail();
+        }
+      });
+  }
+
   onEditInfo(row: AddPoItem, event?: Event): void {
     event?.stopPropagation();
     this.dialog
@@ -1234,7 +1347,10 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     if (this.isSendingPanacim) {
       return;
     }
-    const all = pos.flatMap((po) => this.collectSendEntries(po, () => true));
+    // Vật tư không xác định chưa đủ điều kiện (thiếu lot / tem đại diện có tem bị khuất) → không gửi
+    const all = pos.flatMap((po) =>
+      this.collectSendEntries(po, (b) => !isHeldFromSend("PanaCIM", b)),
+    );
     const entries = all.filter((e) => !isSendFlagOn(e.record.panaSendStatus));
     if (!entries.length) {
       this.notificationService.warning(
@@ -1284,7 +1400,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     if (this.isSendingSap) {
       return;
     }
-    const all = pos.flatMap((po) => this.collectSendEntries(po, () => true));
+    const all = pos.flatMap((po) =>
+      this.collectSendEntries(po, (b) => !isHeldFromSend("SAP", b)),
+    );
     const entries = all.filter(
       (e) => SAP_ALLOW_RESEND || !isSendFlagOn(e.record.sapSendStatus),
     );
@@ -1570,11 +1688,15 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
             (b) => toText(b.sapCode) || toText(b.partNumber),
           ),
         ).size;
+        this.unknownPendingCount = boxes.filter((b) =>
+          isUnknownPending(b),
+        ).length;
         this.cdr.markForCheck();
       },
       error: () => {
         this.unassignedBoxes = [];
         this.unassignedMaterialCount = 0;
+        this.unknownPendingCount = 0;
       },
     });
   }
@@ -1670,9 +1792,13 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
       materialTypeCount: materials.length,
       totalQuantity: 0,
       scannedQuantity: materials.reduce((s, m) => s + m.receivedQuantity, 0),
-      sentQuantity: materials.reduce((s, m) => s + m.sentQuantity, 0),
+      panaSentQuantity: materials.reduce((s, m) => s + m.panaSentQuantity, 0),
+      sapSentQuantity: materials.reduce((s, m) => s + m.sapSentQuantity, 0),
+      unknownQuantity: 0,
+      rescanQuantity: 0,
       scannedProgress: 0,
-      sentProgress: 0,
+      panaProgress: 0,
+      sapProgress: 0,
       status: "WAITING",
       materials,
     };
@@ -1760,6 +1886,10 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
         this.lotFilters.clear();
         this.dataSource.data = this.mapPos(detail);
         this.loadUnassignedBoxes(id, detail);
+        if (this.openUnknownOnLoad) {
+          this.openUnknownOnLoad = false;
+          setTimeout(() => this.onOpenUnknown());
+        }
         if (syncCounts) {
           this.syncOrderCounts(detail);
         }
@@ -1794,7 +1924,10 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     groups.forEach((lines, docEntry) => {
       const materials = lines.map((l) => this.mapMaterial(l));
       const received = materials.reduce((s, m) => s + m.receivedQuantity, 0);
-      const sent = materials.reduce((s, m) => s + m.sentQuantity, 0);
+      const sum = (pick: (m: AddMaterialItem) => number): number =>
+        materials.reduce((s, m) => s + pick(m), 0);
+      const pana = sum((m) => m.panaSentQuantity);
+      const sap = sum((m) => m.sapSentQuantity);
       const total = materials.reduce((s, m) => s + m.poQuantity, 0);
       pos.push({
         id: ++poSeq,
@@ -1810,9 +1943,13 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
         materialTypeCount: new Set(lines.map((l) => l.itemCode ?? "")).size,
         totalQuantity: total,
         scannedQuantity: received,
-        sentQuantity: sent,
+        panaSentQuantity: pana,
+        sapSentQuantity: sap,
+        unknownQuantity: sum((m) => m.unknownQuantity),
+        rescanQuantity: sum((m) => m.rescanQuantity),
         scannedProgress: this.toProgress(received, total),
-        sentProgress: this.toProgress(sent, total),
+        panaProgress: this.toProgress(pana, total),
+        sapProgress: this.toProgress(sap, total),
         status: received > 0 ? "IMPORTING" : "WAITING",
         materials,
       });
@@ -1844,12 +1981,18 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     const sumQty = (list: VendorLabelInfoDto[]): number =>
       list.reduce((s, b) => s + Number(b.initialQuantity ?? 0), 0);
     const receivedQuantity = sumQty(boxes);
-    // "Mã đã gửi" = thùng đã gửi cả SAP và PanaCIM (cùng điều kiện hoàn thành đơn)
-    const sentQuantity = sumQty(
-      boxes.filter(
-        (b) => this.isSent(b.sapSendStatus) && this.isSent(b.panaSendStatus),
-      ),
+    const panaSentQuantity = sumQty(
+      boxes.filter((b) => this.isSent(b.panaSendStatus)),
     );
+    const sapSentQuantity = sumQty(
+      boxes.filter((b) => this.isSent(b.sapSendStatus)),
+    );
+    // Tem không xác định chưa xử lý xong: có tem chưa quét → chờ quét bù, còn lại → chưa xác định
+    const pendingUnknown = boxes.filter((b) => isUnknownPending(b));
+    const rescanQuantity = sumQty(
+      pendingUnknown.filter((b) => readUnknownMeta(b)?.source === "HIDDEN"),
+    );
+    const unknownQuantity = sumQty(pendingUnknown) - rescanQuantity;
     const percent = (v: number): number => this.toProgress(v, poQuantity);
 
     const byLot = new Map<string, VendorLabelInfoDto[]>();
@@ -1897,9 +2040,13 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
       ).size,
       boxCount: boxes.length,
       importedBy: this.distinctJoin(boxes.map((b) => b.createdBy)),
-      sentQuantity,
+      panaSentQuantity,
+      sapSentQuantity,
+      unknownQuantity,
+      rescanQuantity,
       scannedProgress: percent(receivedQuantity),
-      sentProgress: percent(sentQuantity),
+      panaProgress: percent(panaSentQuantity),
+      sapProgress: percent(sapSentQuantity),
       lots,
     };
   }

@@ -29,6 +29,11 @@ import {
   SapOcrd,
 } from "app/entities/list-material/services/info-tem-ncc.service";
 import { ScanImportDialogComponent } from "../add-info-tem-ncc/scan-import-dialog/scan-import-dialog.component";
+import {
+  UnknownDeclareDialogComponent,
+  UnknownDeclareDialogData,
+  UnknownDeclareDialogResult,
+} from "../add-info-tem-ncc/unknown-declare-dialog/unknown-declare-dialog.component";
 import { ScanImportDialogData } from "../add-info-tem-ncc/scan-import-dialog/scan-import.models";
 import {
   SendSystemDialogComponent,
@@ -50,6 +55,10 @@ import {
   toText,
   VendorLabelInfoDto,
 } from "../services/info-tem-ncc.service";
+import {
+  isUnknownPending,
+  readUnknownMeta,
+} from "../shared/unknown-material.util";
 import {
   ReceivingStation,
   receivingStationLabel,
@@ -249,11 +258,14 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
     "factory",
     "poCount",
     "materialQuantity",
+    "unknown",
     "receivingStation",
     "assignee",
     "source",
     "status",
   ];
+  /** Tem vật tư không xác định chờ xử lý theo đơn: SL + số tem (cột Chưa xác định) */
+  unknownByDelivery = new Map<number, { qty: number; count: number }>();
   /** Có role sửa Trạm tiếp nhận / Người tiếp nhận (không có → chỉ xem) */
   canEditReceiving = false;
   /** Gợi ý trạm tiếp nhận (danh sách cố định) cho ô đang focus */
@@ -349,6 +361,7 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
 
   loadData(): void {
     this.isLoading = true;
+    this.loadUnknownSummary();
     const filters = this.buildCriteriaParams();
     this.infoTemNccService
       .getDeliveryNotifications(this.pageIndex, this.pageSize, filters)
@@ -454,6 +467,24 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
     // (theo mã, không có thì theo tên) — mã NCC lưu trên đơn có thể không phải mã kịch bản
     this.resolveVendorCode(delivery).subscribe((vendorCode: string) =>
       this.openScanDialog(delivery, vendorCode),
+    );
+  }
+
+  /** Mobile: khai báo vật tư không xác định ngay từ dòng vật tư của đơn */
+  onDeclareUnknown(m: MaterialItem, event?: Event): void {
+    event?.stopPropagation();
+    const delivery = this.selectedDelivery;
+    if (!delivery) {
+      return;
+    }
+    if (this.isDetailLoading(delivery)) {
+      this.notificationService.info(
+        "Đang tải chi tiết đơn — vui lòng đợi giây lát rồi bấm lại.",
+      );
+      return;
+    }
+    this.resolveVendorCode(delivery).subscribe((vendorCode: string) =>
+      this.openDeclareDialog(delivery, vendorCode, m.materialCode),
     );
   }
 
@@ -568,6 +599,61 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
 
   poTotalQty(po: PoItem): number {
     return po.materials.reduce((s, m) => s + (m.poQuantity || 0), 0);
+  }
+
+  /** Cột Chưa xác định: gom tem vật tư không xác định chờ xử lý (mọi đơn) theo đơn giao hàng */
+  loadUnknownSummary(): void {
+    this.infoTemNccService.getUnknownVendorLabelInfos().subscribe({
+      next: (labels) => {
+        const byDelivery = new Map<number, { qty: number; count: number }>();
+        for (const b of labels) {
+          const id = b.deliveryNotificationId ?? b.deliveryNotification?.id;
+          if (!id || !isUnknownPending(b)) {
+            continue;
+          }
+          const cur = byDelivery.get(id) ?? { qty: 0, count: 0 };
+          cur.qty += Number(b.initialQuantity ?? 0);
+          cur.count += 1;
+          byDelivery.set(id, cur);
+        }
+        this.unknownByDelivery = byDelivery;
+      },
+      error: () => {
+        this.unknownByDelivery = new Map();
+      },
+    });
+  }
+
+  /** Tem vật tư không xác định chưa xử lý của PO: SL chưa xác định / chờ quét bù / số tem thiếu lot */
+  poUnknown(po: PoItem): {
+    unknown: number;
+    rescan: number;
+    noLot: number;
+    percent: number;
+  } {
+    let unknown = 0;
+    let rescan = 0;
+    let noLot = 0;
+    for (const b of po.materials.flatMap((m) => m.boxes)) {
+      if (!isUnknownPending(b)) {
+        continue;
+      }
+      const qty = Number(b.initialQuantity ?? 0);
+      if (readUnknownMeta(b)?.source === "HIDDEN") {
+        rescan += qty;
+      } else {
+        unknown += qty;
+        noLot += toText(b.lot) ? 0 : 1;
+      }
+    }
+    const total = this.poTotalQty(po);
+    const percent = total
+      ? Math.min(
+          this.poProgressPercent(po),
+          Math.round(((unknown + rescan) / total) * 100),
+        )
+      : 0;
+    return { unknown, rescan, noLot, percent };
   }
 
   poProgressPercent(po: PoItem): number {
@@ -1287,6 +1373,71 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
   private isSapSent(value: unknown): boolean {
     const t = toText(value).toLowerCase();
     return t !== "" && t !== "false" && t !== "0";
+  }
+
+  /** Dialog khai báo vật tư không xác định — mở thẳng bước khai báo của vật tư đã chọn */
+  private openDeclareDialog(
+    delivery: DeliveryNoticeItem,
+    vendorCode: string,
+    sapCode: string,
+  ): void {
+    const isMobile =
+      typeof window !== "undefined" &&
+      window.innerWidth <= this.mobileBreakpoint;
+    const data: UnknownDeclareDialogData = {
+      deliveryNotificationId: delivery.id,
+      deliveryNotice: toText(delivery.deliveryNotice),
+      vendorCode,
+      vendorName: toText(delivery.vendorName || delivery.pos[0]?.vendorName),
+      vehicleNumber: toText(delivery.vehicleNumber),
+      invoiceNumber: toText(delivery.invoiceNumber),
+      contractCode: toText(delivery.contractCode),
+      // Mọi dòng PO của đơn → phân bổ SL "trừ đuổi" qua các PO cùng vật tư
+      lines: delivery.pos.flatMap((po) =>
+        po.materials.map((mat) => ({
+          id: mat.id,
+          poCode: toText(po.poCode),
+          sapCode: toText(mat.materialCode),
+          partNumber: toText(mat.partNumber),
+          materialName: toText(mat.materialName),
+          whsCode: toText(mat.warehouseCode),
+          orderQty: Number(mat.poQuantity ?? 0),
+          receivedQty: Number(mat.receivedQuantity ?? 0),
+        })),
+      ),
+      takenReelIds: delivery.pos
+        .flatMap((po) => po.materials.flatMap((mat) => mat.boxes ?? []))
+        .map((b) => toText(b.reelId))
+        .filter(Boolean),
+      // Bỏ qua bước chọn vật tư nên không cần kịch bản scan để tách tem
+      mappingConfig: null,
+      isMobile,
+      presetSapCode: sapCode,
+    };
+    this.dialog
+      .open<
+        UnknownDeclareDialogComponent,
+        UnknownDeclareDialogData,
+        UnknownDeclareDialogResult
+      >(UnknownDeclareDialogComponent, {
+        width: isMobile ? "100vw" : "1100px",
+        maxWidth: isMobile ? "100vw" : "96vw",
+        height: isMobile ? "100dvh" : "90vh",
+        maxHeight: isMobile ? "100dvh" : "90vh",
+        autoFocus: false,
+        disableClose: true,
+        data,
+      })
+      .afterClosed()
+      .subscribe((result) => {
+        // Đã khai báo → tải lại chi tiết đơn + số chưa xác định
+        if (result?.saved && this.selectedDelivery) {
+          this.detailLoadedIds.delete(this.selectedDelivery.id);
+          this.partLoadedPoIds.clear();
+          this.ensureDetail(this.selectedDelivery, true);
+          this.loadUnknownSummary();
+        }
+      });
   }
 
   /** Mở dialog scan nhập kho của đơn với mã NCC (kịch bản scan) đã tra */

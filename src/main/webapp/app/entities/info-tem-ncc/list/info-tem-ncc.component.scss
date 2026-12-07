@@ -251,6 +251,16 @@
 
 .col-stt,
 .col-actions,
+.unknown-cell {
+  color: #6d28d9;
+  font-weight: 700;
+}
+
+.unknown-sub {
+  font-size: 11px;
+  color: #7c3aed;
+}
+
 .text-center {
   text-align: center;
 }
@@ -1126,6 +1136,34 @@ mat-paginator {
   border-radius: 999px;
 }
 
+.progress-track.split {
+  display: flex;
+
+  .progress-fill {
+    border-radius: 0;
+  }
+
+  .progress-fill.unknown {
+    background: #8b5cf6;
+  }
+}
+
+.po-unknown-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #5b21b6;
+
+  .dot-u {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    background: #8b5cf6;
+  }
+}
+
 .po-progress-row .progress-text {
   font-size: 11px;
   color: #6b7280;
@@ -1218,6 +1256,29 @@ mat-paginator {
   gap: 8px;
   font-size: 11px;
   color: #6b7280;
+}
+
+/* Mobile: khai báo vật tư không xác định ngay từ dòng vật tư */
+.btn-declare-unknown {
+  margin-top: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #e9d5ff;
+  border-radius: 8px;
+  background: #faf5ff;
+  color: #7e22ce;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
 }
 
 .mobile-footer {
