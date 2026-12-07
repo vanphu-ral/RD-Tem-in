@@ -174,6 +174,22 @@ export function isSendFlagOn(value: unknown): boolean {
   return t !== "" && t !== "false" && t !== "0";
 }
 
+/** Thùng đã gửi PanaCIM hoặc SAP → không cho xóa */
+export function isBoxSentOut(
+  rec:
+    | {
+        panaSendStatus?: unknown;
+        sapSendStatus?: unknown;
+      }
+    | null
+    | undefined,
+): boolean {
+  return (
+    !!rec &&
+    (isSendFlagOn(rec.panaSendStatus) || isSendFlagOn(rec.sapSendStatus))
+  );
+}
+
 /**
  * Gửi SAP / PanaCIM cho thùng vendor-label-info — cùng logic & payload với
  * generate-tem-in/receiving-supplies (executeSendSap / uploadTemRowsToPanacim).

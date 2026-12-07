@@ -16,11 +16,17 @@
       color="warn"
       type="button"
       class="reject-btn"
+      [disabled]="isCompleted"
       (click)="openRejectDialog()"
     >
       <mat-icon>block</mat-icon>
       Từ chối nhận
     </button>
+  </div>
+
+  <div class="completed-banner" *ngIf="isCompleted">
+    <mat-icon>lock</mat-icon>
+    Đơn đã hoàn thành — chỉ được xem, không thể chỉnh sửa / scan / gửi.
   </div>
 
   <!-- Header: thông tin giao hàng -->
@@ -29,15 +35,21 @@
       <div class="order-info-row">
         <mat-form-field appearance="outline" class="field">
           <mat-label>Thông báo giao hàng</mat-label>
-          <input matInput [(ngModel)]="orderInfo.deliveryNotice" />
+          <input
+            matInput
+            [readonly]="isCompleted"
+            [(ngModel)]="orderInfo.deliveryNotice"
+          />
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="field">
           <mat-label>Mã nhà cung cấp</mat-label>
           <input
             matInput
+            [readonly]="isCompleted"
             [(ngModel)]="orderInfo.vendorCode"
             [matAutocomplete]="autoVendorCode"
+            [matAutocompleteDisabled]="isCompleted"
             (ngModelChange)="onVendorCodeSearch($event)"
             (focus)="onVendorCodeSearch('')"
             placeholder="Tìm mã NCC..."
@@ -65,8 +77,10 @@
           <mat-label>Nhà cung cấp</mat-label>
           <input
             matInput
+            [readonly]="isCompleted"
             [(ngModel)]="orderInfo.vendorName"
             [matAutocomplete]="autoVendor"
+            [matAutocompleteDisabled]="isCompleted"
             (ngModelChange)="onVendorSearch($event)"
             (focus)="onVendorSearch('')"
             placeholder="Tìm theo tên hoặc mã NCC..."
@@ -90,12 +104,14 @@
           <input
             matInput
             [matDatepicker]="arrivalPicker"
+            [readonly]="isCompleted"
             [(ngModel)]="orderInfo.arrivalDate"
             placeholder="dd/MM/yyyy"
           />
           <mat-datepicker-toggle
             matSuffix
             [for]="arrivalPicker"
+            [disabled]="isCompleted"
           ></mat-datepicker-toggle>
           <mat-datepicker #arrivalPicker></mat-datepicker>
         </mat-form-field>
@@ -104,6 +120,7 @@
           <mat-label>Số xe</mat-label>
           <input
             matInput
+            [readonly]="isCompleted"
             [(ngModel)]="orderInfo.contNo"
             placeholder="VD: 27C-12354"
             autocomplete="off"
@@ -112,12 +129,20 @@
 
         <mat-form-field appearance="outline" class="field">
           <mat-label>Số hóa đơn</mat-label>
-          <input matInput [(ngModel)]="orderInfo.invoiceNumber" />
+          <input
+            matInput
+            [readonly]="isCompleted"
+            [(ngModel)]="orderInfo.invoiceNumber"
+          />
         </mat-form-field>
 
         <mat-form-field appearance="outline" class="field">
           <mat-label>Mã hợp đồng</mat-label>
-          <input matInput [(ngModel)]="orderInfo.contractCode" />
+          <input
+            matInput
+            [readonly]="isCompleted"
+            [(ngModel)]="orderInfo.contractCode"
+          />
         </mat-form-field>
 
         <div class="header-actions">
@@ -125,7 +150,7 @@
             mat-raised-button
             color="primary"
             type="button"
-            [disabled]="isSavingOrder"
+            [disabled]="isSavingOrder || isCompleted"
             (click)="onSaveOrder()"
           >
             {{
@@ -142,6 +167,7 @@
             mat-stroked-button
             color="primary"
             type="button"
+            [disabled]="isCompleted"
             (click)="onImportPo()"
           >
             <mat-icon>playlist_add</mat-icon>
@@ -151,7 +177,7 @@
             mat-stroked-button
             color="primary"
             type="button"
-            [disabled]="isCompleting"
+            [disabled]="isCompleting || isCompleted"
             (click)="onComplete()"
           >
             Hoàn thành
@@ -160,6 +186,7 @@
             mat-stroked-button
             color="primary"
             type="button"
+            [disabled]="isCompleted"
             (click)="onManagePallet()"
           >
             Quản lý Pallet
@@ -168,6 +195,7 @@
             mat-raised-button
             color="primary"
             type="button"
+            [disabled]="isCompleted"
             (click)="onScan()"
           >
             Scan / Import
@@ -187,7 +215,7 @@
           type="button"
           class="unassigned-chip"
           [class.has-items]="unassignedMaterialCount > 0"
-          [disabled]="!unassignedMaterialCount"
+          [disabled]="!unassignedMaterialCount || isCompleted"
           (click)="onOpenUnassigned()"
           [matTooltip]="
             unassignedMaterialCount
@@ -221,7 +249,7 @@
             color="primary"
             type="button"
             matTooltip="Gửi PanaCIM các thùng chưa gửi của tất cả PO trong đơn"
-            [disabled]="isSendingPanacim"
+            [disabled]="isSendingPanacim || isCompleted"
             (click)="onSendAllPanaCIM()"
           >
             <mat-icon>send</mat-icon>
@@ -232,7 +260,7 @@
             color="primary"
             type="button"
             matTooltip="Gửi SAP các thùng chưa gửi của tất cả PO trong đơn"
-            [disabled]="isSendingSap"
+            [disabled]="isSendingSap || isCompleted"
             (click)="onSendAllSAP()"
           >
             <mat-icon>cloud_upload</mat-icon>
@@ -243,6 +271,7 @@
             color="primary"
             type="button"
             matTooltip="Gửi WMS TQ tất cả PO trong đơn"
+            [disabled]="isCompleted"
             (click)="onSendAllWMS()"
           >
             <mat-icon>warehouse</mat-icon>
@@ -528,7 +557,7 @@
                   type="button"
                   class="act-pana"
                   matTooltip="Gửi PanaCIM"
-                  [disabled]="isSendingPanacim"
+                  [disabled]="isSendingPanacim || isCompleted"
                   (click)="onUploadPanaCIM(row, $event)"
                 >
                   <mat-icon>send</mat-icon>
@@ -538,7 +567,7 @@
                   type="button"
                   class="act-sap"
                   matTooltip="Gửi SAP"
-                  [disabled]="isSendingSap"
+                  [disabled]="isSendingSap || isCompleted"
                   (click)="onSendSAP(row, $event)"
                 >
                   <mat-icon>cloud_upload</mat-icon>
@@ -548,6 +577,7 @@
                   type="button"
                   class="act-wms"
                   matTooltip="Gửi WMS TQ"
+                  [disabled]="isCompleted"
                   (click)="onSendWMS(row, $event)"
                 >
                   <mat-icon>warehouse</mat-icon>
@@ -557,6 +587,7 @@
                   type="button"
                   class="act-edit"
                   matTooltip="Điền thêm thông tin"
+                  [disabled]="isCompleted"
                   (click)="onEditInfo(row, $event)"
                 >
                   <mat-icon>edit_document</mat-icon>

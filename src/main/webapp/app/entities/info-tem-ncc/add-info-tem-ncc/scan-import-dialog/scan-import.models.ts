@@ -55,6 +55,8 @@ export interface ScanImportDialogData {
   mappingConfig?: unknown;
   /** id đơn (delivery notification) — gửi kèm khi lưu vendor-label-infos */
   deliveryNotificationId?: number | null;
+  /** Trạm tiếp nhận của đơn — vị trí mặc định gán cho thùng scan mới */
+  receivingStation?: string | null;
   /** Ngày về — fallback ngày sản xuất khi QR không có */
   arrivalDate?: string | Date | null;
   /** ReelID đã có trong đơn — chặn scan trùng */

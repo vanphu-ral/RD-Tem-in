@@ -152,7 +152,21 @@
                 sourceLabel(r)
               }}</span>
             </td>
-            <td>{{ r.businessSourceId ?? "—" }}</td>
+            <td>
+              <a
+                *ngIf="deliveryCodeOf(r) as code; else rawSourceId"
+                class="sl-tbgh"
+                [routerLink]="[
+                  '/info-tem-ncc/add-info-tem-ncc',
+                  r.businessSourceId,
+                ]"
+                title="Mở đơn TBGH nguồn"
+                >TBGH {{ code }}</a
+              >
+              <ng-template #rawSourceId>{{
+                r.businessSourceId ?? "—"
+              }}</ng-template>
+            </td>
             <td>{{ r.createdBy || "—" }}</td>
             <td class="nowrap">
               {{ r.createdAt ? (r.createdAt | date: "dd/MM/yyyy HH:mm") : "—" }}
@@ -219,7 +233,14 @@
           </div>
           <div>
             <span>Nguồn</span
-            ><b>{{ sourceLabel(r) }} · {{ r.businessSourceId ?? "—" }}</b>
+            ><b
+              >{{ sourceLabel(r) }} ·
+              {{
+                deliveryCodeOf(r)
+                  ? "TBGH " + deliveryCodeOf(r)
+                  : (r.businessSourceId ?? "—")
+              }}</b
+            >
           </div>
           <div>
             <span>Tách lúc</span

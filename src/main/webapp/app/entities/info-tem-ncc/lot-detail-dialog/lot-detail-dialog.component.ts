@@ -87,6 +87,8 @@ export interface LotDetailDialogData {
   rows: LotDetailRow[];
   /** Mã PO — dùng tự điền cột Mã PO (userData5). */
   poCode?: string;
+  /** Đơn đã hoàn thành → chỉ xem, không sửa / lưu */
+  readOnly?: boolean;
 }
 
 interface EditingCell {
@@ -425,6 +427,9 @@ export class LotDetailDialogComponent implements OnInit, AfterViewChecked {
   // ==================== INLINE EDIT ====================
 
   startEdit(rowIndex: number, colKey: string): void {
+    if (this.data.readOnly) {
+      return;
+    }
     this.originalValue = this.rows[rowIndex][colKey];
     this.editingCell = { row: rowIndex, col: colKey };
     this.pendingFocus = true;

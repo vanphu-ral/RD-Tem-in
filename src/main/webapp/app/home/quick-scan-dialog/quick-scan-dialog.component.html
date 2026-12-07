@@ -1,0 +1,74 @@
+<div class="qs">
+  <div class="qs-head">
+    <mat-icon>qr_code_scanner</mat-icon>
+    <span class="qs-title">Scan nhanh</span>
+    <button type="button" class="qs-close" (click)="close()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <div class="qs-modes">
+    <button
+      type="button"
+      [class.active]="mode === 'box'"
+      (click)="setMode('box')"
+    >
+      <mat-icon>inventory_2</mat-icon> Scan thùng
+    </button>
+    <button
+      type="button"
+      [class.active]="mode === 'pallet'"
+      (click)="setMode('pallet')"
+    >
+      <mat-icon>layers</mat-icon> Scan pallet
+    </button>
+  </div>
+
+  <input
+    #scanInput
+    class="qs-input"
+    [(ngModel)]="code"
+    (keydown.enter)="onSubmit()"
+    [disabled]="busy"
+    [placeholder]="mode === 'pallet' ? 'Quét mã pallet…' : 'Quét mã thùng…'"
+    autocomplete="off"
+  />
+  <div class="qs-hint">
+    {{
+      mode === "pallet"
+        ? "Tìm đơn TBGH của pallet và mở màn scan của đơn."
+        : "Tra kho PanaCIM; không có thì tìm đơn TBGH chứa thùng và mở màn scan."
+    }}
+  </div>
+
+  <div class="qs-busy" *ngIf="busy">Đang tra mã…</div>
+  <div class="qs-error" *ngIf="error">
+    <mat-icon>error_outline</mat-icon> {{ error }}
+  </div>
+
+  <div class="qs-card" *ngIf="material as m">
+    <div class="qs-card-id">{{ m.materialIdentifier }}</div>
+    <div class="qs-row">
+      <span>Part Number</span><b>{{ m.partNumber || "—" }}</b>
+    </div>
+    <div class="qs-row" *ngIf="m.itemName">
+      <span>Tên vật tư</span><b>{{ m.itemName }}</b>
+    </div>
+    <div class="qs-row">
+      <span>Lot</span><b>{{ m.lotNumber || "—" }}</b>
+    </div>
+    <div class="qs-row">
+      <span>Số lượng</span><b>{{ m.availableQuantity }} / {{ m.quantity }}</b>
+    </div>
+    <div class="qs-row">
+      <span>Vị trí</span><b>{{ m.locationName || "—" }}</b>
+    </div>
+    <div class="qs-row">
+      <span>Trạng thái</span><b>{{ m.calculatedStatus || m.status || "—" }}</b>
+    </div>
+    <div class="qs-row">
+      <span>HSD</span
+      ><b>{{ (m.expirationDate | date: "dd/MM/yyyy") || "—" }}</b>
+    </div>
+  </div>
+</div>

@@ -35,6 +35,12 @@ import { VendorQrMappingConfig } from "../../shared/vendor-qr-mapping.util";
 import { buildDefaultUserData4 } from "../../shared/scan-item-columns.util";
 import { boxLocation } from "../../shared/box-location.util";
 import { openVendorNccLabelPrint } from "../../shared/split-label-print.util";
+import { isPanaSent, sendUnknownPanacim } from "../../shared/unknown-panacim";
+import { openChoiceDialog } from "../../shared/choice-dialog/choice-dialog.component";
+import {
+  SendBoxEntry,
+  VendorLabelSendService,
+} from "../../services/vendor-label-send.service";
 import {
   readUnknownMeta,
   UnknownMeta,
@@ -75,6 +81,8 @@ export interface UnknownListDialogData {
   lines: UnknownMaterialLine[];
   mappingConfig: VendorQrMappingConfig | null;
   isMobile: boolean;
+  /** Đơn đã hoàn thành → chỉ xem (vẫn in tem / xem thùng đã quét) */
+  readOnly?: boolean;
 }
 
 export interface UnknownListDialogResult {
@@ -204,6 +212,7 @@ export class UnknownListDialogComponent implements OnInit {
     private notificationService: NotificationService,
     private accountService: AccountService,
     private splitInventoryService: SplitInventoryService,
+    private sendService: VendorLabelSendService,
   ) {}
 
   ngOnInit(): void {
@@ -353,6 +362,9 @@ export class UnknownListDialogComponent implements OnInit {
 
   /** Mobile: nút chính trên dòng tem (thao tác phụ ở bảng chi tiết) */
   primaryAction(r: Row): "rescan" | "split" | "lot" | null {
+    if (this.data.readOnly) {
+      return null;
+    }
     if (this.canRescan(r)) {
       return "rescan";
     }
@@ -392,7 +404,7 @@ export class UnknownListDialogComponent implements OnInit {
   }
 
   /** Thao tác từ bảng chi tiết → đóng bảng rồi chạy */
-  fromDetail(action: "rescan" | "split" | "lot" | "scanned"): void {
+  fromDetail(action: "rescan" | "split" | "lot" | "scanned" | "pana"): void {
     const r = this.detailRow;
     this.detailRow = null;
     if (!r) {
@@ -412,6 +424,9 @@ export class UnknownListDialogComponent implements OnInit {
         if (!this.expandedIds.has(r.rec.id)) {
           this.toggleScanned(r);
         }
+        break;
+      case "pana":
+        this.onSendPana([r]);
         break;
     }
   }
@@ -457,6 +472,7 @@ export class UnknownListDialogComponent implements OnInit {
 
   canRescan(r: Row): boolean {
     return (
+      !this.data.readOnly &&
       r.meta.source === "HIDDEN" &&
       r.meta.kind === "REP" &&
       Number(r.rec.initialQuantity ?? 0) > 0
@@ -466,6 +482,7 @@ export class UnknownListDialogComponent implements OnInit {
   /** Tem đại diện "không có tem" còn SL → tách thành tem thùng */
   canSplit(r: Row): boolean {
     return (
+      !this.data.readOnly &&
       r.meta.source === "NO_LABEL" &&
       r.meta.kind === "REP" &&
       Number(r.rec.initialQuantity ?? 0) > 1
@@ -489,6 +506,80 @@ export class UnknownListDialogComponent implements OnInit {
     this.loadScanned(r.rec);
   }
 
+  /** Gửi PanaCIM được: có lot, còn SL, chưa gửi */
+  canSendPana(r: Row): boolean {
+    return (
+      !this.data.readOnly &&
+      !!toText(r.rec.lot) &&
+      Number(r.rec.initialQuantity ?? 0) > 0 &&
+      !isPanaSent(r.rec)
+    );
+  }
+
+  panaSent(r: Row): boolean {
+    return isPanaSent(r.rec);
+  }
+
+  /**
+   * Gửi PanaCIM (nhập kho) các tem đã chọn — chỉ khi người dùng bấm, không tự gửi lúc khai báo.
+   * Sau khi gửi, quét bù / tách tem đại diện sẽ tách trên PanaCIM.
+   */
+  onSendPana(rows: Row[] = this.selectedRows): void {
+    const sendable = rows.filter((r) => this.canSendPana(r));
+    if (!sendable.length) {
+      this.notificationService.warning(
+        "Không có tem nào gửi PanaCIM được (cần có lot, còn SL và chưa gửi).",
+      );
+      return;
+    }
+    const skipped = rows.length - sendable.length;
+    openChoiceDialog(this.dialog, {
+      title: "Gửi PanaCIM",
+      message:
+        `Gửi ${sendable.length} tem lên PanaCIM (nhập kho)? Kiểm tra lại SL trước khi gửi — sau khi gửi, quét bù / tách sẽ tách trên PanaCIM.` +
+        (skipped ? ` Bỏ qua ${skipped} tem thiếu lot / đã gửi.` : ""),
+      items: sendable
+        .slice(0, 10)
+        .map(
+          (r) =>
+            `${toText(r.rec.reelId)} · ${Number(r.rec.initialQuantity ?? 0).toLocaleString("vi-VN")}`,
+        )
+        .concat(
+          sendable.length > 10 ? [`… và ${sendable.length - 10} tem khác`] : [],
+        ),
+      confirmText: "Gửi",
+      cancelText: "Hủy",
+    }).subscribe((ok) => {
+      if (!ok) {
+        return;
+      }
+      this.isBusy = true;
+      sendUnknownPanacim(
+        this.sendService,
+        sendable.map((r) => this.toSendEntry(r)),
+        this.data.deliveryNotice || "vtkx",
+      ).subscribe({
+        next: (res) => {
+          this.isBusy = false;
+          this.notificationService.success(
+            `Đã gửi PanaCIM ${res.count} tem` +
+              (res.statusSaved ? "." : " (lưu trạng thái đã gửi lỗi)."),
+          );
+          this.markChanged();
+          this.load();
+        },
+        error: (err: unknown) => {
+          this.isBusy = false;
+          this.notificationService.error(
+            err instanceof Error
+              ? err.message
+              : resolveHttpErrorMessage(err, "Gửi PanaCIM thất bại."),
+          );
+        },
+      });
+    });
+  }
+
   materialNameOf(r: Row): string {
     return this.materialName(toText(r.rec.sapCode));
   }
@@ -500,6 +591,9 @@ export class UnknownListDialogComponent implements OnInit {
   // ==================== Thao tác ====================
 
   onDeclare(): void {
+    if (this.data.readOnly) {
+      return;
+    }
     const data: UnknownDeclareDialogData = {
       deliveryNotificationId: this.data.deliveryNotificationId,
       deliveryNotice: this.data.deliveryNotice,
@@ -626,6 +720,9 @@ export class UnknownListDialogComponent implements OnInit {
   }
 
   onOpenLotForm(rows: Row[] = this.selectedRows): void {
+    if (this.data.readOnly) {
+      return;
+    }
     if (!rows.length) {
       this.notificationService.warning("Chọn tem cần bổ sung lot.");
       return;
@@ -872,6 +969,22 @@ export class UnknownListDialogComponent implements OnInit {
       this.data.lines.find((l) => l.sapCode.toLowerCase() === lower)
         ?.materialName ?? ""
     );
+  }
+
+  private toSendEntry(r: Row): SendBoxEntry {
+    const sap = toText(r.rec.sapCode);
+    const line =
+      this.data.lines.find((l) => l.id === r.rec.sapPor1Id) ??
+      this.data.lines.find((l) => l.sapCode === sap);
+    return {
+      record: r.rec,
+      sapCode: sap,
+      partNumber: toText(r.rec.partNumber),
+      poCode: toText(r.rec.userData5),
+      vendorCode: this.data.vendorCode,
+      whsCode: line?.whsCode ?? "",
+      materialName: this.materialName(sap),
+    };
   }
 
   private bySap(

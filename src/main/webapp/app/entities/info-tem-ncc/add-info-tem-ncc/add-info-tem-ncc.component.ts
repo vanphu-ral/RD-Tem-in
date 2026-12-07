@@ -79,6 +79,7 @@ import {
   UnassignedPoLine,
 } from "./material-summary-dialog/material-summary-dialog.component";
 import { completeOrderFlow } from "../shared/complete-order.flow";
+import { isOrderCompleted } from "../shared/order-completion.util";
 import { ScanImportDialogComponent } from "./scan-import-dialog/scan-import-dialog.component";
 import { ScanImportDialogData } from "./scan-import-dialog/scan-import.models";
 import { boxLocation } from "../shared/box-location.util";
@@ -283,6 +284,8 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   private partLoadedPoIds = new Set<number>();
   /** ?unknown=1 → mở danh sách vật tư không xác định sau lần tải đầu */
   private openUnknownOnLoad = false;
+  /** Vào từ Scan nhanh ở trang chủ → tự mở màn scan sau khi tải đơn */
+  private openScanOnLoad = false;
   /** Thùng đã scan nhưng chưa thuộc dòng PO nào của đơn */
   private unassignedBoxes: VendorLabelInfoDto[] = [];
   /** NCC lưu trong đơn (đơn cũ: vendorName chứa mã; đơn mới: tên, có thể kèm vendorCode) */
@@ -336,6 +339,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     // Mở từ màn Thống kê vật tư không xác định → tự mở danh sách sau khi tải đơn
     this.openUnknownOnLoad =
       this.route.snapshot.queryParamMap.get("unknown") === "1";
+    this.openScanOnLoad = this.route.snapshot.queryParamMap.get("scan") === "1";
     if (Number.isFinite(idParam) && idParam > 0) {
       this.deliveryId = idParam;
       this.loadDetail(idParam);
@@ -346,7 +350,15 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
    * Chưa có id → Lưu: POST /delivery-notifications → chuyển sang URL đơn vừa tạo.
    * Đã có id → Cập nhật: PUT /delivery-notifications/{id}.
    */
+  /** Đơn đã hoàn thành → chỉ xem, khóa mọi thao tác */
+  get isCompleted(): boolean {
+    return !!this.loadedOrder && isOrderCompleted(this.loadedOrder);
+  }
+
   onSaveOrder(): void {
+    if (this.blockIfCompleted()) {
+      return;
+    }
     if (this.isSavingOrder) {
       return;
     }
@@ -670,6 +682,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
 
   /** Mở dialog từ chối nhận: chọn PO / vật tư trong đơn */
   openRejectDialog(): void {
+    if (this.blockIfCompleted()) {
+      return;
+    }
     this.rejectExpandedPos.clear();
     this.rejectSelectedPos.clear();
     this.rejectSelectedMaterials.clear();
@@ -865,6 +880,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   }
 
   onManagePallet(): void {
+    if (this.blockIfCompleted()) {
+      return;
+    }
     const dialogRef = this.dialog.open(CreatePalletDialogComponent, {
       width: "640px",
       maxWidth: "95vw",
@@ -907,6 +925,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   }
 
   onImportPo(): void {
+    if (this.blockIfCompleted()) {
+      return;
+    }
     if (this.deliveryId === null) {
       this.notificationService.warning("Vui lòng Lưu đơn trước khi nhập PO.");
       return;
@@ -940,6 +961,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   }
 
   onScan(): void {
+    if (this.blockIfCompleted()) {
+      return;
+    }
     // id vật tư = sapPor1Id (khi vào từ chi tiết đơn)
     const parentItems = this.dataSource.data.flatMap((po) =>
       po.materials
@@ -975,6 +999,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
       parentItems,
       deliveryNotificationId: this.deliveryId,
       arrivalDate: this.orderInfo.arrivalDate,
+      receivingStation: toText(this.loadedOrder?.receivingStation),
       existingReelIds: existingReelIds.filter(Boolean),
       // Màn Scan desktop: panel Tổng hợp vật tư của cả đơn
       loadOrderPos:
@@ -1051,6 +1076,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
       record: b,
     }));
     const data: LotDetailDialogData = {
+      readOnly: this.isCompleted,
       partNumber,
       manufacturingDate: lot.manufacturingDate,
       poCode,
@@ -1137,6 +1163,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
 
   /** Mở Tổng hợp vật tư cho các thùng chưa có PO → bổ sung PO → thùng chuyển vào PO tương ứng */
   onOpenUnassigned(): void {
+    if (this.blockIfCompleted()) {
+      return;
+    }
     if (!this.unassignedBoxes.length) {
       return;
     }
@@ -1202,6 +1231,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
       lines,
       mappingConfig: this.activeMappingConfig,
       isMobile,
+      readOnly: this.isCompleted,
     };
     this.dialog
       .open<
@@ -1227,6 +1257,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
 
   onEditInfo(row: AddPoItem, event?: Event): void {
     event?.stopPropagation();
+    if (this.blockIfCompleted()) {
+      return;
+    }
     this.dialog
       .open(MaterialSummaryDialogComponent, {
         width: "98vw",
@@ -1344,6 +1377,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     scopeLabel: string,
     fileTag: string,
   ): void {
+    if (this.blockIfCompleted()) {
+      return;
+    }
     if (this.isSendingPanacim) {
       return;
     }
@@ -1397,6 +1433,9 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
 
   /** Gửi SAP các thùng chưa gửi của các PO; thùng đã gửi bỏ qua */
   private sendSapFor(pos: AddPoItem[], scopeLabel: string): void {
+    if (this.blockIfCompleted()) {
+      return;
+    }
     if (this.isSendingSap) {
       return;
     }
@@ -1860,6 +1899,15 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     });
   }
 
+  /** Đơn đã hoàn thành → báo chỉ xem, true = chặn thao tác */
+  private blockIfCompleted(): boolean {
+    if (!this.isCompleted) {
+      return false;
+    }
+    this.notificationService.warning("Đơn đã hoàn thành — chỉ được xem.");
+    return true;
+  }
+
   private loadDetail(id: number, syncCounts = false): void {
     this.isLoadingDetail = true;
     this.infoTemNccService.getDeliveryNotificationDetail(id).subscribe({
@@ -1889,6 +1937,10 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
         if (this.openUnknownOnLoad) {
           this.openUnknownOnLoad = false;
           setTimeout(() => this.onOpenUnknown());
+        }
+        if (this.openScanOnLoad) {
+          this.openScanOnLoad = false;
+          setTimeout(() => this.onScan());
         }
         if (syncCounts) {
           this.syncOrderCounts(detail);

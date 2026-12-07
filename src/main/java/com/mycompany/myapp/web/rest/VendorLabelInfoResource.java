@@ -325,6 +325,21 @@ public class VendorLabelInfoResource {
      * @param vendorQrCode the value of {@code vendor_qr_code} to filter on.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the list of vendorLabelInfos in body.
      */
+    /**
+     * {@code GET  /vendor-label-infos/lookup?code=} : scan nhanh — thùng theo ReelID, không có thì theo chuỗi QR tem NCC.
+     * Dùng query param vì chuỗi QR có thể chứa ký tự không đi được trong path (/, #, ...).
+     *
+     * @param code mã quét.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the list of vendorLabelInfos in body.
+     */
+    @GetMapping("/lookup")
+    public ResponseEntity<List<VendorLabelInfoDTO>> lookupByCode(
+        @RequestParam("code") String code
+    ) {
+        LOG.debug("REST request to lookup VendorLabelInfo by code : {}", code);
+        return ResponseEntity.ok(vendorLabelInfoService.lookupByCode(code));
+    }
+
     @GetMapping("/qrcode/{vendorQrCode}")
     public ResponseEntity<List<VendorLabelInfoDTO>> findLabalInfoByQRCode(
         @PathVariable String vendorQrCode

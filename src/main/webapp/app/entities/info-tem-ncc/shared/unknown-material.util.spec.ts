@@ -3,8 +3,10 @@ import {
   allocateDetailed,
   allocateRepresentative,
   buildUnknownReelIds,
+  buildAutoLot,
   canTakeRescanBox,
   checkRescanBox,
+  isAutoLot,
   isHeldFromSend,
   isUnknownPending,
   readUnknownMeta,
@@ -282,6 +284,14 @@ describe("unknown-material.util", () => {
     expect(
       canTakeRescanBox({ vendorAdditionalData: meta(2), initialQuantity: 0 }),
     ).toBe(false);
+  });
+
+  it("lot tự sinh: ngày + mã vật tư", () => {
+    const lot = buildAutoLot("00012465", new Date(2026, 11, 7));
+    expect(lot).toBe("2026120700012465");
+    expect(isAutoLot({ lot, sapCode: "00012465" })).toBe(true);
+    expect(isAutoLot({ lot: "LOT-A1", sapCode: "00012465" })).toBe(false);
+    expect(isAutoLot({ lot, sapCode: "00099999" })).toBe(false);
   });
 
   describe("kiểm tra thùng quét bù", () => {

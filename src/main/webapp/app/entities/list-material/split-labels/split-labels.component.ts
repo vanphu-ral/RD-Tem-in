@@ -12,7 +12,10 @@ import {
 } from "app/entities/info-tem-ncc/shared/split-inventory.service";
 import { toVendorNccLabel } from "app/entities/info-tem-ncc/shared/split-label-print.util";
 import { VendorNccPrintDialogComponent } from "app/entities/generate-tem-in/receiving-supplies/vendor-ncc-print-dialog/vendor-ncc-print-dialog.component";
-import type { VendorLabelInfoDto } from "app/entities/info-tem-ncc/services/info-tem-ncc.service";
+import {
+  InfoTemNccService,
+  type VendorLabelInfoDto,
+} from "app/entities/info-tem-ncc/services/info-tem-ncc.service";
 import { openSplitLabelPrintDialog } from "app/entities/warehouse-export/split-label-print-dialog/split-label-print-dialog.component";
 import {
   buildRdQrCode,
@@ -84,6 +87,9 @@ export class SplitLabelsComponent implements OnInit {
   search = "";
   sourceId = "";
 
+  /** id đơn TBGH → mã TBGH (tem tách từ nhập tem NCC); null = không tra được */
+  deliveryCodes = new Map<number, string | null>();
+
   /** id các tem đang chọn (trong trang hiện tại) */
   selected = new Set<number>();
 
@@ -93,6 +99,7 @@ export class SplitLabelsComponent implements OnInit {
     private notificationService: NotificationService,
     private cdr: ChangeDetectorRef,
     private accountService: AccountService,
+    private infoTemNccService: InfoTemNccService,
   ) {}
 
   get totalPages(): number {
@@ -145,6 +152,7 @@ export class SplitLabelsComponent implements OnInit {
           this.total = total;
           this.selected.clear();
           this.isLoading = false;
+          this.loadDeliveryCodes(items);
           this.cdr.markForCheck();
         },
         error: () => {
@@ -206,6 +214,14 @@ export class SplitLabelsComponent implements OnInit {
     return SOURCE_LABELS[type] ?? (type || "—");
   }
 
+  /** Tem tách từ nhập tem NCC: mã TBGH của đơn nguồn ("" khi chưa tra được) */
+  deliveryCodeOf(record: SplitInventoryRecord): string {
+    if (this.isTransfer(record) || record.businessSourceId === null) {
+      return "";
+    }
+    return this.deliveryCodes.get(record.businessSourceId) ?? "";
+  }
+
   isTransfer(record: SplitInventoryRecord): boolean {
     return record.businessType === SPLIT_BUSINESS_TYPE.transfer;
   }
@@ -240,6 +256,35 @@ export class SplitLabelsComponent implements OnInit {
         : this.openVendorPrint(records);
     // Đóng dialog in → hỏi đã in xong chưa → PATCH printStatus = true cho tem chưa in
     closed$.subscribe(() => this.confirmPrinted(records));
+  }
+
+  /** Tra mã TBGH cho các đơn nguồn (tem tách từ nhập tem NCC) chưa có trong cache */
+  private loadDeliveryCodes(items: SplitInventoryRecord[]): void {
+    const ids = [
+      ...new Set(
+        items
+          .filter((r) => !this.isTransfer(r))
+          .map((r) => r.businessSourceId)
+          .filter(
+            (id): id is number =>
+              typeof id === "number" && !this.deliveryCodes.has(id),
+          ),
+      ),
+    ];
+    if (!ids.length) {
+      return;
+    }
+    forkJoin(
+      ids.map((id) =>
+        this.infoTemNccService.getDeliveryNotification(id).pipe(
+          map((d) => (d.deliveryNotificationCode ?? "").trim() || null),
+          catchError(() => of(null)),
+        ),
+      ),
+    ).subscribe((codes) => {
+      ids.forEach((id, i) => this.deliveryCodes.set(id, codes[i]));
+      this.cdr.markForCheck();
+    });
   }
 
   /** Mở dialog In tem nhà cung cấp → phát 1 lần khi đóng */

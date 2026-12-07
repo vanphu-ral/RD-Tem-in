@@ -105,6 +105,17 @@
                 <span>{{ rescanMode ? "Đang quét bù" : "Quét bù" }}</span>
                 <kbd>F4</kbd>
               </button>
+              <button
+                type="button"
+                class="ws-mode"
+                data-mode="remove"
+                [class.active]="removeScanMode"
+                (click)="toggleRemoveScanMode()"
+                matTooltip="Bật: quét thùng đã scan để xóa khỏi đơn (VD thùng QC loại)"
+              >
+                <mat-icon>remove_circle_outline</mat-icon>
+                <span>{{ removeScanMode ? "Đang scan bỏ" : "Scan bỏ" }}</span>
+              </button>
             </div>
 
             <div class="ws-badge" [attr.data-mode]="scanInputMode">
@@ -332,7 +343,12 @@
                     <td class="col-idx">{{ i + 1 }}</td>
                     <td>{{ row.poCode || "—" }}</td>
                     <td>{{ row.lot }}</td>
-                    <td>{{ row.reelId }}</td>
+                    <td>
+                      {{ row.reelId }}
+                      <span class="unknown-tag" *ngIf="isUnknownRow(row)"
+                        >Không xác định</span
+                      >
+                    </td>
                     <td>{{ row.partNumber }}</td>
                     <td>{{ row.vendor }}</td>
                     <td>{{ row.quantity | number }}</td>
@@ -344,6 +360,12 @@
                         mat-icon-button
                         type="button"
                         class="del-btn"
+                        [disabled]="isRowSent(row)"
+                        [title]="
+                          isRowSent(row)
+                            ? 'Thùng đã gửi PanaCIM / SAP — không xóa được'
+                            : 'Xóa thùng'
+                        "
                         (click)="removeBoxRow(row)"
                       >
                         <mat-icon>delete</mat-icon>
@@ -432,6 +454,12 @@
                         mat-icon-button
                         type="button"
                         class="del-btn"
+                        [disabled]="isPalletSent(row)"
+                        [title]="
+                          isPalletSent(row)
+                            ? 'Pallet có thùng đã gửi PanaCIM / SAP — không xóa được'
+                            : 'Xóa pallet'
+                        "
                         (click)="removePalletRow(row)"
                       >
                         <mat-icon>delete</mat-icon>
@@ -482,6 +510,12 @@
                                   mat-icon-button
                                   type="button"
                                   class="del-btn"
+                                  [disabled]="isRowSent(box)"
+                                  [title]="
+                                    isRowSent(box)
+                                      ? 'Thùng đã gửi PanaCIM / SAP — không xóa được'
+                                      : 'Xóa thùng'
+                                  "
                                   (click)="removeBoxFromPallet(row, box)"
                                 >
                                   <mat-icon>delete</mat-icon>
@@ -687,6 +721,23 @@
             <mat-icon>playlist_add_check</mat-icon>
             Quét bù
           </button>
+          <button
+            type="button"
+            class="m-remove"
+            [class.active]="removeScanMode"
+            (click)="toggleRemoveScanMode()"
+          >
+            <mat-icon>remove_circle_outline</mat-icon>
+            Scan bỏ
+          </button>
+        </div>
+
+        <div class="m-rescan-banner m-remove-banner" *ngIf="removeScanMode">
+          <mat-icon>remove_circle_outline</mat-icon>
+          <span
+            >ĐANG SCAN BỎ — quét thùng cần xóa khỏi đơn, xác nhận rồi mới
+            xóa.</span
+          >
         </div>
 
         <div class="m-rescan-banner" *ngIf="rescanMode">
@@ -725,9 +776,11 @@
               [(ngModel)]="boxCode"
               (keydown)="onBoxKeydown($event)"
               [placeholder]="
-                rescanMode
-                  ? 'Quét bù: quét thùng bị khuất...'
-                  : 'Quét mã thùng...'
+                removeScanMode
+                  ? 'Scan bỏ: quét thùng cần xóa...'
+                  : rescanMode
+                    ? 'Quét bù: quét thùng bị khuất...'
+                    : 'Quét mã thùng...'
               "
               autocomplete="off"
               inputmode="none"
@@ -795,7 +848,12 @@
               <mat-icon>check</mat-icon>
             </div>
             <div class="m-box-info">
-              <div class="m-box-id">{{ row.reelId }}</div>
+              <div class="m-box-id">
+                {{ row.reelId }}
+                <span class="unknown-tag" *ngIf="isUnknownRow(row)"
+                  >Không xác định</span
+                >
+              </div>
               <div class="m-box-meta">{{ boxMetaLine(row) }}</div>
             </div>
             <span class="m-box-qty">{{ row.quantity }}</span>
@@ -1185,6 +1243,7 @@
                 type="button"
                 class="m-del"
                 aria-label="Xóa thùng"
+                [disabled]="isInfoBoxSent(box)"
                 (click)="onDeleteInfoBox(box); $event.stopPropagation()"
               >
                 <mat-icon>delete</mat-icon>

@@ -137,14 +137,14 @@
         <button
           type="button"
           [class.on]="source === 'NO_LABEL'"
-          (click)="source = 'NO_LABEL'"
+          (click)="setSource('NO_LABEL')"
         >
           Không có tem
         </button>
         <button
           type="button"
           [class.on]="source === 'HIDDEN'"
-          (click)="source = 'HIDDEN'"
+          (click)="setSource('HIDDEN')"
         >
           Có tem, chưa quét được
         </button>
@@ -222,26 +222,6 @@
               : "Còn thiếu " + (m.missing - total.qty | number)
         }}
       </span>
-    </div>
-
-    <div class="ud-row" *ngIf="source === 'NO_LABEL'">
-      <span class="ud-label">Tạo tem</span>
-      <div class="ud-seg">
-        <button
-          type="button"
-          [class.on]="labelKind === 'BOX'"
-          (click)="labelKind = 'BOX'"
-        >
-          Từng thùng · {{ total.boxes }} tem
-        </button>
-        <button
-          type="button"
-          [class.on]="labelKind === 'REP'"
-          (click)="labelKind = 'REP'"
-        >
-          1 tem đại diện
-        </button>
-      </div>
     </div>
 
     <div class="ud-alloc" *ngIf="poAllocation.length">
@@ -358,7 +338,7 @@
           class="ud-input"
           type="text"
           [(ngModel)]="lot"
-          [placeholder]="source === 'HIDDEN' ? 'Lot trên thùng' : 'Bổ sung sau'"
+          [placeholder]="source === 'HIDDEN' ? 'Lot tự sinh' : 'Bổ sung sau'"
         />
       </label>
       <label>
@@ -399,8 +379,8 @@
       </ng-container>
       <ng-template #summary>
         {{ labelCount }} tem · {{ total.qty | number }}
-        <ng-container *ngIf="source === 'HIDDEN'">
-          · gửi PanaCIM khi lưu</ng-container
+        <ng-container *ngIf="source === 'HIDDEN' && lot.trim() === autoLot">
+          · lot tự sinh, quét bù lấy lot trên tem</ng-container
         >
         <ng-container *ngIf="source === 'NO_LABEL' && !lot.trim()">
           · thiếu lot: in được, chưa gửi PanaCIM / SAP</ng-container

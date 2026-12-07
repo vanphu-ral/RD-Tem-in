@@ -68,7 +68,7 @@
     </div>
     <div class="ul-actions">
       <button
-        *ngIf="data.isMobile"
+        *ngIf="data.isMobile && !data.readOnly"
         mat-stroked-button
         type="button"
         [class.on]="selectMode"
@@ -78,7 +78,7 @@
         {{ selectMode ? "Bỏ chọn" : "Chọn" }}
       </button>
       <button
-        *ngIf="!data.isMobile || selectMode"
+        *ngIf="(!data.isMobile || selectMode) && !data.readOnly"
         mat-stroked-button
         type="button"
         [disabled]="isBusy || !selectedRows.length"
@@ -99,7 +99,19 @@
         <mat-icon>print</mat-icon> In tem đã chọn
       </button>
       <button
-        *ngIf="!embedded"
+        *ngIf="(!data.isMobile || selectMode) && !data.readOnly"
+        mat-stroked-button
+        type="button"
+        [disabled]="isBusy || !selectedRows.length"
+        (click)="onSendPana()"
+      >
+        <mat-icon>cloud_upload</mat-icon> Gửi PanaCIM
+        <ng-container *ngIf="selectedRows.length">
+          ({{ selectedRows.length }})</ng-container
+        >
+      </button>
+      <button
+        *ngIf="!embedded && !data.readOnly"
         mat-flat-button
         color="primary"
         type="button"
@@ -243,6 +255,12 @@
               </div>
               <div class="mb-tem-line sub">
                 <span class="mono mb-reel">{{ r.rec.reelId }}</span>
+                <mat-icon
+                  class="mb-pana"
+                  *ngIf="panaSent(r)"
+                  matTooltip="Đã gửi PanaCIM"
+                  >cloud_done</mat-icon
+                >
                 <ng-container *ngIf="!selectMode && primaryAction(r) as act">
                   <button
                     type="button"
@@ -358,6 +376,9 @@
                 <span class="pill" [attr.data-tone]="r.status.tone">{{
                   r.status.label
                 }}</span>
+                <span class="pill" data-tone="green" *ngIf="panaSent(r)"
+                  >Đã gửi PanaCIM</span
+                >
                 <span
                   class="ul-muted note"
                   *ngIf="r.meta.note"
@@ -399,7 +420,7 @@
                   Tách
                 </button>
                 <button
-                  *ngIf="!r.rec.lot"
+                  *ngIf="!r.rec.lot && !data.readOnly"
                   mat-stroked-button
                   type="button"
                   [disabled]="isBusy"
@@ -416,6 +437,16 @@
                   (click)="onPrint([r])"
                 >
                   <mat-icon>print</mat-icon>
+                </button>
+                <button
+                  *ngIf="canSendPana(r)"
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Gửi PanaCIM"
+                  [disabled]="isBusy"
+                  (click)="onSendPana([r])"
+                >
+                  <mat-icon>cloud_upload</mat-icon>
                 </button>
               </td>
             </tr>
@@ -531,6 +562,8 @@
             r.status.label
           }}</span>
         </dd>
+        <dt>PanaCIM</dt>
+        <dd>{{ panaSent(r) ? "Đã gửi" : "Chưa gửi" }}</dd>
         <ng-container *ngIf="r.meta.note">
           <dt>Ghi chú</dt>
           <dd>{{ r.meta.note }}</dd>
@@ -566,12 +599,22 @@
           Tách
         </button>
         <button
+          *ngIf="!data.readOnly"
           mat-stroked-button
           type="button"
           [disabled]="isBusy"
           (click)="fromDetail('lot')"
         >
           {{ r.rec.lot ? "Sửa lot" : "Bổ sung lot" }}
+        </button>
+        <button
+          *ngIf="canSendPana(r)"
+          mat-stroked-button
+          type="button"
+          [disabled]="isBusy"
+          (click)="fromDetail('pana')"
+        >
+          Gửi PanaCIM
         </button>
       </div>
     </div>

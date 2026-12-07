@@ -68,13 +68,37 @@ export function writeUnknownMeta(meta: UnknownMeta): string {
   });
 }
 
+/**
+ * Lot tự sinh của tem "Có tem, chưa quét được": yyyyMMdd + mã vật tư (VD 2026120700012465).
+ * Chỉ để chốt SL gửi SAP — thùng quét bù lưu lot thật trên tem.
+ */
+export function buildAutoLot(sapCode: string, date: Date = new Date()): string {
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}${toText(sapCode)}`;
+}
+
+/** Lot của tem là lot tự sinh (8 số ngày + mã vật tư), không phải lot đọc trên thùng */
+export function isAutoLot(rec: {
+  lot?: string | null;
+  sapCode?: string | null;
+}): boolean {
+  const lot = toText(rec.lot);
+  const sap = toText(rec.sapCode);
+  return (
+    !!sap &&
+    lot.length === 8 + sap.length &&
+    /^\d{8}$/.test(lot.slice(0, 8)) &&
+    lot.endsWith(sap)
+  );
+}
+
 export function isUnknownLabel(rec: MetaHolder): boolean {
   return readUnknownMeta(rec) !== null;
 }
 
 /**
  * Chưa được gửi (SAP / PanaCIM) qua luồng gửi thường: tem vật tư không xác định chưa có lot.
- * Tem đại diện có tem bị khuất gửi PanaCIM ngay lúc khai báo; lỗi thì gửi lại ở luồng thường.
+ * Khai báo không tự gửi PanaCIM — gửi bằng nút "Gửi PanaCIM" ở danh sách vật tư không xác định.
  */
 export function isHeldFromSend(
   _target: "PanaCIM" | "SAP",

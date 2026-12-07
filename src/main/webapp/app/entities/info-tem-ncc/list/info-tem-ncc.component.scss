@@ -744,6 +744,11 @@ mat-paginator {
   }
 }
 
+.btn-search-orange:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .btn-search-orange {
   width: 100%;
   height: 46px;

@@ -338,6 +338,13 @@ export class InfoTemNccService {
       .pipe(map((): boolean => true));
   }
 
+  /** GET /delivery-notifications/{id} — thông tin đơn (không kèm dòng PO / thùng) */
+  getDeliveryNotification(id: number): Observable<DeliveryNotificationDto> {
+    return this.http.get<DeliveryNotificationDto>(
+      `${this.url}/delivery-notifications/${id}`,
+    );
+  }
+
   /** PUT /delivery-notifications/{id} — cập nhật đơn (kể cả xóa mềm: deletedAt / deletedBy) */
   updateDeliveryNotification(
     payload: DeliveryNotificationDto,
@@ -427,6 +434,18 @@ export class InfoTemNccService {
       .get<
         VendorLabelInfoDto[] | null
       >(`${this.url}/delivery-notifications/${deliveryId}/vendor-label-infos`)
+      .pipe(map((res) => (Array.isArray(res) ? res : [])));
+  }
+
+  /** Scan nhanh: thùng theo ReelID, không có thì theo chuỗi QR tem NCC */
+  lookupVendorLabelInfos(code: string): Observable<VendorLabelInfoDto[]> {
+    return this.http
+      .get<VendorLabelInfoDto[] | null>(
+        `${this.url}/vendor-label-infos/lookup`,
+        {
+          params: { code: toText(code) },
+        },
+      )
       .pipe(map((res) => (Array.isArray(res) ? res : [])));
   }
 

@@ -9,6 +9,19 @@ $table-border: #cbd5e1;
   max-width: 98vw;
 }
 
+.completed-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #dcfce7;
+  color: #15803d;
+  font-weight: 600;
+  font-size: 13px;
+}
+
 .header {
   display: flex;
   align-items: center;

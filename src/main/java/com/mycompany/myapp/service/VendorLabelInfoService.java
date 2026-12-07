@@ -265,4 +265,20 @@ public class VendorLabelInfoService {
             .map(vendorLabelInfoMapper::toDto)
             .collect(Collectors.toList());
     }
+
+    /**
+     * Scan nhanh: tìm thùng theo mã quét — khớp đúng ReelID trước, không có thì khớp chuỗi QR tem NCC.
+     */
+    @Transactional(value = "partner5TransactionManager", readOnly = true)
+    public List<VendorLabelInfoDTO> lookupByCode(String code) {
+        LOG.debug("Request to lookup VendorLabelInfo by code : {}", code);
+        String value = code == null ? "" : code.trim();
+        if (value.isEmpty()) {
+            return List.of();
+        }
+        return vendorLabelInfoRepository
+            .findByReelId(value)
+            .map(v -> List.of(vendorLabelInfoMapper.toDto(v)))
+            .orElseGet(() -> findLabalInfoByQRCode(value));
+    }
 }

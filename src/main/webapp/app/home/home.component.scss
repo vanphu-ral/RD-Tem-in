@@ -138,6 +138,31 @@ $card-colors: (
     }
   }
 
+  .btn-quick-scan {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #1976d2;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: #1565c0;
+    }
+
+    @media (max-width: 480px) {
+      width: 100%;
+      justify-content: center;
+      height: 48px;
+      font-size: 15px;
+    }
+  }
+
   .btn-login {
     background: #1976d2;
     color: #fff;

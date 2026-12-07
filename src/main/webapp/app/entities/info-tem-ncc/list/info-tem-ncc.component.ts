@@ -1,6 +1,12 @@
 import { AccountService } from "app/core/auth/account.service";
-import { Observable, of, take, Subject } from "rxjs";
-import { catchError, debounceTime, map, shareReplay } from "rxjs/operators";
+import { forkJoin, Observable, of, take, Subject } from "rxjs";
+import {
+  catchError,
+  debounceTime,
+  map,
+  shareReplay,
+  switchMap,
+} from "rxjs/operators";
 import {
   Component,
   OnInit,
@@ -69,6 +75,9 @@ import {
   ReceivingInfoDialogComponent,
   ReceivingInfoDialogData,
 } from "./receiving-info-dialog/receiving-info-dialog.component";
+import { boxLocation, locationFields } from "../shared/box-location.util";
+import { isSendFlagOn } from "../services/vendor-label-send.service";
+import { openChoiceDialog } from "../shared/choice-dialog/choice-dialog.component";
 
 /** Role được sửa Trạm tiếp nhận / Người tiếp nhận trên danh sách TBGH */
 const RECEIVING_EDIT_ROLES = [
@@ -162,7 +171,8 @@ export interface DeliveryNoticeItem {
   factory: string;
   poCount: number;
   materialQuantity: number;
-  status: "INCOMPLETE" | "COMPLETED";
+  /** INCOMPLETE = chưa scan (New), SCANNING = đã scan thùng vào (Đang nhập), COMPLETED = Hoàn thành */
+  status: "INCOMPLETE" | "SCANNING" | "COMPLETED";
   /** Nguồn tạo (giá trị gốc từ API, VD: "system", "appSmart") */
   source: string;
   /** Trạm tiếp nhận đang ở (tên location) — bind ô sửa; giá trị đã lưu nằm ở raw */
@@ -439,10 +449,18 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
     this.applyFilter();
   }
 
+  /** Đơn đã hoàn thành → chỉ xem */
+  isLocked(row: DeliveryNoticeItem | null | undefined): boolean {
+    return row?.status === "COMPLETED";
+  }
+
   onStartWarehouse(): void {
     const delivery = this.selectedDelivery;
     if (!delivery) {
       void this.router.navigate(["/info-tem-ncc/add-info-tem-ncc"]);
+      return;
+    }
+    if (this.blockIfCompleted(delivery)) {
       return;
     }
     // Chưa có danh sách PO / vật tư của đơn → dialog không phân bổ được thùng vào PO
@@ -474,7 +492,7 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
   onDeclareUnknown(m: MaterialItem, event?: Event): void {
     event?.stopPropagation();
     const delivery = this.selectedDelivery;
-    if (!delivery) {
+    if (!delivery || this.blockIfCompleted(delivery)) {
       return;
     }
     if (this.isDetailLoading(delivery)) {
@@ -490,6 +508,9 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
 
   onImportSystem(po: PoItem, event?: Event): void {
     event?.stopPropagation();
+    if (this.selectedDelivery && this.blockIfCompleted(this.selectedDelivery)) {
+      return;
+    }
     const isMobile =
       typeof window !== "undefined" &&
       window.innerWidth <= this.mobileBreakpoint;
@@ -527,6 +548,9 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
   }
 
   mobileDeliveryStatus(status: DeliveryNoticeItem["status"]): string {
+    if (status === "SCANNING") {
+      return "Đang nhập";
+    }
     return status === "COMPLETED" ? "Đã hoàn thành" : "Chờ nhập";
   }
 
@@ -885,6 +909,9 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
   }
 
   deliveryStatusLabel(status: DeliveryNoticeItem["status"]): string {
+    if (status === "SCANNING") {
+      return "Đang nhập";
+    }
     return status === "COMPLETED" ? "Đã hoàn thành" : "Chưa hoàn thành";
   }
 
@@ -937,6 +964,9 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
 
   onDelete(row: DeliveryNoticeItem, event?: Event): void {
     event?.stopPropagation();
+    if (this.blockIfCompleted(row)) {
+      return;
+    }
     const dialogRef = this.dialog.open(DialogContentExampleDialogComponent, {
       width: "400px",
       data: {
@@ -998,46 +1028,44 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
     }
   }
 
-  /** PUT đơn với Trạm tiếp nhận / Người tiếp nhận hiện tại của row (nếu có thay đổi) */
+  /**
+   * Lưu Trạm tiếp nhận / Người tiếp nhận của row (nếu có thay đổi). Chọn trạm mới →
+   * hỏi xác nhận, đồng ý thì lưu đơn + gán vị trí đó cho mọi thùng đã scan của TBGH
+   * (thùng scan sau tự lấy vị trí theo Trạm tiếp nhận ở màn scan); huỷ → trả trạm cũ.
+   */
   saveReceiving(row: DeliveryNoticeItem): void {
-    const receivingStation = row.receivingStation.trim();
-    const assignee = row.assignee.trim();
-    const prev = row.raw;
-    if (
-      receivingStation === toText(prev.receivingStation) &&
-      assignee === toText(prev.assignee)
-    ) {
+    if (this.isLocked(row)) {
       return;
     }
-    const payload: DeliveryNotificationDto = {
-      ...prev,
-      receivingStation: receivingStation || null,
-      assignee: assignee || null,
-    };
-    row.raw = payload;
-    row.receivingStation = receivingStation;
-    row.assignee = assignee;
-    this.infoTemNccService.updateDeliveryNotification(payload).subscribe({
-      next: (res) => {
-        if (res) {
-          row.raw = res;
-        }
-        this.notificationService.success(
-          `Đã cập nhật tiếp nhận ${row.deliveryNotice || row.id}.`,
-        );
-      },
-      error: () => {
-        row.raw = prev;
-        row.receivingStation = toText(prev.receivingStation);
-        row.assignee = toText(prev.assignee);
-        this.notificationService.error("Cập nhật tiếp nhận thất bại.");
-      },
+    const station = row.receivingStation.trim();
+    if (!station || station === toText(row.raw.receivingStation)) {
+      this.putReceiving(row, false);
+      return;
+    }
+    openChoiceDialog(this.dialog, {
+      title: "Lưu Trạm tiếp nhận",
+      message: `Áp vị trí này cho các thùng của TBGH ${row.deliveryNotice || row.id} (thùng đã scan chưa gửi SAP và thùng scan sau)?`,
+      highlight: this.stationLabel(station),
+      confirmText: "Lưu & áp vị trí",
+      cancelText: "Huỷ",
+    }).subscribe((ok) => {
+      if (!ok) {
+        row.receivingStation = toText(row.raw.receivingStation);
+        // Người tiếp nhận (popup mobile) đổi cùng lúc vẫn được lưu
+        this.putReceiving(row, false);
+        this.cdr.markForCheck();
+        return;
+      }
+      this.putReceiving(row, true);
     });
   }
 
   /** Mobile: popup nhập cả Trạm tiếp nhận + Người tiếp nhận */
   openReceivingDialog(row: DeliveryNoticeItem, event?: Event): void {
     event?.stopPropagation();
+    if (this.blockIfCompleted(row)) {
+      return;
+    }
     this.dialog
       .open<
         ReceivingInfoDialogComponent,
@@ -1063,6 +1091,111 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
       });
   }
 
+  /** PUT đơn với Trạm tiếp nhận / Người tiếp nhận hiện tại; applyLocation → gán vị trí cho thùng */
+  private putReceiving(row: DeliveryNoticeItem, applyLocation: boolean): void {
+    const receivingStation = row.receivingStation.trim();
+    const assignee = row.assignee.trim();
+    const prev = row.raw;
+    if (
+      receivingStation === toText(prev.receivingStation) &&
+      assignee === toText(prev.assignee)
+    ) {
+      return;
+    }
+    const payload: DeliveryNotificationDto = {
+      ...prev,
+      receivingStation: receivingStation || null,
+      assignee: assignee || null,
+    };
+    row.raw = payload;
+    row.receivingStation = receivingStation;
+    row.assignee = assignee;
+    this.infoTemNccService.updateDeliveryNotification(payload).subscribe({
+      next: (res) => {
+        if (res) {
+          row.raw = res;
+        }
+        this.notificationService.success(
+          `Đã cập nhật tiếp nhận ${row.deliveryNotice || row.id}.`,
+        );
+        if (applyLocation && receivingStation) {
+          this.applyStationToBoxes(row, receivingStation);
+        }
+      },
+      error: () => {
+        row.raw = prev;
+        row.receivingStation = toText(prev.receivingStation);
+        row.assignee = toText(prev.assignee);
+        this.notificationService.error("Cập nhật tiếp nhận thất bại.");
+      },
+    });
+  }
+
+  /** Gán vị trí = Trạm tiếp nhận cho thùng đã scan của đơn (bỏ qua thùng đã đúng vị trí / đã gửi SAP) */
+  private applyStationToBoxes(row: DeliveryNoticeItem, station: string): void {
+    this.infoTemNccService
+      .getVendorLabelInfosByDelivery(row.id)
+      .pipe(
+        switchMap((boxes) => {
+          const pending = boxes.filter(
+            (b) =>
+              b.id &&
+              boxLocation(b) !== station &&
+              !isSendFlagOn(b.sapSendStatus),
+          );
+          if (!pending.length) {
+            return of<boolean[]>([]);
+          }
+          return forkJoin(
+            pending.map((b) =>
+              this.infoTemNccService
+                .updateVendorLabelInfo({
+                  ...b,
+                  ...locationFields(station),
+                  deliveryNotificationId: b.deliveryNotificationId ?? row.id,
+                  palletBoxMapping: undefined,
+                })
+                .pipe(
+                  map(() => true),
+                  catchError(() => of(false)),
+                ),
+            ),
+          );
+        }),
+      )
+      .subscribe({
+        next: (results) => {
+          const ok = results.filter(Boolean).length;
+          const failed = results.length - ok;
+          if (failed) {
+            this.notificationService.warning(
+              `Gán vị trí "${station}": ${ok} thùng thành công, ${failed} thùng lỗi.`,
+            );
+          } else if (ok) {
+            this.notificationService.success(
+              `Đã gán vị trí "${station}" cho ${ok} thùng của đơn.`,
+            );
+          }
+        },
+        error: () => {
+          this.notificationService.error(
+            "Không tải được danh sách thùng của đơn để gán vị trí.",
+          );
+        },
+      });
+  }
+
+  /** Đơn đã hoàn thành → báo chỉ xem, true = chặn thao tác */
+  private blockIfCompleted(row: DeliveryNoticeItem): boolean {
+    if (!this.isLocked(row)) {
+      return false;
+    }
+    this.notificationService.warning(
+      `Đơn ${row.deliveryNotice || row.id} đã hoàn thành — chỉ được xem.`,
+    );
+    return true;
+  }
+
   private mapDelivery(dto: DeliveryNotificationDto): DeliveryNoticeItem {
     const status = toText(dto.status).toUpperCase();
     return {
@@ -1079,7 +1212,8 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
       factory: toText(dto.factory),
       poCount: dto.numberOfPo ?? 0,
       materialQuantity: dto.numberOfItem ?? 0,
-      status: status === "COMPLETED" ? "COMPLETED" : "INCOMPLETE",
+      status:
+        status === "COMPLETED" || status === "SCANNING" ? status : "INCOMPLETE",
       source: toText(dto.source),
       receivingStation: toText(dto.receivingStation),
       assignee: toText(dto.assignee),
@@ -1126,6 +1260,7 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
       const statusMap: Record<string, string> = {
         "Chưa hoàn thành": "INCOMPLETE",
         "Chờ nhập": "INCOMPLETE",
+        "Đang nhập": "SCANNING",
         "Đã hoàn thành": "COMPLETED",
       };
       params["status"] = statusMap[statusTerm] ?? statusTerm;
@@ -1459,6 +1594,7 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
       poCode: delivery.pos[0]?.poCode,
       deliveryNotificationId: delivery.id,
       arrivalDate: delivery.importDate,
+      receivingStation: toText(delivery.raw.receivingStation),
       // id vật tư = sapPor1Id
       parentItems: delivery.pos.flatMap((po) =>
         po.materials.map((m) => ({

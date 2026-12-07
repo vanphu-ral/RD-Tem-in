@@ -7,6 +7,7 @@ import {
   faTable,
   faInfoCircle,
   faNoteSticky,
+  faQrcode,
   IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 
@@ -14,6 +15,11 @@ import { LoginService } from "app/login/login.service";
 import { AccountService } from "app/core/auth/account.service";
 import { Account } from "app/core/auth/account.model";
 import { TabService } from "app/layouts/tab-bar/tab.service";
+import { MatDialog } from "@angular/material/dialog";
+import {
+  QuickScanDialogComponent,
+  QuickScanResult,
+} from "./quick-scan-dialog/quick-scan-dialog.component";
 
 export interface MenuGroupItem {
   title: string;
@@ -34,6 +40,7 @@ export interface MenuGroup {
 })
 export class HomeComponent implements OnInit {
   account: Account | null = null;
+  readonly faQrcode = faQrcode;
 
   menuGroups: MenuGroup[] = [
     {
@@ -97,6 +104,7 @@ export class HomeComponent implements OnInit {
     private loginService: LoginService,
     private router: Router,
     private tabService: TabService,
+    private dialog: MatDialog,
   ) {}
 
   ngOnInit(): void {
@@ -107,6 +115,24 @@ export class HomeComponent implements OnInit {
 
   login(): void {
     this.loginService.login();
+  }
+
+  /** Scan nhanh: mã thuộc đơn TBGH → mở chi tiết đơn và tự mở màn scan để quét tiếp */
+  openQuickScan(): void {
+    this.dialog
+      .open<QuickScanDialogComponent, void, QuickScanResult>(
+        QuickScanDialogComponent,
+        { width: "92vw", maxWidth: "460px", autoFocus: false },
+      )
+      .afterClosed()
+      .subscribe((result) => {
+        if (result) {
+          void this.router.navigate(
+            ["/info-tem-ncc/add-info-tem-ncc", result.deliveryId],
+            { queryParams: { scan: "1" } },
+          );
+        }
+      });
   }
 
   /**

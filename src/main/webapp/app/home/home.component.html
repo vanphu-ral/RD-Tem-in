@@ -16,6 +16,14 @@
       </p>
     </div> -->
     <button
+      *ngIf="account"
+      type="button"
+      class="btn-quick-scan"
+      (click)="openQuickScan()"
+    >
+      <fa-icon [icon]="faQrcode"></fa-icon> Scan nhanh
+    </button>
+    <button
       *ngIf="!account"
       class="btn-login"
       (click)="login()"

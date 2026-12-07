@@ -117,6 +117,10 @@ export function buildOrderStatusPayload(
     type: detail.type,
     noticeDate: detail.noticeDate,
     factory: detail.factory,
+    // PUT ghi đè cả đơn → giữ tiếp nhận / đầu mối, không bị xoá khi đổi trạng thái
+    receivingStation: detail.receivingStation,
+    assignee: detail.assignee,
+    employee: detail.employee,
     deletedAt: detail.deletedAt,
     deletedBy: detail.deletedBy,
     createdBy: detail.createdBy,

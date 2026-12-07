@@ -998,6 +998,11 @@ $pallet-row-height: 48px;
   cursor: pointer;
   flex-shrink: 0;
 
+  &:disabled {
+    color: #cbd5e1;
+    cursor: not-allowed;
+  }
+
   mat-icon {
     font-size: 20px;
     width: 20px;
@@ -1816,6 +1821,12 @@ $pallet-row-height: 48px;
     color: #b45309;
   }
 
+  // Scan bỏ — quét thùng để xóa khỏi đơn
+  &[data-mode="remove"] {
+    --c: #dc2626;
+    color: #b91c1c;
+  }
+
   mat-icon {
     font-size: 22px;
     width: 22px;
@@ -1876,6 +1887,11 @@ $pallet-row-height: 48px;
     --c: #b45309;
     --bg: #fef3c7;
   }
+
+  &[data-mode="remove"] {
+    --c: #b91c1c;
+    --bg: #fee2e2;
+  }
 }
 
 .ws-badge-dot {
@@ -1916,6 +1932,11 @@ $pallet-row-height: 48px;
   &[data-mode="rescan"] {
     --c: #d97706;
     --ring: rgba(217, 119, 6, 0.2);
+  }
+
+  &[data-mode="remove"] {
+    --c: #dc2626;
+    --ring: rgba(220, 38, 38, 0.2);
   }
 
   &:disabled {
@@ -2225,18 +2246,22 @@ $pallet-row-height: 48px;
   border-radius: 12px;
   background: #e5e7eb;
 
+  // 4 nút (Thùng / Pallet / Quét bù / Scan bỏ) → icon trên, chữ dưới cho vừa màn hẹp
   button {
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    height: 40px;
+    gap: 1px;
+    min-width: 0;
+    height: 48px;
     border: none;
     border-radius: 9px;
     background: transparent;
     color: #4b5563;
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 700;
+    white-space: nowrap;
 
     mat-icon {
       font-size: 20px;
@@ -2260,6 +2285,21 @@ $pallet-row-height: 48px;
     background: #d97706;
     color: #fff;
   }
+}
+
+// Mobile: công tắc Scan bỏ (bật = nền đỏ)
+.m-modes button.m-remove {
+  color: #b91c1c;
+
+  &.active {
+    background: #dc2626;
+    color: #fff;
+  }
+}
+
+.m-rescan-banner.m-remove-banner {
+  background: #fee2e2;
+  color: #b91c1c;
 }
 
 .m-rescan-banner {
@@ -2384,4 +2424,16 @@ $pallet-row-height: 48px;
   background: #f3f4f6 !important;
   color: #6b7280 !important;
   cursor: default;
+}
+
+.unknown-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }

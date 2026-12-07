@@ -29,10 +29,6 @@ import {
   VendorLabelInfoDto,
 } from "../../services/info-tem-ncc.service";
 import {
-  SendBoxEntry,
-  VendorLabelSendService,
-} from "../../services/vendor-label-send.service";
-import {
   parseVendorQrByMappingConfig,
   VendorQrMappingConfig,
 } from "../../shared/vendor-qr-mapping.util";
@@ -40,11 +36,11 @@ import { buildDefaultUserData4 } from "../../shared/scan-item-columns.util";
 import { locationFields } from "../../shared/box-location.util";
 import { queueReasonCode } from "../../shared/queue-reason.util";
 import { openVendorNccLabelPrint } from "../../shared/split-label-print.util";
-import { sendUnknownPanacim } from "../../shared/unknown-panacim";
 import {
   AllocatedLabel,
   allocateDetailed,
   allocateRepresentative,
+  buildAutoLot,
   buildUnknownReelIds,
   describeQtyLines,
   QtyLine,
@@ -135,7 +131,6 @@ export class UnknownDeclareDialogComponent implements OnInit {
   // ===== Bước 2: khai báo =====
   selected: MaterialGroup | null = null;
   source: UnknownSource = "NO_LABEL";
-  labelKind: UnknownKind = "BOX";
   qtyRows: QtyRow[] = [{ qtyPerBox: null, boxes: 1 }];
   /** Thùng chia PO: thứ tự thùng → SL phần đầu người dùng sửa */
   splitShares = new Map<number, number>();
@@ -167,7 +162,6 @@ export class UnknownDeclareDialogComponent implements OnInit {
     @Inject(MAT_DIALOG_DATA) public data: UnknownDeclareDialogData,
     private dialog: MatDialog,
     private infoTemNccService: InfoTemNccService,
-    private sendService: VendorLabelSendService,
     private notificationService: NotificationService,
     private accountService: AccountService,
     private warehouseCache: WarehouseCacheService,
@@ -266,7 +260,6 @@ export class UnknownDeclareDialogComponent implements OnInit {
     this.selected = m;
     this.step = "declare";
     this.source = "NO_LABEL";
-    this.labelKind = "BOX";
     this.qtyRows = [{ qtyPerBox: null, boxes: 1 }];
     this.splitShares = new Map();
     this.location = "";
@@ -290,8 +283,30 @@ export class UnknownDeclareDialogComponent implements OnInit {
 
   // ==================== Bước 2 ====================
 
+  /**
+   * Lot tự sinh cho tem "Có tem, chưa quét được": yyyyMMdd + mã vật tư (VD 2026120700012465).
+   * Gửi SAP theo lot này; quét bù thùng thật thì thùng lưu lot trên tem.
+   */
+  get autoLot(): string {
+    return buildAutoLot(toText(this.selected?.sapCode));
+  }
+
+  setSource(source: UnknownSource): void {
+    if (source === this.source) {
+      return;
+    }
+    const wasAuto = this.lot.trim() === this.autoLot;
+    this.source = source;
+    if (source === "HIDDEN" && !this.lot.trim()) {
+      this.lot = this.autoLot;
+    } else if (source === "NO_LABEL" && wasAuto) {
+      this.lot = "";
+    }
+  }
+
   get kind(): UnknownKind {
-    return this.source === "HIDDEN" ? "REP" : this.labelKind;
+    // Có tem, chưa quét → 1 tem đại diện; không có tem → luôn tạo từng thùng
+    return this.source === "HIDDEN" ? "REP" : "BOX";
   }
 
   get qtyLines(): QtyLine[] {
@@ -399,7 +414,7 @@ export class UnknownDeclareDialogComponent implements OnInit {
       return "Chọn vị trí trong danh sách vị trí.";
     }
     if (this.source === "HIDDEN" && !this.lot.trim()) {
-      return "Hàng có tem bắt buộc nhập lot đọc trên thùng nhìn thấy.";
+      return "Hàng có tem bắt buộc có lot (lot tự sinh hoặc lot đọc trên thùng).";
     }
     return "";
   }
@@ -548,28 +563,8 @@ export class UnknownDeclareDialogComponent implements OnInit {
           this.notificationService.success(
             `Đã tạo ${saved.length} tem vật tư không xác định (${material.sapCode}).`,
           );
-          // Đủ lot → gửi PanaCIM ngay (= nhập kho); thiếu lot chờ bổ sung rồi gửi ở luồng thường
-          const withLot = saved.filter((r) => toText(r.lot));
-          if (withLot.length) {
-            sendUnknownPanacim(
-              this.sendService,
-              withLot.map((r) => this.toSendEntry(r, material)),
-              this.data.deliveryNotice || "vtkx",
-            ).subscribe({
-              next: (res) =>
-                this.notificationService.success(
-                  `Đã gửi PanaCIM ${res.count} tem` +
-                    (res.statusSaved ? "." : " (lưu trạng thái đã gửi lỗi)."),
-                ),
-              error: (err: unknown) =>
-                this.notificationService.error(
-                  (err instanceof Error
-                    ? err.message
-                    : resolveHttpErrorMessage(err, "Gửi PanaCIM thất bại.")) +
-                    " Gửi lại ở nút gửi PanaCIM của PO.",
-                ),
-            });
-          }
+          // Không tự gửi PanaCIM: tem chỉ lưu ở đơn, gửi bằng nút "Gửi PanaCIM"
+          // ở danh sách vật tư không xác định (tránh gửi SL khai báo sai)
           if (print && !this.data.isMobile) {
             openVendorNccLabelPrint(this.dialog, saved, {
               sapCode: material.sapCode,
@@ -802,19 +797,6 @@ export class UnknownDeclareDialogComponent implements OnInit {
       ),
       toArray(),
     );
-  }
-
-  private toSendEntry(r: VendorLabelInfoDto, m: MaterialGroup): SendBoxEntry {
-    const line = m.lines.find((l) => l.id === r.sapPor1Id) ?? m.lines[0];
-    return {
-      record: r,
-      sapCode: m.sapCode,
-      partNumber: toText(r.partNumber),
-      poCode: toText(r.userData5),
-      vendorCode: this.data.vendorCode,
-      whsCode: line?.whsCode ?? "",
-      materialName: m.materialName,
-    };
   }
 
   private toInputDate(d: Date): string {
