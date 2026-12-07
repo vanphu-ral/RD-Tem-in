@@ -487,6 +487,31 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
         String materialIdentifier
     );
 
+    /** Số cuộn dùng chung trace (sửa trace detail sẽ ảnh hưởng tất cả các cuộn này) */
+    @Query(
+        value = "SELECT COUNT(*) FROM Inventory WHERE Inventory_MaterialTraceId = ?1",
+        nativeQuery = true
+    )
+    int countByMaterialTraceId(String materialTraceId);
+
+    /** Sửa giá trị trace detail (VD 'Lot', 'User data 5') của 1 trace; trả số dòng đã sửa */
+    @Modifying
+    @org.springframework.transaction.annotation.Transactional(
+        "partnerTransactionManager"
+    )
+    @Query(
+        value = "UPDATE InventoryMaterialTraceDetail SET " +
+        "InventoryMaterialTraceDetail_MaterialTraceDataValue = ?3 " +
+        "WHERE InventoryMaterialTraceDetail_MaterialTraceId = ?1 " +
+        "AND InventoryMaterialTraceDetail_MaterialTraceDataName = ?2",
+        nativeQuery = true
+    )
+    int updateTraceDetailValue(
+        String materialTraceId,
+        String dataName,
+        String value
+    );
+
     //    @Query(
     //        value = "SELECT  \n" +
     //        "     a.[Inventory_Id] AS inventoryId\n" +
@@ -870,6 +895,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
         "    ,b.Location_FullName AS locationName\n" +
         "    ,d1.InventoryMaterialTraceDetail_MaterialTraceDataValue AS userData4\n" +
         "    ,d2.InventoryMaterialTraceDetail_MaterialTraceDataValue AS lotNumber\n" +
+        "    ,d3.InventoryMaterialTraceDetail_MaterialTraceDataValue AS userData5\n" +
         "FROM Inventory a\n" +
         "LEFT JOIN Location b ON a.Inventory_LocationId = b.Location_Id\n" +
         "INNER JOIN InventoryMaterialTrace c ON c.InventoryMaterialTrace_Id = a.Inventory_MaterialTraceId\n" +
@@ -877,6 +903,8 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
         "    AND d1.InventoryMaterialTraceDetail_MaterialTraceDataName = 'User data 4'\n" +
         "LEFT JOIN InventoryMaterialTraceDetail d2 ON d2.InventoryMaterialTraceDetail_MaterialTraceId = c.InventoryMaterialTrace_Id\n" +
         "    AND d2.InventoryMaterialTraceDetail_MaterialTraceDataName = 'Lot'\n" +
+        "LEFT JOIN InventoryMaterialTraceDetail d3 ON d3.InventoryMaterialTraceDetail_MaterialTraceId = c.InventoryMaterialTrace_Id\n" +
+        "    AND d3.InventoryMaterialTraceDetail_MaterialTraceDataName = 'User data 5'\n" +
         "WHERE a.Inventory_MaterialIdentifier = ?1\n" +
         "AND a.Inventory_Status IN (3, 6, 19)\n",
         nativeQuery = true

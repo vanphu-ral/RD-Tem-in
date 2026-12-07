@@ -56,6 +56,9 @@ export interface RawGraphQLMaterial {
 
   lotNumber: string;
   userData4: string;
+  /** Mã PO (User data 5) — chỉ có ở GET /api/inventory/{materialIdentifier} */
+  userData5?: string;
+  manufacturingDate?: string;
   itemName?: string;
   quantity: number;
   availableQuantity: number;
@@ -1437,6 +1440,16 @@ export class ListMaterialService {
         return throwError(() => err);
       }),
     );
+  }
+  /** Sửa Lot / User data 5 (mã PO) của cuộn đã có trong PanaCIM; null = giữ nguyên */
+  public updateInventoryTrace(
+    materialIdentifier: string,
+    body: { lot: string | null; userData5: string | null; updatedBy: string },
+  ): Observable<RawGraphQLMaterial> {
+    const url = this.applicationConfigService.getEndpointFor(
+      `/api/inventory/${encodeURIComponent(materialIdentifier)}/trace`,
+    );
+    return this.http.put<RawGraphQLMaterial>(url, body);
   }
   public getInventoryScanByLocation(
     locationName: string,

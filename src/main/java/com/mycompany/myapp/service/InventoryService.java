@@ -348,7 +348,10 @@ public class InventoryService {
         int pageSize = request.getItemPerPage();
         int offset = (pageNumber - 1) * pageSize;
 
-        InventoryFilterPatterns p = buildFilterPatterns(request, updatedDateEpoch);
+        InventoryFilterPatterns p = buildFilterPatterns(
+            request,
+            updatedDateEpoch
+        );
 
         List<InventoryResponse> inventories =
             inventoryRepository.getInventories(
@@ -411,7 +414,10 @@ public class InventoryService {
 
     public Integer getTotalInventories(InventoryRequestDTO request) {
         String updatedDateEpoch = parseEpochDay(request.getUpdatedDate());
-        InventoryFilterPatterns p = buildFilterPatterns(request, updatedDateEpoch);
+        InventoryFilterPatterns p = buildFilterPatterns(
+            request,
+            updatedDateEpoch
+        );
         return this.inventoryRepository.getTotalInventories(
             p.materialIdentifier,
             p.status,
@@ -468,91 +474,88 @@ public class InventoryService {
         String updatedDateEpoch
     ) {
         InventoryFilterPatterns p = new InventoryFilterPatterns();
-        p.materialIdentifier =
-            toLikePattern(
-                request.getMaterialIdentifier(),
-                request.getMaterialIdentifierMode()
-            );
-        p.status =
-            toLikePattern(request.getStatus(), request.getStatusMode());
-        p.partNumber =
-            toLikePattern(
-                request.getPartNumber(),
-                request.getPartNumberMode()
-            );
-        p.quantity =
-            toLikePattern(
-                request.getQuantity() == null
-                    ? ""
-                    : String.valueOf(request.getQuantity()),
-                request.getQuantityMode()
-            );
-        p.availableQuantity =
-            toLikePattern(
-                request.getAvailableQuantity() == null
-                    ? ""
-                    : String.valueOf(request.getAvailableQuantity()),
-                request.getAvailableQuantityMode()
-            );
-        p.lotNumber =
-            toLikePattern(request.getLotNumber(), request.getLotNumberMode());
-        p.userData4 =
-            toLikePattern(request.getUserData4(), request.getUserData4Mode());
-        p.userData5 =
-            toLikePattern(request.getUserData5(), request.getUserData5Mode());
-        p.locationName =
-            toLikePattern(
-                request.getLocationName(),
-                request.getLocationNameMode()
-            );
-        p.expirationDate =
-            toLikePattern(
-                request.getExpirationDate(),
-                request.getExpirationDateMode()
-            );
-        p.calculatedStatus =
-            toLikePattern(
-                request.getCalculatedStatus(),
-                request.getCalculatedStatusMode()
-            );
-        p.trackingType =
-            toLikePattern(
-                request.getTrackingType(),
-                request.getTrackingTypeMode()
-            );
-        p.updatedBy =
-            toLikePattern(request.getUpdatedBy(), request.getUpdatedByMode());
-        p.manufacturingDate =
-            toLikePattern(
-                request.getManufacturingDate(),
-                request.getManufacturingDateMode()
-            );
-        p.materialType =
-            toLikePattern(
-                request.getMaterialType(),
-                request.getMaterialTypeMode()
-            );
-        p.checkinDate =
-            toLikePattern(
-                request.getCheckinDate(),
-                request.getCheckinDateMode()
-            );
-        p.receivedDate =
-            toLikePattern(
-                request.getReceivedDate(),
-                request.getReceivedDateMode()
-            );
-        p.rankAp =
-            toLikePattern(request.getRankAp(), request.getRankApMode());
-        p.rankQuang =
-            toLikePattern(request.getRankQuang(), request.getRankQuangMode());
-        p.rankMau =
-            toLikePattern(request.getRankMau(), request.getRankMauMode());
-        p.materialName =
-            toLikePattern(
-                request.getMaterialName(),
-                request.getMaterialNameMode()
-            );
+        p.materialIdentifier = toLikePattern(
+            request.getMaterialIdentifier(),
+            request.getMaterialIdentifierMode()
+        );
+        p.status = toLikePattern(request.getStatus(), request.getStatusMode());
+        p.partNumber = toLikePattern(
+            request.getPartNumber(),
+            request.getPartNumberMode()
+        );
+        p.quantity = toLikePattern(
+            request.getQuantity() == null
+                ? ""
+                : String.valueOf(request.getQuantity()),
+            request.getQuantityMode()
+        );
+        p.availableQuantity = toLikePattern(
+            request.getAvailableQuantity() == null
+                ? ""
+                : String.valueOf(request.getAvailableQuantity()),
+            request.getAvailableQuantityMode()
+        );
+        p.lotNumber = toLikePattern(
+            request.getLotNumber(),
+            request.getLotNumberMode()
+        );
+        p.userData4 = toLikePattern(
+            request.getUserData4(),
+            request.getUserData4Mode()
+        );
+        p.userData5 = toLikePattern(
+            request.getUserData5(),
+            request.getUserData5Mode()
+        );
+        p.locationName = toLikePattern(
+            request.getLocationName(),
+            request.getLocationNameMode()
+        );
+        p.expirationDate = toLikePattern(
+            request.getExpirationDate(),
+            request.getExpirationDateMode()
+        );
+        p.calculatedStatus = toLikePattern(
+            request.getCalculatedStatus(),
+            request.getCalculatedStatusMode()
+        );
+        p.trackingType = toLikePattern(
+            request.getTrackingType(),
+            request.getTrackingTypeMode()
+        );
+        p.updatedBy = toLikePattern(
+            request.getUpdatedBy(),
+            request.getUpdatedByMode()
+        );
+        p.manufacturingDate = toLikePattern(
+            request.getManufacturingDate(),
+            request.getManufacturingDateMode()
+        );
+        p.materialType = toLikePattern(
+            request.getMaterialType(),
+            request.getMaterialTypeMode()
+        );
+        p.checkinDate = toLikePattern(
+            request.getCheckinDate(),
+            request.getCheckinDateMode()
+        );
+        p.receivedDate = toLikePattern(
+            request.getReceivedDate(),
+            request.getReceivedDateMode()
+        );
+        p.rankAp = toLikePattern(request.getRankAp(), request.getRankApMode());
+        p.rankQuang = toLikePattern(
+            request.getRankQuang(),
+            request.getRankQuangMode()
+        );
+        p.rankMau = toLikePattern(
+            request.getRankMau(),
+            request.getRankMauMode()
+        );
+        p.materialName = toLikePattern(
+            request.getMaterialName(),
+            request.getMaterialNameMode()
+        );
 
         // updatedDate: equals → lọc theo ngày; contains → LIKE trên epoch string
         // Không filter → null (tránh CAST/LIKE %% làm chậm toàn bảng)
@@ -571,7 +574,9 @@ public class InventoryService {
     }
 
     private boolean isEqualsMode(String mode) {
-        return mode == null || mode.isBlank() || "equals".equalsIgnoreCase(mode);
+        return (
+            mode == null || mode.isBlank() || "equals".equalsIgnoreCase(mode)
+        );
     }
 
     /**
@@ -597,6 +602,7 @@ public class InventoryService {
     }
 
     private static final class InventoryFilterPatterns {
+
         String materialIdentifier;
         String status;
         String partNumber;
@@ -657,6 +663,67 @@ public class InventoryService {
             );
         }
         return updated;
+    }
+
+    /**
+     * Sửa Lot / User data 5 (mã PO) của cuộn trong PanaCIM (bảng trace detail).
+     * Trace dùng chung với cuộn khác → không sửa (tránh đổi lan sang cuộn khác).
+     * null = giữ nguyên trường đó. Trả về cuộn sau khi sửa.
+     */
+    @org.springframework.transaction.annotation.Transactional(
+        "partnerTransactionManager"
+    )
+    public InventoryResponse updateTrace(
+        String materialIdentifier,
+        String lot,
+        String userData5,
+        String updatedBy
+    ) {
+        Inventory inventory =
+            this.inventoryRepository.findAllByMaterialIdentifier(
+                materialIdentifier
+            );
+        if (inventory == null || inventory.getMaterialTraceId() == null) {
+            throw new IllegalArgumentException(
+                "Không tìm thấy cuộn " + materialIdentifier + " trong PanaCIM."
+            );
+        }
+        String traceId = inventory.getMaterialTraceId();
+        int shared = this.inventoryRepository.countByMaterialTraceId(traceId);
+        if (shared > 1) {
+            throw new IllegalStateException(
+                "Trace của cuộn dùng chung với " +
+                (shared - 1) +
+                " cuộn khác trong PanaCIM — không sửa Lot / PO được."
+            );
+        }
+        if (lot != null) {
+            this.updateTraceValue(traceId, "Lot", lot.trim());
+        }
+        if (userData5 != null) {
+            this.updateTraceValue(traceId, "User data 5", userData5.trim());
+        }
+        inventory.setUpdatedBy(updatedBy);
+        inventory.setUpdatedDate(Instant.now().getEpochSecond());
+        this.inventoryRepository.save(inventory);
+        return this.inventoryRepository.findResponseByMaterialIdentifier(
+            materialIdentifier
+        );
+    }
+
+    private void updateTraceValue(String traceId, String name, String value) {
+        int rows = this.inventoryRepository.updateTraceDetailValue(
+            traceId,
+            name,
+            value
+        );
+        if (rows == 0) {
+            throw new IllegalStateException(
+                "Cuộn chưa có trường '" +
+                name +
+                "' trong PanaCIM — không sửa được."
+            );
+        }
     }
 
     public InventoryResponse findByInventoryId(String materialIdentifier) {

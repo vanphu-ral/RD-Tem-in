@@ -198,6 +198,28 @@ public class InventoryController {
         }
     }
 
+    /** Sửa Lot / User data 5 (mã PO) của cuộn đã có trong PanaCIM — body: { lot, userData5, updatedBy } */
+    @PutMapping("/{materialIdentifier}/trace")
+    public ResponseEntity<?> updateInventoryTrace(
+        @PathVariable String materialIdentifier,
+        @RequestBody java.util.Map<String, String> body
+    ) {
+        try {
+            return ResponseEntity.ok(
+                inventoryService.updateTrace(
+                    materialIdentifier,
+                    body.get("lot"),
+                    body.get("userData5"),
+                    body.get("updatedBy")
+                )
+            );
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(404).body(e.getMessage());
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(409).body(e.getMessage());
+        }
+    }
+
     @GetMapping("/{materialIdentifier}")
     public ResponseEntity<InventoryResponse> getInventoryByMaterialIdentifier(
         @PathVariable String materialIdentifier

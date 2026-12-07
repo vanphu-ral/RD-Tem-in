@@ -266,7 +266,7 @@ export class UnknownDeclareDialogComponent implements OnInit {
     this.locationInput = "";
     this.locationOptions = [];
     this.pallet = "";
-    this.lot = "";
+    this.lot = this.autoLot;
     this.note = "";
     this.mfgDate = this.toInputDate(new Date());
     this.expEdited = false;
@@ -284,8 +284,9 @@ export class UnknownDeclareDialogComponent implements OnInit {
   // ==================== Bước 2 ====================
 
   /**
-   * Lot tự sinh cho tem "Có tem, chưa quét được": yyyyMMdd + mã vật tư (VD 2026120700012465).
-   * Gửi SAP theo lot này; quét bù thùng thật thì thùng lưu lot trên tem.
+   * Lot tự sinh (tự điền cho cả "Có tem, chưa quét được" và "Không có tem"):
+   * yyyyMMdd + mã vật tư (VD 2026120700012465). Gửi SAP theo lot này;
+   * tem đại diện quét bù thùng thật thì thùng lưu lot trên tem.
    */
   get autoLot(): string {
     return buildAutoLot(toText(this.selected?.sapCode));
@@ -295,12 +296,9 @@ export class UnknownDeclareDialogComponent implements OnInit {
     if (source === this.source) {
       return;
     }
-    const wasAuto = this.lot.trim() === this.autoLot;
     this.source = source;
-    if (source === "HIDDEN" && !this.lot.trim()) {
+    if (!this.lot.trim()) {
       this.lot = this.autoLot;
-    } else if (source === "NO_LABEL" && wasAuto) {
-      this.lot = "";
     }
   }
 

@@ -29,15 +29,15 @@
     class="qs-input"
     [(ngModel)]="code"
     (keydown.enter)="onSubmit()"
-    [disabled]="busy"
+    [disabled]="busy || saving"
     [placeholder]="mode === 'pallet' ? 'Quét mã pallet…' : 'Quét mã thùng…'"
     autocomplete="off"
   />
-  <div class="qs-hint">
+  <div class="qs-hint" *ngIf="!hasResult">
     {{
       mode === "pallet"
         ? "Tìm đơn TBGH của pallet và mở màn scan của đơn."
-        : "Tra kho PanaCIM; không có thì tìm đơn TBGH chứa thùng và mở màn scan."
+        : "Tra kho PanaCIM và tem NCC, xem / cập nhật thông tin thùng."
     }}
   </div>
 
@@ -45,30 +45,182 @@
   <div class="qs-error" *ngIf="error">
     <mat-icon>error_outline</mat-icon> {{ error }}
   </div>
+  <div class="qs-notice" *ngIf="notice">
+    <mat-icon>check_circle</mat-icon> {{ notice }}
+  </div>
 
-  <div class="qs-card" *ngIf="material as m">
-    <div class="qs-card-id">{{ m.materialIdentifier }}</div>
-    <div class="qs-row">
-      <span>Part Number</span><b>{{ m.partNumber || "—" }}</b>
+  <div class="qs-card" *ngIf="hasResult">
+    <div class="qs-card-head">
+      <div class="qs-card-id">{{ reelId }}</div>
+      <span class="qs-tag" [class.sent]="isPanaSent">
+        {{ isPanaSent ? "Đã gửi PanaCIM" : "Chưa gửi PanaCIM" }}
+      </span>
+      <span class="qs-tag status" *ngIf="status">{{ status }}</span>
     </div>
-    <div class="qs-row" *ngIf="m.itemName">
-      <span>Tên vật tư</span><b>{{ m.itemName }}</b>
+
+    <!-- Xem -->
+    <div class="qs-grid" *ngIf="!editing">
+      <div class="qs-f" *ngFor="let f of fields" [class.wide]="f.wide">
+        <span>{{ f.label }}</span>
+        <b>{{ f.value || "—" }}</b>
+      </div>
     </div>
-    <div class="qs-row">
-      <span>Lot</span><b>{{ m.lotNumber || "—" }}</b>
+
+    <!-- Sửa: thùng đã gửi PanaCIM → chỉ Lot / Mã PO (SL / vị trí / HSD qua nút riêng) -->
+    <div class="qs-grid" *ngIf="editing && isPanaSent">
+      <label class="qs-f">
+        <span>Lot *</span>
+        <input class="qs-in" [(ngModel)]="form.lot" [disabled]="saving" />
+      </label>
+      <label class="qs-f">
+        <span>Mã PO</span>
+        <input class="qs-in" [(ngModel)]="form.po" [disabled]="saving" />
+      </label>
+      <div class="qs-f wide qs-note">
+        Sửa trực tiếp trên PanaCIM (và tem NCC). SL / Vị trí / HSD dùng nút "SL
+        · Vị trí · HSD".
+      </div>
     </div>
-    <div class="qs-row">
-      <span>Số lượng</span><b>{{ m.availableQuantity }} / {{ m.quantity }}</b>
+
+    <!-- Sửa: thùng chưa gửi PanaCIM → tem NCC -->
+    <div class="qs-grid" *ngIf="editing && !isPanaSent">
+      <label class="qs-f">
+        <span>Part Number</span>
+        <input
+          class="qs-in"
+          [(ngModel)]="form.partNumber"
+          [disabled]="saving"
+        />
+      </label>
+      <label class="qs-f">
+        <span>Lot</span>
+        <input class="qs-in" [(ngModel)]="form.lot" [disabled]="saving" />
+      </label>
+      <label class="qs-f">
+        <span>Vendor</span>
+        <input class="qs-in" [(ngModel)]="form.vendor" [disabled]="saving" />
+      </label>
+      <label class="qs-f">
+        <span>Số lượng *</span>
+        <input
+          class="qs-in"
+          type="number"
+          min="1"
+          [(ngModel)]="form.quantity"
+          [disabled]="saving"
+        />
+      </label>
+      <label class="qs-f">
+        <span>Rank Áp</span>
+        <input class="qs-in" [(ngModel)]="form.rankAp" [disabled]="saving" />
+      </label>
+      <label class="qs-f">
+        <span>Rank màu</span>
+        <input class="qs-in" [(ngModel)]="form.rankMau" [disabled]="saving" />
+      </label>
+      <label class="qs-f">
+        <span>Rank Quang</span>
+        <input class="qs-in" [(ngModel)]="form.rankQuang" [disabled]="saving" />
+      </label>
+      <label class="qs-f">
+        <span>User Data 4</span>
+        <input class="qs-in" [(ngModel)]="form.userData4" [disabled]="saving" />
+      </label>
+      <label class="qs-f">
+        <span>Mã PO</span>
+        <input class="qs-in" [(ngModel)]="form.po" [disabled]="saving" />
+      </label>
+      <label class="qs-f">
+        <span>MSL</span>
+        <input class="qs-in" [(ngModel)]="form.msl" [disabled]="saving" />
+      </label>
+      <label class="qs-f wide">
+        <span>Vị trí kho</span>
+        <input
+          class="qs-in"
+          [(ngModel)]="form.location"
+          (ngModelChange)="onLocationInput($event)"
+          [matAutocomplete]="locAuto"
+          [disabled]="saving"
+          autocomplete="off"
+        />
+        <mat-autocomplete #locAuto="matAutocomplete">
+          <mat-option *ngFor="let o of locationOptions" [value]="o">
+            {{ o }}
+          </mat-option>
+        </mat-autocomplete>
+      </label>
+      <label class="qs-f">
+        <span>NSX</span>
+        <input
+          class="qs-in"
+          type="date"
+          [(ngModel)]="form.mfg"
+          [disabled]="saving"
+        />
+      </label>
+      <label class="qs-f">
+        <span>HSD</span>
+        <input
+          class="qs-in"
+          type="date"
+          [(ngModel)]="form.exp"
+          [disabled]="saving"
+        />
+      </label>
     </div>
-    <div class="qs-row">
-      <span>Vị trí</span><b>{{ m.locationName || "—" }}</b>
-    </div>
-    <div class="qs-row">
-      <span>Trạng thái</span><b>{{ m.calculatedStatus || m.status || "—" }}</b>
-    </div>
-    <div class="qs-row">
-      <span>HSD</span
-      ><b>{{ (m.expirationDate | date: "dd/MM/yyyy") || "—" }}</b>
+
+    <div class="qs-note" *ngIf="readOnlyReason">{{ readOnlyReason }}</div>
+
+    <div class="qs-actions">
+      <ng-container *ngIf="!editing">
+        <button
+          type="button"
+          class="qs-btn primary"
+          *ngIf="canEdit"
+          (click)="startEdit()"
+          [disabled]="saving"
+        >
+          <mat-icon>edit</mat-icon>
+          {{ isPanaSent ? "Sửa Lot · PO" : "Cập nhật" }}
+        </button>
+        <button
+          type="button"
+          class="qs-btn primary"
+          *ngIf="material"
+          (click)="openPanaUpdate()"
+          [disabled]="saving"
+        >
+          <mat-icon>sync_alt</mat-icon> SL · Vị trí · HSD
+        </button>
+        <button
+          type="button"
+          class="qs-btn"
+          *ngIf="deliveryId !== null"
+          (click)="openOrder()"
+          [disabled]="saving"
+        >
+          <mat-icon>open_in_new</mat-icon> Mở đơn TBGH
+        </button>
+      </ng-container>
+      <ng-container *ngIf="editing">
+        <button
+          type="button"
+          class="qs-btn"
+          (click)="cancelEdit()"
+          [disabled]="saving"
+        >
+          Huỷ
+        </button>
+        <button
+          type="button"
+          class="qs-btn primary"
+          (click)="save()"
+          [disabled]="saving"
+        >
+          <mat-icon>save</mat-icon> {{ saving ? "Đang lưu…" : "Lưu" }}
+        </button>
+      </ng-container>
     </div>
   </div>
 </div>

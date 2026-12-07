@@ -338,7 +338,9 @@
           class="ud-input"
           type="text"
           [(ngModel)]="lot"
-          [placeholder]="source === 'HIDDEN' ? 'Lot tự sinh' : 'Bổ sung sau'"
+          [placeholder]="
+            source === 'HIDDEN' ? 'Lot tự sinh' : 'Lot tự sinh / bổ sung sau'
+          "
         />
       </label>
       <label>
@@ -381,6 +383,9 @@
         {{ labelCount }} tem · {{ total.qty | number }}
         <ng-container *ngIf="source === 'HIDDEN' && lot.trim() === autoLot">
           · lot tự sinh, quét bù lấy lot trên tem</ng-container
+        >
+        <ng-container *ngIf="source === 'NO_LABEL' && lot.trim() === autoLot">
+          · lot tự sinh</ng-container
         >
         <ng-container *ngIf="source === 'NO_LABEL' && !lot.trim()">
           · thiếu lot: in được, chưa gửi PanaCIM / SAP</ng-container

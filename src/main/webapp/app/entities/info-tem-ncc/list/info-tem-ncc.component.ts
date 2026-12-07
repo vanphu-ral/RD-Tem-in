@@ -1056,7 +1056,10 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
         this.cdr.markForCheck();
         return;
       }
+      // (closed) của autocomplete chạy khi dialog đang mở đã trả ô về trạm cũ → gán lại trạm đã chọn
+      row.receivingStation = station;
       this.putReceiving(row, true);
+      this.cdr.markForCheck();
     });
   }
 
