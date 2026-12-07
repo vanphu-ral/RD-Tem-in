@@ -28,7 +28,8 @@ public class DeliveryNotificationTestSamples {
             .status("status1")
             .source("source1")
             .createdBy("createBy1")
-            .deletedBy("deletedBy1");
+            .deletedBy("deletedBy1")
+            .employee("employee1");
     }
 
     public static DeliveryNotification getDeliveryNotificationSample2() {
@@ -44,7 +45,8 @@ public class DeliveryNotificationTestSamples {
             .status("status2")
             .source("source2")
             .createdBy("createBy2")
-            .deletedBy("deletedBy2");
+            .deletedBy("deletedBy2")
+            .employee("employee2");
     }
 
     public static DeliveryNotification getDeliveryNotificationRandomSampleGenerator() {
@@ -60,6 +62,7 @@ public class DeliveryNotificationTestSamples {
             .status(UUID.randomUUID().toString())
             .source(UUID.randomUUID().toString())
             .createdBy(UUID.randomUUID().toString())
-            .deletedBy(UUID.randomUUID().toString());
+            .deletedBy(UUID.randomUUID().toString())
+            .employee(UUID.randomUUID().toString());
     }
 }

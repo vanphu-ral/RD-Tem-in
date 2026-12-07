@@ -260,6 +260,7 @@ public class DeliveryNotificationResource {
      * @param deletedBy the deletedBy to filter by.
      * @param receivingStation the receivingStation to filter by.
      * @param assignee the assignee to filter by.
+     * @param employee the employee to filter by.
      * @param pageable the pagination information.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the list of deliveryNotifications in body.
      */
@@ -285,6 +286,7 @@ public class DeliveryNotificationResource {
         @RequestParam(required = false) String deletedBy,
         @RequestParam(required = false) String receivingStation,
         @RequestParam(required = false) String assignee,
+        @RequestParam(required = false) String employee,
         @org.springdoc.api.annotations.ParameterObject Pageable pageable
     ) {
         LOG.debug("REST request to get DeliveryNotifications with filters");
@@ -297,7 +299,7 @@ public class DeliveryNotificationResource {
                 pageable.getPageSize(),
                 org.springframework.data.domain.Sort.by(
                     org.springframework.data.domain.Sort.Order.desc(
-                        "createdAt"
+                        "entryDate"
                     ),
                     org.springframework.data.domain.Sort.Order.desc("id")
                 )
@@ -324,6 +326,7 @@ public class DeliveryNotificationResource {
                 deletedBy,
                 receivingStation,
                 assignee,
+                employee,
                 sortedPageable
             );
         HttpHeaders headers = PaginationUtil.generatePaginationHttpHeaders(
@@ -352,6 +355,7 @@ public class DeliveryNotificationResource {
      * @param deletedBy the deletedBy to filter by.
      * @param receivingStation the receivingStation to filter by.
      * @param assignee the assignee to filter by.
+     * @param employee the employee to filter by.
      * @return the {@link ResponseEntity} with status {@code 200 (OK)} and the count in body.
      */
     @GetMapping("/count")
@@ -371,7 +375,8 @@ public class DeliveryNotificationResource {
         @RequestParam(required = false) Instant deletedAt,
         @RequestParam(required = false) String deletedBy,
         @RequestParam(required = false) String receivingStation,
-        @RequestParam(required = false) String assignee
+        @RequestParam(required = false) String assignee,
+        @RequestParam(required = false) String employee
     ) {
         LOG.debug("REST request to count DeliveryNotifications with filters");
 
@@ -447,6 +452,10 @@ public class DeliveryNotificationResource {
         if (assignee != null && !assignee.trim().isEmpty()) {
             criteria.setAssignee(new StringFilter());
             criteria.getAssignee().setContains(assignee);
+        }
+        if (employee != null && !employee.trim().isEmpty()) {
+            criteria.setEmployee(new StringFilter());
+            criteria.getEmployee().setContains(employee);
         }
 
         return ResponseEntity.ok().body(

@@ -72,6 +72,7 @@ public class SapPor1R1DetailDTO extends SapPor1R1DTO implements Serializable {
             this.setTimePlanRecive(entity.getTimePlanRecive());
             this.setDeliveryScheduleNo(entity.getDeliveryScheduleNo());
             this.setDeliveryLineId(entity.getDeliveryLineId());
+            this.setPoLineItem(entity.getPoLineItem());
         }
         this.vendorLabelInfoList = vendorLabelInfoList == null
             ? new ArrayList<>()

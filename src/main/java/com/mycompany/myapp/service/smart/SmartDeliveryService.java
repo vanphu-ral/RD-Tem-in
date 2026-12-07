@@ -117,6 +117,7 @@ public class SmartDeliveryService {
         );
         notification.setVendorName(request.getSupplierName());
         notification.setFactory(request.getFactory());
+        notification.setEmployee(request.getEmployee());
         notification.setNoticeDate(request.getNoticeDate());
         notification.setEntryDate(request.getDateArrivalRangDong());
         notification.setType(request.getType());
@@ -235,6 +236,7 @@ public class SmartDeliveryService {
         line.setTimeEta(lineDto.getTimeEta());
         line.setTimePlanRecive(lineDto.getTimePlanRecive());
         line.setDeliveryScheduleNo(lineDto.getDeliveryScheduleNo());
+        line.setPoLineItem(lineDto.getPoLineItem());
         line.setDeliveryNotification(notification);
         line.setDeliveryLineId(lineDto.getDeliveryLineId());
 

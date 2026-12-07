@@ -143,6 +143,9 @@ public class SapPor1R1DTO implements Serializable {
 
     private UUID deliveryLineId;
 
+    @Size(max = 50)
+    private String poLineItem;
+
     private DeliveryNotificationDTO deliveryNotification;
 
     @JsonIgnore
@@ -534,6 +537,14 @@ public class SapPor1R1DTO implements Serializable {
         this.deliveryLineId = deliveryLineId;
     }
 
+    public String getPoLineItem() {
+        return poLineItem;
+    }
+
+    public void setPoLineItem(String poLineItem) {
+        this.poLineItem = poLineItem;
+    }
+
     public DeliveryNotificationDTO getDeliveryNotification() {
         return deliveryNotification;
     }
@@ -609,6 +620,7 @@ public class SapPor1R1DTO implements Serializable {
             ", invoiceNo='" + getInvoiceNo() + "'" +
             ", invoiceDate='" + getInvoiceDate() + "'" +
             ", deliveryTurn=" + getDeliveryTurn() +
+            ", poLineItem='" + getPoLineItem() + "'" +
             ", deliveryNotification=" + getDeliveryNotification() +
             "}";
     }

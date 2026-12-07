@@ -286,6 +286,20 @@ public class DeliveryNotificationQueryService
                     "%" + filter.getContains().trim().toLowerCase() + "%"
                 );
             });
+            specification = specification.and((root, query, cb) -> {
+                StringFilter filter = criteria.getEmployee();
+                if (
+                    filter == null ||
+                    filter.getContains() == null ||
+                    filter.getContains().trim().isEmpty()
+                ) {
+                    return cb.conjunction();
+                }
+                return cb.like(
+                    cb.lower(root.get("employee")),
+                    "%" + filter.getContains().trim().toLowerCase() + "%"
+                );
+            });
         }
         return specification;
     }

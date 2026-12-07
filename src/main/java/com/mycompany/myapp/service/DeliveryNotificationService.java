@@ -160,6 +160,7 @@ public class DeliveryNotificationService {
      * @param deletedBy the deletedBy to filter by.
      * @param receivingStation the receivingStation to filter by.
      * @param assignee the assignee to filter by.
+     * @param employee the employee to filter by.
      * @param pageable the pagination information.
      * @return the list of entities.
      */
@@ -183,6 +184,7 @@ public class DeliveryNotificationService {
         String deletedBy,
         String receivingStation,
         String assignee,
+        String employee,
         Pageable pageable
     ) {
         LOG.debug("Request to search DeliveryNotifications with filters");
@@ -265,6 +267,10 @@ public class DeliveryNotificationService {
         if (assignee != null && !assignee.trim().isEmpty()) {
             criteria.setAssignee(new StringFilter());
             criteria.getAssignee().setContains(assignee);
+        }
+        if (employee != null && !employee.trim().isEmpty()) {
+            criteria.setEmployee(new StringFilter());
+            criteria.getEmployee().setContains(employee);
         }
 
         return deliveryNotificationQueryService.findByCriteria(

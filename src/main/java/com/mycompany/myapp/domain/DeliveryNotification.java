@@ -103,6 +103,10 @@ public class DeliveryNotification implements Serializable {
     @Column(name = "assignee", length = 255)
     private String assignee;
 
+    @Size(max = 255)
+    @Column(name = "employee", length = 255)
+    private String employee;
+
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
     public Long getId() {
@@ -408,6 +412,19 @@ public class DeliveryNotification implements Serializable {
         this.assignee = assignee;
     }
 
+    public String getEmployee() {
+        return this.employee;
+    }
+
+    public DeliveryNotification employee(String employee) {
+        this.setEmployee(employee);
+        return this;
+    }
+
+    public void setEmployee(String employee) {
+        this.employee = employee;
+    }
+
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
 
     @Override
@@ -457,6 +474,7 @@ public class DeliveryNotification implements Serializable {
             ", deletedBy='" + getDeletedBy() + "'" +
             ", receivingStation='" + getReceivingStation() + "'" +
             ", assignee='" + getAssignee() + "'" +
+            ", employee='" + getEmployee() + "'" +
             "}";
     }
 }

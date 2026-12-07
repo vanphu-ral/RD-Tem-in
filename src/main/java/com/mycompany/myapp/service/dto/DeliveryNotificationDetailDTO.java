@@ -51,6 +51,8 @@ public class DeliveryNotificationDetailDTO implements Serializable {
 
     private String assignee;
 
+    private String employee;
+
     private String createdBy;
 
     private Instant createdAt;
@@ -87,6 +89,7 @@ public class DeliveryNotificationDetailDTO implements Serializable {
             this.numberOfSapSubmissions = entity.getNumberOfSapSubmissions();
             this.receivingStation = entity.getReceivingStation();
             this.assignee = entity.getAssignee();
+            this.employee = entity.getEmployee();
             this.createdBy = entity.getCreatedBy();
             this.createdAt = entity.getCreatedAt();
         }
@@ -245,6 +248,14 @@ public class DeliveryNotificationDetailDTO implements Serializable {
 
     public void setAssignee(String assignee) {
         this.assignee = assignee;
+    }
+
+    public String getEmployee() {
+        return employee;
+    }
+
+    public void setEmployee(String employee) {
+        this.employee = employee;
     }
 
     public String getCreatedBy() {

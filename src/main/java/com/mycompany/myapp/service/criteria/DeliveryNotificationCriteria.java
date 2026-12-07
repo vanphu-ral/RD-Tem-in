@@ -62,6 +62,8 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
 
     private StringFilter assignee;
 
+    private StringFilter employee;
+
     private Boolean distinct;
 
     public DeliveryNotificationCriteria() {}
@@ -139,6 +141,10 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
             .orElse(null);
         this.assignee = other
             .optionalAssignee()
+            .map(StringFilter::copy)
+            .orElse(null);
+        this.employee = other
+            .optionalEmployee()
             .map(StringFilter::copy)
             .orElse(null);
         this.distinct = other.distinct;
@@ -531,6 +537,25 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
         this.assignee = assignee;
     }
 
+    public StringFilter getEmployee() {
+        return employee;
+    }
+
+    public Optional<StringFilter> optionalEmployee() {
+        return Optional.ofNullable(employee);
+    }
+
+    public StringFilter employee() {
+        if (employee == null) {
+            setEmployee(new StringFilter());
+        }
+        return employee;
+    }
+
+    public void setEmployee(StringFilter employee) {
+        this.employee = employee;
+    }
+
     public Boolean getDistinct() {
         return distinct;
     }
@@ -584,6 +609,7 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
             Objects.equals(deletedBy, that.deletedBy) &&
             Objects.equals(receivingStation, that.receivingStation) &&
             Objects.equals(assignee, that.assignee) &&
+            Objects.equals(employee, that.employee) &&
             Objects.equals(distinct, that.distinct)
         );
     }
@@ -611,6 +637,7 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
             deletedBy,
             receivingStation,
             assignee,
+            employee,
             distinct
         );
     }
@@ -639,6 +666,7 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
             optionalDeletedBy().map(f -> "deletedBy=" + f + ", ").orElse("") +
             optionalReceivingStation().map(f -> "receivingStation=" + f + ", ").orElse("") +
             optionalAssignee().map(f -> "assignee=" + f + ", ").orElse("") +
+            optionalEmployee().map(f -> "employee=" + f + ", ").orElse("") +
             optionalDistinct().map(f -> "distinct=" + f + ", ").orElse("") +
         "}";
     }

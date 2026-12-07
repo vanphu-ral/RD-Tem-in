@@ -188,6 +188,10 @@ public class SapPor1R1 implements Serializable {
     @Column(name = "delivery_line_id")
     private UUID deliveryLineId;
 
+    @Size(max = 50)
+    @Column(name = "po_line_item", length = 50)
+    private String poLineItem;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "delivery_notification_id", referencedColumnName = "id")
     private DeliveryNotification deliveryNotification;
@@ -809,6 +813,19 @@ public class SapPor1R1 implements Serializable {
         this.deliveryLineId = deliveryLineId;
     }
 
+    public String getPoLineItem() {
+        return this.poLineItem;
+    }
+
+    public SapPor1R1 poLineItem(String poLineItem) {
+        this.setPoLineItem(poLineItem);
+        return this;
+    }
+
+    public void setPoLineItem(String poLineItem) {
+        this.poLineItem = poLineItem;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -876,6 +893,7 @@ public class SapPor1R1 implements Serializable {
             ", timePlanRecive=" + getTimePlanRecive() +
             ", deliveryScheduleNo='" + getDeliveryScheduleNo() + "'" +
             ", deliveryLineId='" + getDeliveryLineId() + "'" +
+            ", poLineItem='" + getPoLineItem() + "'" +
             ", deliveryNotification=" + getDeliveryNotification() +
             "}";
     }

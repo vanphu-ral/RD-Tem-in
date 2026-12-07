@@ -109,6 +109,8 @@ class DeliveryNotificationCriteriaTest {
         deliveryNotificationCriteria.createdBy();
         deliveryNotificationCriteria.deletedAt();
         deliveryNotificationCriteria.deletedBy();
+        deliveryNotificationCriteria.assignee();
+        deliveryNotificationCriteria.employee();
         deliveryNotificationCriteria.distinct();
     }
 
@@ -131,6 +133,8 @@ class DeliveryNotificationCriteriaTest {
                 condition.apply(criteria.getCreatedBy()) &&
                 condition.apply(criteria.getDeletedAt()) &&
                 condition.apply(criteria.getDeletedBy()) &&
+                condition.apply(criteria.getAssignee()) &&
+                condition.apply(criteria.getEmployee()) &&
                 condition.apply(criteria.getDistinct()),
             "every filter matches"
         );
@@ -174,6 +178,8 @@ class DeliveryNotificationCriteriaTest {
                 condition.apply(criteria.getCreatedBy(), copy.getCreatedBy()) &&
                 condition.apply(criteria.getDeletedAt(), copy.getDeletedAt()) &&
                 condition.apply(criteria.getDeletedBy(), copy.getDeletedBy()) &&
+                condition.apply(criteria.getAssignee(), copy.getAssignee()) &&
+                condition.apply(criteria.getEmployee(), copy.getEmployee()) &&
                 condition.apply(criteria.getDistinct(), copy.getDistinct()),
             "every filter matches"
         );

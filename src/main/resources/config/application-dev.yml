@@ -54,7 +54,7 @@ spring:
       poolName: Hikari
       auto-commit: false
       connection-test-query: SELECT 1
-      validation-timeout: 5000
+      validation-timeout: 1000
       leak-detection-threshold: 60000
       data-source-properties:
         cachePrepStmts: true
@@ -80,7 +80,7 @@ partner:
       poolName: Hikari
       auto-commit: false
       connection-test-query: SELECT 1
-      validation-timeout: 5000
+      validation-timeout: 1000
       leak-detection-threshold: 60000
       data-source-properties:
         cachePrepStmts: true
@@ -100,7 +100,7 @@ partner2:
     poolName: Hikari
     auto-commit: false
     connection-test-query: SELECT 1
-    validation-timeout: 5000
+    validation-timeout: 1000
     leak-detection-threshold: 60000
     data-source-properties:
       cachePrepStmts: true
@@ -125,7 +125,7 @@ partner3:
       minimum-idle: 5
       maximum-pool-size: 20
       connection-test-query: SELECT 1
-      validation-timeout: 5000
+      validation-timeout: 1000
       leak-detection-threshold: 60000
       data-source-properties:
         reWriteBatchedInserts: true
@@ -145,7 +145,7 @@ partner4:
       poolName: Hikari
       auto-commit: false
       connection-test-query: SELECT 1
-      validation-timeout: 5000
+      validation-timeout: 1000
       leak-detection-threshold: 60000
       data-source-properties:
         cachePrepStmts: true
@@ -169,7 +169,8 @@ partner5:
       minimum-idle: 5
       maximum-pool-size: 20
       connection-test-query: SELECT 1
-      validation-timeout: 5000
+      connection-init-sql: SET TIME ZONE 'UTC'
+      validation-timeout: 1000
       leak-detection-threshold: 60000
       data-source-properties:
         reWriteBatchedInserts: true
@@ -189,7 +190,7 @@ partner6:
       poolName: Hikari
       auto-commit: false
       connection-test-query: SELECT 1
-      validation-timeout: 5000
+      validation-timeout: 1000
       leak-detection-threshold: 60000
       data-source-properties:
         cachePrepStmts: true
@@ -209,7 +210,7 @@ partner7:
       poolName: Hikari
       auto-commit: false
       connection-test-query: SELECT 1
-      validation-timeout: 5000
+      validation-timeout: 1000
       leak-detection-threshold: 60000
       data-source-properties:
         cachePrepStmts: true

@@ -139,6 +139,11 @@ public class DeliveryNotificationAsserts {
                 assertThat(a.getDeletedBy())
                     .as("check deletedBy")
                     .isEqualTo(expected.getDeletedBy())
+            )
+            .satisfies(a ->
+                assertThat(a.getEmployee())
+                    .as("check employee")
+                    .isEqualTo(expected.getEmployee())
             );
     }
 

@@ -62,6 +62,9 @@ public class DeliveryNotificationDTO implements Serializable {
     @Size(max = 255)
     private String assignee;
 
+    @Size(max = 255)
+    private String employee;
+
     private Instant createAt;
 
     @Size(max = 50)
@@ -224,6 +227,14 @@ public class DeliveryNotificationDTO implements Serializable {
         this.assignee = assignee;
     }
 
+    public String getEmployee() {
+        return employee;
+    }
+
+    public void setEmployee(String employee) {
+        this.employee = employee;
+    }
+
     public Instant getCreatedAt() {
         return createAt;
     }
@@ -305,6 +316,7 @@ public class DeliveryNotificationDTO implements Serializable {
             ", deletedBy='" + getDeletedBy() + "'" +
             ", receivingStation='" + getReceivingStation() + "'" +
             ", assignee='" + getAssignee() + "'" +
+            ", employee='" + getEmployee() + "'" +
             "}";
     }
 }

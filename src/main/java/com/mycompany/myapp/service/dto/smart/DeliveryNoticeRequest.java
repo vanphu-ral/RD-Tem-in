@@ -37,6 +37,9 @@ public class DeliveryNoticeRequest {
     @JsonProperty("factory")
     private String factory;
 
+    @JsonProperty("employee")
+    private String employee;
+
     @NotNull
     @JsonProperty("entryDate")
     private java.time.Instant dateArrivalRangDong;
@@ -100,6 +103,14 @@ public class DeliveryNoticeRequest {
 
     public void setFactory(String factory) {
         this.factory = factory;
+    }
+
+    public String getEmployee() {
+        return employee;
+    }
+
+    public void setEmployee(String employee) {
+        this.employee = employee;
     }
 
     public java.time.Instant getDateArrivalRangDong() {
