@@ -43,6 +43,9 @@ interface PoCard {
   materialCount: number;
   boxCount: number;
   incomplete: boolean;
+  /** SL tem không xác định chưa xử lý (chưa xác định + chờ quét bù) */
+  unknown: number;
+  rescan: number;
 }
 
 const UNASSIGNED_KEY = "__unassigned__";
@@ -154,6 +157,16 @@ export class OrderSummaryPanelComponent implements OnDestroy {
       : 0;
   }
 
+  /** Phần tím (không xác định) trong thanh, không vượt phần đã nhận */
+  unknownPercent(card: PoCard): number {
+    return card.total
+      ? Math.min(
+          this.percent(card),
+          Math.round(((card.unknown + card.rescan) / card.total) * 100),
+        )
+      : 0;
+  }
+
   /** Nhận vượt SL PO → thanh màu cam */
   isOver(card: PoCard): boolean {
     return card.total > 0 && card.received > card.total;
@@ -241,6 +254,8 @@ export class OrderSummaryPanelComponent implements OnDestroy {
       materialCount: po.materials.length,
       boxCount: boxes.length,
       incomplete,
+      unknown: po.unknownQuantity,
+      rescan: po.rescanQuantity,
     };
   }
 }

@@ -15,6 +15,7 @@ import {
   VendorLabelSendService,
 } from "../../services/vendor-label-send.service";
 import { openSendConfirm } from "../../shared/send-confirm-dialog/send-confirm-dialog.component";
+import { isHeldFromSend } from "../../shared/unknown-material.util";
 
 /** 1 dòng = 1 thùng */
 export interface SendSystemLot {
@@ -242,8 +243,12 @@ export class SendSystemDialogComponent {
         if (!lot.selected || !lot.record?.id) {
           continue;
         }
-        // Thùng đã gửi hệ thống này (sap/panaSendStatus = true) → bỏ qua
-        if (!notSentYet(lot)) {
+        // Thùng đã gửi hệ thống này (sap/panaSendStatus = true) hoặc vật tư không xác định
+        // chưa đủ điều kiện gửi → bỏ qua
+        if (
+          !notSentYet(lot) ||
+          isHeldFromSend(target === "SAP" ? "SAP" : "PanaCIM", lot.record)
+        ) {
           skipped++;
           continue;
         }

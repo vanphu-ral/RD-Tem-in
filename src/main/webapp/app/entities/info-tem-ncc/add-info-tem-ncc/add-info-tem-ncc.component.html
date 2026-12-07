@@ -198,6 +198,17 @@
           Hàng chờ vật tư
           <span class="chip-badge">{{ unassignedMaterialCount }}</span>
         </button>
+        <button
+          *ngIf="deliveryId !== null"
+          type="button"
+          class="unknown-chip"
+          [class.has-items]="unknownPendingCount > 0"
+          (click)="onOpenUnknown()"
+          matTooltip="Khai báo vật tư không xác định: thùng không có tem hoặc có tem nhưng chưa quét được"
+        >
+          Vật tư không xác định
+          <span class="chip-badge">{{ unknownPendingCount }}</span>
+        </button>
         <!-- Gửi cả đơn: gom thùng chưa gửi của tất cả PO (logic như nút trên từng dòng PO) -->
         <div class="send-all-actions" *ngIf="dataSource.data.length">
           <span class="sap-submit-count" matTooltip="Số lần đơn đã gửi SAP">
@@ -440,15 +451,25 @@
                   'Đã scan ' +
                   (row.scannedQuantity | number) +
                   ' / ' +
-                  (row.totalQuantity | number)
+                  (row.totalQuantity | number) +
+                  unknownTitle(row)
                 "
               >
                 <span class="lbl">Scan</span>
-                <div class="progress-track">
+                <div class="progress-track split">
                   <div
                     class="progress-fill"
                     [ngClass]="progressClass(row.scannedProgress)"
-                    [style.width.%]="progressWidth(row.scannedProgress)"
+                    [style.width.%]="
+                      progressWidth(row.scannedProgress) -
+                      unknownWidth(row, row.totalQuantity, row.scannedProgress)
+                    "
+                  ></div>
+                  <div
+                    class="progress-fill unknown"
+                    [style.width.%]="
+                      unknownWidth(row, row.totalQuantity, row.scannedProgress)
+                    "
                   ></div>
                 </div>
                 <span class="pct">{{
@@ -458,21 +479,40 @@
               <div
                 class="po-progress-line"
                 [title]="
-                  'Đã gửi (SAP + PanaCIM) ' +
-                  (row.sentQuantity | number) +
+                  'Đã gửi PanaCIM ' +
+                  (row.panaSentQuantity | number) +
                   ' / ' +
                   (row.totalQuantity | number)
                 "
               >
-                <span class="lbl">Gửi</span>
+                <span class="lbl">PanaCIM</span>
                 <div class="progress-track">
                   <div
                     class="progress-fill"
-                    [ngClass]="progressClass(row.sentProgress)"
-                    [style.width.%]="progressWidth(row.sentProgress)"
+                    [ngClass]="progressClass(row.panaProgress)"
+                    [style.width.%]="progressWidth(row.panaProgress)"
                   ></div>
                 </div>
-                <span class="pct">{{ formatPercent(row.sentProgress) }}</span>
+                <span class="pct">{{ formatPercent(row.panaProgress) }}</span>
+              </div>
+              <div
+                class="po-progress-line"
+                [title]="
+                  'Đã gửi SAP ' +
+                  (row.sapSentQuantity | number) +
+                  ' / ' +
+                  (row.totalQuantity | number)
+                "
+              >
+                <span class="lbl">SAP</span>
+                <div class="progress-track">
+                  <div
+                    class="progress-fill sap"
+                    [ngClass]="progressClass(row.sapProgress)"
+                    [style.width.%]="progressWidth(row.sapProgress)"
+                  ></div>
+                </div>
+                <span class="pct">{{ formatPercent(row.sapProgress) }}</span>
               </div>
             </td>
           </ng-container>
@@ -664,30 +704,64 @@
                   <td>{{ m.importedBy || "—" }}</td>
                   <td class="col-progress">
                     <div class="progress-wrap">
-                      <div class="progress-track">
+                      <div class="progress-track split">
                         <div
                           class="progress-fill"
                           [ngClass]="progressClass(m.scannedProgress)"
-                          [style.width.%]="progressWidth(m.scannedProgress)"
+                          [style.width.%]="
+                            progressWidth(m.scannedProgress) -
+                            unknownWidth(m, m.poQuantity, m.scannedProgress)
+                          "
+                        ></div>
+                        <div
+                          class="progress-fill unknown"
+                          [style.width.%]="
+                            unknownWidth(m, m.poQuantity, m.scannedProgress)
+                          "
                         ></div>
                       </div>
                       <span
-                        [title]="m.receivedQuantity + ' / ' + m.poQuantity"
+                        [title]="
+                          m.receivedQuantity +
+                          ' / ' +
+                          m.poQuantity +
+                          unknownTitle(m)
+                        "
                         >{{ formatPercent(m.scannedProgress) }}</span
                       >
                     </div>
                   </td>
                   <td class="col-progress">
-                    <div class="progress-wrap">
+                    <div
+                      class="po-progress-line"
+                      [title]="m.panaSentQuantity + ' / ' + m.poQuantity"
+                    >
+                      <span class="lbl">PanaCIM</span>
                       <div class="progress-track">
                         <div
                           class="progress-fill"
-                          [ngClass]="progressClass(m.sentProgress)"
-                          [style.width.%]="progressWidth(m.sentProgress)"
+                          [ngClass]="progressClass(m.panaProgress)"
+                          [style.width.%]="progressWidth(m.panaProgress)"
                         ></div>
                       </div>
-                      <span [title]="m.sentQuantity + ' / ' + m.poQuantity">{{
-                        formatPercent(m.sentProgress)
+                      <span class="pct">{{
+                        formatPercent(m.panaProgress)
+                      }}</span>
+                    </div>
+                    <div
+                      class="po-progress-line"
+                      [title]="m.sapSentQuantity + ' / ' + m.poQuantity"
+                    >
+                      <span class="lbl">SAP</span>
+                      <div class="progress-track">
+                        <div
+                          class="progress-fill sap"
+                          [ngClass]="progressClass(m.sapProgress)"
+                          [style.width.%]="progressWidth(m.sapProgress)"
+                        ></div>
+                      </div>
+                      <span class="pct">{{
+                        formatPercent(m.sapProgress)
                       }}</span>
                     </div>
                   </td>

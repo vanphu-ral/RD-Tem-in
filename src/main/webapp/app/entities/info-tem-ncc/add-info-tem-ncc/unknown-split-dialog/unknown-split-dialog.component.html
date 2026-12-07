@@ -1,0 +1,123 @@
+<div class="us-dialog" [class.mobile]="data.isMobile">
+  <div class="us-header">
+    <div class="us-title">
+      <h2>Tách tem</h2>
+      <p class="us-sub">
+        <b>{{ data.rep.sapCode }}</b> · {{ data.materialName || "—" }} · PO
+        {{ data.rep.userData5 || "—" }}
+      </p>
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      (click)="onClose()"
+      [disabled]="isBusy"
+      aria-label="Đóng"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <mat-dialog-content class="us-body">
+    <div class="us-rep">
+      <div>
+        <div class="us-label">
+          Tem đại diện<ng-container *ngIf="note"> · {{ note }}</ng-container>
+        </div>
+        <div class="mono">{{ data.rep.reelId }}</div>
+      </div>
+      <div class="us-qty">{{ total | number }}</div>
+    </div>
+
+    <div class="us-row">
+      <label>
+        <span>Số lượng tem tách</span>
+        <input
+          class="us-input"
+          type="number"
+          min="2"
+          [(ngModel)]="count"
+          (ngModelChange)="onCountChange()"
+          [disabled]="isBusy"
+        />
+      </label>
+      <span class="us-x">×</span>
+      <label>
+        <span>SL mỗi tem</span>
+        <div class="us-auto">
+          {{ evenly ? (perTem | number) : "Không đều" }}
+          <span class="us-muted">{{
+            editQty ? "(sửa tay)" : "(tự chia)"
+          }}</span>
+        </div>
+      </label>
+    </div>
+
+    <div class="us-summary" *ngIf="qtys.length">
+      <div>
+        <span>Tem gốc · giữ mã</span>
+        <b>1 tem {{ qtys[0] | number }}</b>
+      </div>
+      <div>
+        <span>Tem mới</span>
+        <b>{{ qtys.length - 1 }} tem</b>
+      </div>
+      <div>
+        <span>Tổng</span>
+        <b
+          >{{ qtys.length }} tem · {{ sum | number }}
+          <mat-icon *ngIf="!error" class="ok">check</mat-icon></b
+        >
+      </div>
+    </div>
+
+    <button
+      mat-button
+      type="button"
+      class="us-toggle"
+      (click)="editQty = !editQty"
+      [disabled]="!qtys.length"
+    >
+      <mat-icon>{{ editQty ? "expand_less" : "edit" }}</mat-icon>
+      Sửa SL từng tem
+    </button>
+
+    <div class="us-qtys" *ngIf="editQty">
+      <label *ngFor="let q of qtys; let i = index; trackBy: trackIndex">
+        <span>{{ i === 0 ? "Tem gốc" : "Tem " + (i + 1) }}</span>
+        <input
+          class="us-input"
+          type="number"
+          min="1"
+          [(ngModel)]="qtys[i]"
+          [disabled]="isBusy"
+        />
+      </label>
+    </div>
+
+    <div class="us-error" *ngIf="error">{{ error }}</div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="us-actions">
+    <span class="us-muted">
+      <ng-container *ngIf="!data.isMobile; else mobileHint">
+        Sẽ in {{ qtys.length }} tem · {{ qtys.length - 1 }} tem mới + in lại tem
+        gốc
+      </ng-container>
+      <ng-template #mobileHint>Chỉ tạo mã · in trên máy tính</ng-template>
+    </span>
+    <span class="spacer"></span>
+    <button mat-button type="button" (click)="onClose()" [disabled]="isBusy">
+      Hủy
+    </button>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      [disabled]="isBusy || !!error"
+      (click)="onSplit()"
+    >
+      {{ data.isMobile ? "Tách" : "Tách & in " + qtys.length + " tem" }}
+    </button>
+  </mat-dialog-actions>
+</div>

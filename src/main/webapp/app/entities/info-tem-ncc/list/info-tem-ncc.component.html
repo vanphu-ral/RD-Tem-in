@@ -322,6 +322,29 @@
         </td>
       </ng-container>
 
+      <!-- Chưa xác định: tem vật tư không xác định chờ xử lý của đơn -->
+      <ng-container matColumnDef="unknown">
+        <th
+          mat-header-cell
+          *matHeaderCellDef
+          jhiResizableColumn="unknown"
+          resizeStorageKey="info-tem-ncc-list"
+        >
+          <div class="th-wrap">
+            <span>Chưa xác định</span>
+          </div>
+        </th>
+        <td mat-cell *matCellDef="let row" class="text-center">
+          <ng-container
+            *ngIf="unknownByDelivery.get(row.id) as u; else noUnknown"
+          >
+            <span class="unknown-cell">{{ u.qty | number }}</span>
+            <span class="unknown-sub"> · {{ u.count }} tem</span>
+          </ng-container>
+          <ng-template #noUnknown>—</ng-template>
+        </td>
+      </ng-container>
+
       <!-- Trạm tiếp nhận (danh sách cố định) — sửa được khi có role -->
       <ng-container matColumnDef="receivingStation">
         <th
@@ -1067,20 +1090,37 @@
         </span>
       </div>
 
-      <div class="po-progress-row">
-        <div class="po-progress-left">
-          <span class="progress-label">Đã nhập</span>
-          <div class="progress-track">
-            <div
-              class="progress-fill"
-              [style.width.%]="poProgressPercent(po)"
-            ></div>
+      <ng-container *ngIf="poUnknown(po) as u">
+        <div class="po-progress-row">
+          <div class="po-progress-left">
+            <span class="progress-label">Đã nhập</span>
+            <div class="progress-track split">
+              <div
+                class="progress-fill"
+                [style.width.%]="poProgressPercent(po) - u.percent"
+              ></div>
+              <div
+                class="progress-fill unknown"
+                [style.width.%]="u.percent"
+              ></div>
+            </div>
+            <span class="progress-text">
+              {{ poReceivedQty(po) | number }} / {{ poTotalQty(po) | number }}
+            </span>
           </div>
-          <span class="progress-text">
-            {{ poReceivedQty(po) | number }} / {{ poTotalQty(po) | number }}
-          </span>
         </div>
-      </div>
+        <div class="po-unknown-hint" *ngIf="u.unknown">
+          <span class="dot-u"></span>
+          {{ u.unknown | number }} chưa xác định
+          <ng-container *ngIf="u.noLot">
+            ({{ u.noLot }} tem chưa có lot)</ng-container
+          >
+        </div>
+        <div class="po-unknown-hint" *ngIf="u.rescan">
+          <span class="dot-u"></span>
+          {{ u.rescan | number }} chờ quét bù
+        </div>
+      </ng-container>
 
       <div class="po-card-actions">
         <button
@@ -1120,6 +1160,14 @@
                 }}</span
               >
             </div>
+            <button
+              type="button"
+              class="btn-declare-unknown"
+              (click)="onDeclareUnknown(m, $event)"
+            >
+              <mat-icon>add_circle_outline</mat-icon>
+              Khai báo không xác định
+            </button>
           </div>
           <span class="status-pill sm" [ngClass]="mobileMaterialStatusClass(m)">
             {{ mobileMaterialStatus(m) }}

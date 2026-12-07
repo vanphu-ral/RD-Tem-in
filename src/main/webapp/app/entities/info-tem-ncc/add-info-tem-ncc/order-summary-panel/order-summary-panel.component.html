@@ -23,13 +23,23 @@
         </span>
         <span class="osp-card-sub">
           {{ c.materialCount }} vật tư · {{ c.boxCount }} thùng
+          <span class="osp-unknown" *ngIf="c.unknown">
+            · {{ c.unknown | number }} chưa xác định</span
+          >
+          <span class="osp-unknown" *ngIf="c.rescan">
+            · {{ c.rescan | number }} chờ quét bù</span
+          >
         </span>
         <span class="osp-progress">
           <span class="osp-track">
             <span
               class="osp-fill"
               [class.over]="isOver(c)"
-              [style.width.%]="percent(c)"
+              [style.width.%]="percent(c) - unknownPercent(c)"
+            ></span>
+            <span
+              class="osp-fill unknown"
+              [style.width.%]="unknownPercent(c)"
             ></span>
           </span>
           <span class="osp-frac"

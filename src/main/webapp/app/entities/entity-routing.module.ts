@@ -148,6 +148,15 @@ import { UserRouteAccessService } from "app/core/auth/user-route-access.service"
           ).then((m) => m.WarehouseExportListComponent),
       },
       {
+        path: "unknown-stock",
+        canActivate: [UserRouteAccessService],
+        data: { pageTitle: "Vật tư không xác định" },
+        loadComponent: () =>
+          import("./info-tem-ncc/unknown-stock/unknown-stock.component").then(
+            (m) => m.UnknownStockComponent,
+          ),
+      },
+      {
         path: "approve-material-update",
         data: { pageTitle: "Quản lí đề nghị câp nhật" },
         loadChildren: () =>

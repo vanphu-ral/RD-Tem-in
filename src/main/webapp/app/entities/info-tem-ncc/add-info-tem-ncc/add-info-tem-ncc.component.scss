@@ -184,10 +184,10 @@ $table-border: #cbd5e1;
   text-align: center;
 }
 
-/* Cột Tiến độ PO: 2 thanh Scan / Gửi xếp chồng */
+/* Cột Tiến độ PO: 3 thanh Scan / PanaCIM / SAP xếp chồng */
 .col-po-progress {
-  width: 150px;
-  min-width: 150px;
+  width: 170px;
+  min-width: 170px;
 }
 
 .po-progress-line {
@@ -200,7 +200,7 @@ $table-border: #cbd5e1;
   }
 
   .lbl {
-    width: 28px;
+    width: 46px;
     flex-shrink: 0;
     font-size: 11px;
     color: #64748b;
@@ -478,6 +478,24 @@ $table-border: #cbd5e1;
   &.empty {
     width: 0 !important;
   }
+
+  &.sap.partial {
+    background: #0ea5e9;
+  }
+
+  /* Phần tem vật tư không xác định chưa xử lý */
+  &.unknown {
+    background: #8b5cf6;
+  }
+}
+
+/* Thanh có 2 đoạn (đã xác định + chưa xác định) nằm liền nhau */
+.progress-track.split {
+  display: flex;
+
+  .progress-fill {
+    border-radius: 0;
+  }
 }
 
 .empty-cell {
@@ -692,6 +710,36 @@ mat-paginator {
 
     .chip-badge {
       background: #f59e0b;
+      color: #fff;
+    }
+  }
+}
+
+// Vật tư không xác định — luôn bấm được (để khai báo), tím khi còn tem chờ xử lý
+.unknown-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px 0 12px;
+  border: 1px solid #c4b5fd;
+  border-radius: 999px;
+  background: #fff;
+  color: #6d28d9;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #f5f3ff;
+  }
+
+  &.has-items {
+    border-color: #7c3aed;
+    background: #f5f3ff;
+
+    .chip-badge {
+      background: #7c3aed;
       color: #fff;
     }
   }

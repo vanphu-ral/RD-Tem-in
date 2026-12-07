@@ -7,6 +7,7 @@ import com.mycompany.myapp.repository.DeliveryNotificationRepository;
 import com.mycompany.myapp.repository.PalletBoxMappingRepository;
 import com.mycompany.myapp.repository.SapPor1R1Repository;
 import com.mycompany.myapp.repository.VendorLabelInfoRepository;
+import com.mycompany.myapp.service.dto.DeliveryNotificationDTO;
 import com.mycompany.myapp.service.dto.DeliveryNotificationDetailDTO;
 import com.mycompany.myapp.service.dto.SapPor1R1DetailDTO;
 import com.mycompany.myapp.service.dto.VendorLabelInfoDetailDTO;
@@ -108,6 +109,52 @@ public class DeliveryNotificationDetailService {
                     palletBoxMappingByReelId.get(vendorLabelInfo.getReelId())
                 )
             )
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Tem vật tư không xác định còn SL trên toàn kho (mọi đơn), kèm serialPallet —
+     * dùng cho cột Chưa xác định của danh sách đơn, thống kê toàn kho, tự nhận thùng lúc cấp phát.
+     */
+    public List<VendorLabelInfoDetailDTO> findUnknownVendorLabelInfos() {
+        LOG.debug(
+            "Request to get unknown VendorLabelInfo list with serialPallet"
+        );
+        List<VendorLabelInfo> vendorLabelInfoList =
+            vendorLabelInfoRepository.findUnknownWithQuantity();
+        if (vendorLabelInfoList.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Map<String, PalletBoxMapping> palletBoxMappingByReelId =
+            findPalletBoxMappingByReelId(vendorLabelInfoList);
+        return vendorLabelInfoList
+            .stream()
+            .map(vendorLabelInfo -> {
+                VendorLabelInfoDetailDTO dto = new VendorLabelInfoDetailDTO(
+                    vendorLabelInfo,
+                    palletBoxMappingByReelId.get(vendorLabelInfo.getReelId())
+                );
+                // Mã TBGH + NCC để màn thống kê toàn kho hiển thị không cần gọi thêm
+                if (vendorLabelInfo.getDeliveryNotification() != null) {
+                    DeliveryNotificationDTO order =
+                        new DeliveryNotificationDTO();
+                    order.setId(
+                        vendorLabelInfo.getDeliveryNotification().getId()
+                    );
+                    order.setDeliveryNotificationCode(
+                        vendorLabelInfo
+                            .getDeliveryNotification()
+                            .getDeliveryNotificationCode()
+                    );
+                    order.setVendorName(
+                        vendorLabelInfo
+                            .getDeliveryNotification()
+                            .getVendorName()
+                    );
+                    dto.setDeliveryNotification(order);
+                }
+                return dto;
+            })
             .collect(Collectors.toList());
     }
 

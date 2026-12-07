@@ -128,11 +128,17 @@
 }
 
 .osp-track {
+  display: flex;
   flex: 1;
   height: 5px;
   border-radius: 999px;
   background: #e5e7eb;
   overflow: hidden;
+}
+
+.osp-unknown {
+  color: #7c3aed;
+  font-weight: 600;
 }
 
 .osp-fill {
@@ -142,6 +148,10 @@
 
   &.over {
     background: #f97316;
+  }
+
+  &.unknown {
+    background: #8b5cf6;
   }
 }
 

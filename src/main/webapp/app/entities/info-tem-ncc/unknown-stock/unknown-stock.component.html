@@ -1,0 +1,105 @@
+<div class="us-page">
+  <div class="us-head">
+    <div>
+      <h2>Vật tư không xác định · toàn kho</h2>
+      <p class="us-muted">
+        Tem chưa xử lý xong trên mọi đơn — dùng khi kiểm hàng.
+        <b>{{ totalQty | number }}</b> · {{ totalBoxes }} thùng
+      </p>
+    </div>
+    <button
+      mat-stroked-button
+      type="button"
+      (click)="load()"
+      [disabled]="isLoading"
+    >
+      <mat-icon>refresh</mat-icon> Tải lại
+    </button>
+  </div>
+
+  <div class="us-toolbar">
+    <div class="us-tabs">
+      <button
+        type="button"
+        [class.on]="groupBy === 'location'"
+        (click)="groupBy = 'location'"
+      >
+        Theo vị trí
+      </button>
+      <button
+        type="button"
+        [class.on]="groupBy === 'material'"
+        (click)="groupBy = 'material'"
+      >
+        Theo vật tư
+      </button>
+      <button
+        type="button"
+        [class.on]="groupBy === 'pallet'"
+        (click)="groupBy = 'pallet'"
+      >
+        Theo pallet
+      </button>
+    </div>
+    <input
+      class="us-search"
+      type="text"
+      [(ngModel)]="search"
+      placeholder="Tìm vị trí, pallet, mã SAP, TBGH..."
+    />
+  </div>
+
+  <div class="us-empty" *ngIf="isLoading">Đang tải...</div>
+  <div class="us-empty" *ngIf="!isLoading && !rows.length">
+    Không có vật tư không xác định cần xử lý.
+  </div>
+
+  <div class="us-table-wrap" *ngIf="!isLoading && rows.length">
+    <table class="us-table">
+      <thead>
+        <tr>
+          <th>Vị trí</th>
+          <th>Pallet</th>
+          <th>Vật tư</th>
+          <th>TBGH</th>
+          <th>Loại</th>
+          <th class="num">SL chưa xác định</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of rows; let i = index; trackBy: trackRow">
+          <td data-label="Vị trí">{{ r.location }}</td>
+          <td class="mono" data-label="Pallet">{{ r.pallet }}</td>
+          <td data-label="Vật tư">
+            <b>{{ r.sapCode }}</b>
+            <div class="us-muted" *ngIf="r.materialName">
+              {{ r.materialName }}
+            </div>
+          </td>
+          <td data-label="TBGH">{{ orderCodes(r) || "—" }}</td>
+          <td data-label="Loại">
+            <span class="pill" [attr.data-cat]="r.category">{{
+              r.category
+            }}</span>
+          </td>
+          <td class="num" data-label="SL">
+            <b>{{ r.qty | number }}</b>
+            <span class="us-muted"> · {{ r.boxes }} thùng</span>
+          </td>
+          <td class="act">
+            <button
+              *ngIf="orderId(r) !== null"
+              mat-flat-button
+              class="btn-act"
+              type="button"
+              (click)="onOpen(r)"
+            >
+              {{ action[r.category] }}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

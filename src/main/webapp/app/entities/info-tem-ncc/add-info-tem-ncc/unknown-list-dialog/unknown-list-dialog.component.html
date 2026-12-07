@@ -1,0 +1,579 @@
+<div
+  class="ul-dialog"
+  [class.mobile]="data.isMobile"
+  [class.embedded]="embedded"
+>
+  <div class="ul-header" *ngIf="!embedded">
+    <div class="ul-title">
+      <h2>Vật tư không xác định</h2>
+      <p class="ul-sub">
+        TBGH {{ data.deliveryNotice || "—" }}
+        <ng-container *ngIf="data.vendorName">
+          · {{ data.vendorName }}</ng-container
+        >
+      </p>
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      (click)="onClose()"
+      [disabled]="isBusy"
+      aria-label="Đóng"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <div class="ul-toolbar">
+    <div class="ul-chips">
+      <button
+        type="button"
+        class="ul-chip"
+        [class.on]="filter === 'all'"
+        (click)="filter = 'all'"
+      >
+        Tất cả · {{ count("all") }}
+      </button>
+      <button
+        type="button"
+        class="ul-chip"
+        [class.on]="filter === 'noLabel'"
+        (click)="filter = 'noLabel'"
+      >
+        Không có tem · {{ count("noLabel") }}
+      </button>
+      <button
+        type="button"
+        class="ul-chip"
+        [class.on]="filter === 'waitScan'"
+        (click)="filter = 'waitScan'"
+      >
+        Chờ quét · {{ count("waitScan") }}
+      </button>
+      <button
+        type="button"
+        class="ul-chip"
+        [class.on]="filter === 'noLot'"
+        (click)="filter = 'noLot'"
+      >
+        Thiếu lot · {{ count("noLot") }}
+      </button>
+      <!-- <mat-checkbox
+        color="primary"
+        [(ngModel)]="pendingOnly"
+        class="ul-pending"
+      >
+        Chỉ chờ xử lý
+      </mat-checkbox> -->
+    </div>
+    <div class="ul-actions">
+      <button
+        *ngIf="data.isMobile"
+        mat-stroked-button
+        type="button"
+        [class.on]="selectMode"
+        (click)="toggleSelectMode()"
+      >
+        <mat-icon>{{ selectMode ? "close" : "checklist" }}</mat-icon>
+        {{ selectMode ? "Bỏ chọn" : "Chọn" }}
+      </button>
+      <button
+        *ngIf="!data.isMobile || selectMode"
+        mat-stroked-button
+        type="button"
+        [disabled]="isBusy || !selectedRows.length"
+        (click)="onOpenLotForm()"
+      >
+        <mat-icon>edit_note</mat-icon> Bổ sung lot
+        <ng-container *ngIf="selectedRows.length">
+          ({{ selectedRows.length }})</ng-container
+        >
+      </button>
+      <button
+        *ngIf="!data.isMobile"
+        mat-stroked-button
+        type="button"
+        [disabled]="isBusy || !selectedRows.length"
+        (click)="onPrint()"
+      >
+        <mat-icon>print</mat-icon> In tem đã chọn
+      </button>
+      <button
+        *ngIf="!embedded"
+        mat-flat-button
+        color="primary"
+        type="button"
+        [disabled]="isBusy"
+        (click)="onDeclare()"
+      >
+        <mat-icon>add</mat-icon> Khai báo
+        <kbd *ngIf="!data.isMobile">F3</kbd>
+      </button>
+    </div>
+  </div>
+
+  <div class="ul-lot-form" *ngIf="showLotForm">
+    <span class="strong">Bổ sung lot cho {{ selectedRows.length }} tem</span>
+    <label>
+      <span>Lot *</span>
+      <input class="ul-input" type="text" [(ngModel)]="lotValue" />
+    </label>
+    <label>
+      <span>NSX</span>
+      <input class="ul-input" type="date" [(ngModel)]="lotMfg" />
+    </label>
+    <label>
+      <span>HSD</span>
+      <input class="ul-input" type="date" [(ngModel)]="lotExp" />
+    </label>
+    <button
+      mat-flat-button
+      color="primary"
+      type="button"
+      [disabled]="isBusy || !lotValue.trim()"
+      (click)="onApplyLot()"
+    >
+      Lưu
+    </button>
+    <button mat-button type="button" (click)="showLotForm = false">Hủy</button>
+  </div>
+
+  <mat-dialog-content class="ul-body">
+    <div class="ul-empty" *ngIf="isLoading">Đang tải...</div>
+    <div class="ul-empty" *ngIf="!isLoading && !groups.length">
+      Không có tem vật tư không xác định
+      {{ pendingOnly ? "chờ xử lý" : "" }}.
+    </div>
+
+    <!-- ===== Mobile: Vật tư → Tem → Thùng đã quét bù ===== -->
+    <div
+      class="mb-list"
+      *ngIf="!isLoading && data.isMobile && materialBlocks as blocks"
+    >
+      <div
+        class="mb-material"
+        *ngFor="let b of blocks; trackBy: trackBlock"
+        [class.open]="isMaterialOpen(b, blocks.length)"
+        [class.flash]="b.flash"
+      >
+        <button type="button" class="mb-mat-head" (click)="toggleMaterial(b)">
+          <mat-icon class="mb-caret">{{
+            isMaterialOpen(b, blocks.length) ? "expand_more" : "chevron_right"
+          }}</mat-icon>
+          <div class="mb-mat-main">
+            <div class="mb-mat-title">
+              <b>{{ b.sapCode }}</b> · {{ b.materialName || "—" }}
+            </div>
+            <div class="mb-chips">
+              <span class="mb-chip" data-tone="gray" *ngIf="b.noLabel.length"
+                >Không tem {{ b.noLabel.length }} ·
+                {{ b.noLabelQty | number }}</span
+              >
+              <span class="mb-chip" data-tone="violet" *ngIf="b.hidden.length"
+                >Chờ quét {{ b.scanned }}/{{ b.declaredBoxes }}</span
+              >
+              <span class="mb-chip" data-tone="amber" *ngIf="b.noLot"
+                >Thiếu lot {{ b.noLot }}</span
+              >
+            </div>
+            <div class="mb-muted" *ngIf="b.poCodes">PO {{ b.poCodes }}</div>
+          </div>
+        </button>
+
+        <div class="mb-mat-body" *ngIf="isMaterialOpen(b, blocks.length)">
+          <ng-container
+            *ngTemplateOutlet="
+              section;
+              context: { title: 'Có tem, chưa quét', rows: b.hidden }
+            "
+          ></ng-container>
+          <ng-container
+            *ngTemplateOutlet="
+              section;
+              context: { title: 'Không có tem', rows: b.noLabel }
+            "
+          ></ng-container>
+        </div>
+      </div>
+    </div>
+
+    <ng-template #section let-title="title" let-rows="rows">
+      <ng-container *ngIf="rows.length">
+        <div class="mb-section">{{ title }}</div>
+        <div
+          class="mb-tem"
+          *ngFor="let r of rows; let odd = odd; trackBy: trackRow"
+          [class.alt]="odd"
+          [class.sel]="r.selected"
+          [class.flash]="flashIds.has(r.rec.id)"
+        >
+          <div class="mb-tem-head" (click)="onRowTap(r)">
+            <mat-checkbox
+              *ngIf="selectMode"
+              color="primary"
+              [checked]="r.selected"
+              (click)="$event.stopPropagation()"
+              (change)="r.selected = $event.checked"
+            ></mat-checkbox>
+            <button
+              *ngIf="canViewScanned(r)"
+              type="button"
+              class="mb-tem-caret"
+              (click)="onToggleScannedTap(r, $event)"
+            >
+              <mat-icon>{{
+                expandedIds.has(r.rec.id) ? "expand_more" : "chevron_right"
+              }}</mat-icon>
+            </button>
+            <div class="mb-tem-main">
+              <div class="mb-tem-line">
+                <b class="mb-qty">{{ r.rec.initialQuantity | number }}</b>
+                <span class="mb-lot" [class.missing]="!r.rec.lot">{{
+                  r.rec.lot ? "lot " + r.rec.lot : "chưa có lot"
+                }}</span>
+                <span class="mb-kind" *ngIf="r.meta.kind !== 'REP'"
+                  >Tem thùng</span
+                >
+                <span
+                  class="pill"
+                  *ngIf="r.status.tone !== 'gray'"
+                  [attr.data-tone]="r.status.tone"
+                  >{{ r.status.label }}</span
+                >
+              </div>
+              <div class="mb-tem-line sub">
+                <span class="mono mb-reel">{{ r.rec.reelId }}</span>
+                <ng-container *ngIf="!selectMode && primaryAction(r) as act">
+                  <button
+                    type="button"
+                    class="mb-act"
+                    [disabled]="isBusy"
+                    (click)="onPrimary(r, $event)"
+                  >
+                    {{
+                      act === "rescan"
+                        ? "Quét bù"
+                        : act === "split"
+                          ? "Tách"
+                          : "Bổ sung lot"
+                    }}
+                  </button>
+                </ng-container>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-children" *ngIf="expandedIds.has(r.rec.id)">
+            <ng-container
+              *ngIf="scannedChildren.get(r.rec.id) as list; else mbLoading"
+            >
+              <div class="mb-muted" *ngIf="!list.length">
+                Không tìm thấy thùng đã quét bù.
+              </div>
+              <div class="mb-child" *ngFor="let c of list; let i = index">
+                <span class="mb-muted">{{ i + 1 }}.</span>
+                <b>{{ c.quantity | number }}</b>
+                <span class="mb-muted">lot {{ c.lot || "—" }}</span>
+                <span class="mono mb-reel">{{ c.reelId }}</span>
+              </div>
+            </ng-container>
+            <ng-template #mbLoading>
+              <div class="mb-muted">Đang tải...</div>
+            </ng-template>
+          </div>
+        </div>
+      </ng-container>
+    </ng-template>
+
+    <table
+      class="ul-table"
+      *ngIf="!isLoading && !data.isMobile && groups.length"
+    >
+      <thead>
+        <tr>
+          <th class="chk">
+            <mat-checkbox
+              color="primary"
+              [checked]="allSelected"
+              (change)="toggleAll($event.checked)"
+            ></mat-checkbox>
+          </th>
+          <th>Mã tem</th>
+          <th>Loại</th>
+          <th class="num">SL</th>
+          <th>Lot</th>
+          <th>Vị trí</th>
+          <th>Pallet</th>
+          <th>Trạng thái</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <ng-container *ngFor="let g of groups; trackBy: trackGroup">
+          <tr class="group-row">
+            <td class="chk">
+              <mat-checkbox
+                color="primary"
+                [checked]="groupSelected(g)"
+                (change)="toggleGroup(g, $event.checked)"
+              ></mat-checkbox>
+            </td>
+            <td colspan="8">
+              <span class="src-pill" [class.hidden]="g.source === 'HIDDEN'">{{
+                g.source === "HIDDEN" ? "Có tem, chưa quét" : "Không có tem"
+              }}</span>
+              <b>{{ g.sapCode }}</b> · {{ g.materialName }}
+              <span class="ul-muted">
+                · PO {{ g.poCodes || "—" }} · {{ g.rows.length }} tem ·
+                {{ g.totalQty | number }}</span
+              >
+            </td>
+          </tr>
+          <ng-container *ngFor="let r of g.rows; trackBy: trackRow">
+            <tr [class.sel]="r.selected" [class.flash]="flashIds.has(r.rec.id)">
+              <td class="chk">
+                <mat-checkbox
+                  color="primary"
+                  [(ngModel)]="r.selected"
+                ></mat-checkbox>
+              </td>
+              <td class="mono" data-label="Mã tem">{{ r.rec.reelId }}</td>
+              <td data-label="Loại">
+                {{ r.meta.kind === "REP" ? "Đại diện" : "Thùng" }}
+              </td>
+              <td class="num" data-label="SL">
+                <b>{{ r.rec.initialQuantity | number }}</b>
+                <span class="ul-muted" *ngIf="r.meta.kind === 'REP'">
+                  · {{ r.meta.boxes }} thùng</span
+                >
+              </td>
+              <td data-label="Lot">
+                {{ r.rec.lot || "—" }}
+              </td>
+              <td data-label="Vị trí">{{ location(r) || "—" }}</td>
+              <td class="mono" data-label="Pallet">
+                {{ r.rec.serialPallet || "—" }}
+              </td>
+              <td data-label="Trạng thái">
+                <span class="pill" [attr.data-tone]="r.status.tone">{{
+                  r.status.label
+                }}</span>
+                <span
+                  class="ul-muted note"
+                  *ngIf="r.meta.note"
+                  [matTooltip]="r.meta.note"
+                  >{{ r.meta.note }}</span
+                >
+              </td>
+              <td class="act">
+                <button
+                  *ngIf="canViewScanned(r)"
+                  mat-stroked-button
+                  type="button"
+                  class="btn-scanned"
+                  (click)="toggleScanned(r)"
+                >
+                  <mat-icon>{{
+                    expandedIds.has(r.rec.id) ? "expand_less" : "expand_more"
+                  }}</mat-icon>
+                  Đã quét {{ r.meta.scanned }}
+                </button>
+                <button
+                  *ngIf="canRescan(r)"
+                  mat-flat-button
+                  class="btn-rescan"
+                  type="button"
+                  [disabled]="isBusy"
+                  (click)="onRescan(r)"
+                >
+                  Quét bù
+                </button>
+                <button
+                  *ngIf="canSplit(r)"
+                  mat-flat-button
+                  class="btn-rescan"
+                  type="button"
+                  [disabled]="isBusy"
+                  (click)="onSplit(r)"
+                >
+                  Tách
+                </button>
+                <button
+                  *ngIf="!r.rec.lot"
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="isBusy"
+                  (click)="onOpenLotForm([r])"
+                >
+                  Bổ sung lot
+                </button>
+                <button
+                  *ngIf="!data.isMobile"
+                  mat-icon-button
+                  type="button"
+                  matTooltip="In tem"
+                  [disabled]="isBusy"
+                  (click)="onPrint([r])"
+                >
+                  <mat-icon>print</mat-icon>
+                </button>
+              </td>
+            </tr>
+            <tr class="scanned-row" *ngIf="expandedIds.has(r.rec.id)">
+              <td colspan="9">
+                <ng-container
+                  *ngIf="scannedChildren.get(r.rec.id) as list; else loadingTpl"
+                >
+                  <div class="ul-muted" *ngIf="!list.length">
+                    Không tìm thấy thùng đã quét bù.
+                  </div>
+                  <table class="scanned-table" *ngIf="list.length">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Mã thùng</th>
+                        <th>Part Number</th>
+                        <th class="num">SL</th>
+                        <th>Lot</th>
+                        <th>MFGDate</th>
+                        <th>HSD</th>
+                        <th>Vị trí</th>
+                        <th>Người quét</th>
+                        <th>Thời gian</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr *ngFor="let c of list; let i = index">
+                        <td data-label="#">{{ i + 1 }}</td>
+                        <td class="mono" data-label="Mã thùng">
+                          {{ c.reelId }}
+                        </td>
+                        <td data-label="Part Number">
+                          {{ c.partNumber || "—" }}
+                        </td>
+                        <td class="num" data-label="SL">
+                          {{ c.quantity | number }}
+                        </td>
+                        <td data-label="Lot">{{ c.lot || "—" }}</td>
+                        <td data-label="MFGDate">
+                          {{ c.manufacturingDate || "—" }}
+                        </td>
+                        <td data-label="HSD">{{ c.expirationDate || "—" }}</td>
+                        <td data-label="Vị trí">{{ c.location || "—" }}</td>
+                        <td data-label="Người quét">
+                          {{ c.createdBy || "—" }}
+                        </td>
+                        <td data-label="Thời gian">
+                          {{ c.createdAt | date: "dd/MM/yyyy HH:mm" }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </ng-container>
+                <ng-template #loadingTpl>
+                  <div class="ul-muted">Đang tải...</div>
+                </ng-template>
+              </td>
+            </tr>
+          </ng-container>
+        </ng-container>
+      </tbody>
+    </table>
+  </mat-dialog-content>
+
+  <!-- Mobile: chi tiết 1 tem (bảng trượt dưới) -->
+  <ng-container *ngIf="detailRow as r">
+    <div class="mb-sheet-backdrop" (click)="detailRow = null"></div>
+    <div class="mb-sheet">
+      <div class="mb-sheet-head">
+        <div>
+          <div class="mono mb-reel">{{ r.rec.reelId }}</div>
+          <div class="mb-muted">
+            {{ r.rec.sapCode }} · {{ materialNameOf(r) || "—" }}
+          </div>
+        </div>
+        <button mat-icon-button type="button" (click)="detailRow = null">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <dl class="mb-sheet-grid">
+        <dt>Loại</dt>
+        <dd>
+          {{ r.meta.kind === "REP" ? "Tem đại diện" : "Tem thùng" }} ·
+          {{
+            r.meta.source === "HIDDEN" ? "Có tem, chưa quét" : "Không có tem"
+          }}
+        </dd>
+        <dt>SL</dt>
+        <dd>
+          <b>{{ r.rec.initialQuantity | number }}</b>
+          <ng-container *ngIf="r.meta.kind === 'REP'">
+            · còn {{ r.meta.boxes }} thùng · đã quét
+            {{ r.meta.scanned || 0 }}</ng-container
+          >
+        </dd>
+        <dt>PO</dt>
+        <dd>{{ r.rec.userData5 || "—" }}</dd>
+        <dt>Lot</dt>
+        <dd>{{ r.rec.lot || "—" }}</dd>
+        <dt>NSX / HSD</dt>
+        <dd>
+          {{ r.rec.manufacturingDate || "—" }} /
+          {{ r.rec.expirationDate || "—" }}
+        </dd>
+        <dt>Vị trí</dt>
+        <dd>{{ location(r) || "—" }}</dd>
+        <dt>Pallet</dt>
+        <dd class="mono">{{ r.rec.serialPallet || "—" }}</dd>
+        <dt>Trạng thái</dt>
+        <dd>
+          <span class="pill" [attr.data-tone]="r.status.tone">{{
+            r.status.label
+          }}</span>
+        </dd>
+        <ng-container *ngIf="r.meta.note">
+          <dt>Ghi chú</dt>
+          <dd>{{ r.meta.note }}</dd>
+        </ng-container>
+      </dl>
+      <div class="mb-sheet-actions">
+        <button
+          *ngIf="canRescan(r)"
+          mat-flat-button
+          color="primary"
+          type="button"
+          [disabled]="isBusy"
+          (click)="fromDetail('rescan')"
+        >
+          Quét bù
+        </button>
+        <button
+          *ngIf="canViewScanned(r)"
+          mat-stroked-button
+          type="button"
+          (click)="fromDetail('scanned')"
+        >
+          Xem {{ r.meta.scanned }} thùng đã quét
+        </button>
+        <button
+          *ngIf="canSplit(r)"
+          mat-flat-button
+          color="primary"
+          type="button"
+          [disabled]="isBusy"
+          (click)="fromDetail('split')"
+        >
+          Tách
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="isBusy"
+          (click)="fromDetail('lot')"
+        >
+          {{ r.rec.lot ? "Sửa lot" : "Bổ sung lot" }}
+        </button>
+      </div>
+    </div>
+  </ng-container>
+</div>
