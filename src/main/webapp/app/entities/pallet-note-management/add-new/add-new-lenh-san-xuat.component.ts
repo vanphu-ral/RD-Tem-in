@@ -6091,6 +6091,9 @@ export class AddNewLenhSanXuatComponent implements OnInit {
           const successMappings = mappings.filter((m) => m.status === 1);
 
           sub.scannedBoxes = successMappings.map((m) => m.serial_box);
+          // Cập nhật luôn tiến độ: dialog chi tiết pallet thấy đã có scannedBoxes sẽ không
+          // tự load lại tiến độ → thiếu tienDoScan thì tiến độ hiện 0
+          sub.tienDoScan = successMappings.length;
 
           console.log(
             `Refreshed ${sub.maPallet}: ${sub.scannedBoxes?.length ?? 0} boxes`,

@@ -607,8 +607,12 @@ export class PalletDetailDialogComponent implements OnInit {
     const soThungDuKienNum = Number(item.tongSoThung ?? 0);
     const soLuongSpTrong1ThungNum = Number(soLuongSanPhamTrongMotThung ?? 0);
 
-    // Tổng sản phẩm trên pallet (mặc định theo cấu hình)
-    const totalProductsOnPallet = soThungDuKienNum * soLuongSpTrong1ThungNum;
+    // Tổng SP theo cấu hình (số thùng × SP/thùng) chỉ dùng cho Bán thành phẩm — giống "In tất cả"
+    // ở màn chi tiết; Thành phẩm để trống → phiếu nội địa lấy tổng SP đã scan (soLuongCaiDatPallet)
+    const totalProductsOnPallet =
+      sourceData.productType === "Bán thành phẩm"
+        ? soThungDuKienNum * soLuongSpTrong1ThungNum
+        : undefined;
     const poKey = (sourceData.poNumber ?? "").trim().toUpperCase();
     let thuTuGiaPallet: number;
     if (poKey) {
@@ -754,8 +758,12 @@ export class PalletDetailDialogComponent implements OnInit {
       }
       const soThungDuKienNum = Number(item.tongSoThung ?? 0);
       const soLuongSpTrong1ThungNum = Number(soLuongSanPhamTrongMotThung ?? 0);
-      // Tổng sản phẩm trên pallet (mặc định theo cấu hình)
-      const totalProductsOnPallet = soThungDuKienNum * soLuongSpTrong1ThungNum;
+      // Tổng SP theo cấu hình (số thùng × SP/thùng) chỉ dùng cho Bán thành phẩm — giống "In tất cả"
+      // ở màn chi tiết; Thành phẩm để trống → phiếu nội địa lấy tổng SP đã scan (soLuongCaiDatPallet)
+      const totalProductsOnPallet =
+        sourceData.productType === "Bán thành phẩm"
+          ? soThungDuKienNum * soLuongSpTrong1ThungNum
+          : undefined;
       const poKey = (sourceData.poNumber ?? "").trim().toUpperCase();
       let thuTuGiaPallet: number;
       if (poKey) {
