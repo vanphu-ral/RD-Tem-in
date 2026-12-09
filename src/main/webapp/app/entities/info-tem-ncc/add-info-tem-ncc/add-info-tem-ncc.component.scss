@@ -1,5 +1,9 @@
 // Đồng bộ màu bảng với các màn khác của web (Danh sách vật tư)
 $table-header: #548ce8;
+// Header bảng con: xám trung tính (khác hẳn màu xanh của dòng PO cha đang mở)
+$nested-header: #eef1f5;
+$nested-header-text: #334155;
+$nested-border: #d9dee6;
 $table-border: #cbd5e1;
 
 .container {
@@ -187,7 +191,7 @@ $table-border: #cbd5e1;
 
 .main-table .mat-mdc-cell {
   padding: 4px 6px !important;
-  font-size: 12.5px;
+  font-size: 13px;
   border-right: 1px solid $table-border;
   border-bottom: 1px solid $table-border;
 }
@@ -199,8 +203,8 @@ $table-border: #cbd5e1;
 
 /* Cột Tiến độ PO: 3 thanh Scan / PanaCIM / SAP xếp chồng */
 .col-po-progress {
-  width: 170px;
-  min-width: 170px;
+  width: 190px;
+  min-width: 190px;
 }
 
 .po-progress-line {
@@ -213,10 +217,10 @@ $table-border: #cbd5e1;
   }
 
   .lbl {
-    width: 46px;
+    width: 54px;
     flex-shrink: 0;
-    font-size: 11px;
-    color: #64748b;
+    font-size: 12px;
+    color: #475569;
   }
 
   .progress-track {
@@ -225,8 +229,8 @@ $table-border: #cbd5e1;
   }
 
   .pct {
-    min-width: 38px;
-    font-size: 11px;
+    min-width: 40px;
+    font-size: 12px;
     font-weight: 600;
     text-align: right;
   }
@@ -273,33 +277,44 @@ $table-border: #cbd5e1;
   }
 
   &:disabled {
-    opacity: 0.45;
+    opacity: 0.4;
+  }
+
+  // Vùng bấm 48px vô hình của nút Material tràn khỏi ô → gây thanh cuộn thừa ở bảng lot
+  --mat-icon-button-touch-target-display: none;
+}
+
+// Giữ màu phân biệt chức năng nhưng nhẹ: icon màu trên nền trong suốt, viền mảnh cùng tông;
+// hover mới tô nền nhạt → cả bảng không bị loang màu
+@mixin act-color($color, $soft, $line) {
+  color: $color !important;
+  background: transparent !important;
+  border: 1px solid $line !important;
+
+  &:not(:disabled):hover {
+    background: $soft !important;
+    border-color: $color !important;
   }
 }
 
 .act-pana {
-  background: #dbeafe !important;
-  color: #1d4ed8 !important;
+  @include act-color(#2563eb, #dbeafe, #c7d7f5);
 }
 
 .act-sap {
-  background: #dcfce7 !important;
-  color: #15803d !important;
+  @include act-color(#16a34a, #dcfce7, #c3e6cf);
 }
 
 .act-wms {
-  background: #ffedd5 !important;
-  color: #c2410c !important;
+  @include act-color(#ea580c, #ffedd5, #f5d3bd);
 }
 
 .act-edit {
-  background: #ede9fe !important;
-  color: #6d28d9 !important;
+  @include act-color(#7c3aed, #ede9fe, #d9cdf5);
 }
 
 .act-view {
-  background: #cffafe !important;
-  color: #0e7490 !important;
+  @include act-color(#0891b2, #cffafe, #bfe3ec);
 }
 
 .data-row {
@@ -327,6 +342,280 @@ $table-border: #cbd5e1;
     background: #ffedd5;
     color: #c2410c;
   }
+}
+
+// Chuyển chế độ xem chi tiết PO (dialog / xổ xuống)
+.po-view-toggle {
+  display: inline-flex;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  overflow: hidden;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 10px;
+    border: none;
+    background: #fff;
+    color: #4b5563;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+
+    & + button {
+      border-left: 1px solid #d1d5db;
+    }
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+
+    &.active {
+      background: $table-header;
+      color: #fff;
+    }
+  }
+}
+
+// Mũi tên trước mã PO / mã vật tư (thay cột nút riêng) — xoay xuống khi mở
+.code-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.row-chevron {
+  flex: none;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: #6b7280;
+  transition: transform 0.15s ease;
+
+  &.open {
+    transform: rotate(90deg);
+    color: $table-header;
+  }
+}
+
+.data-row:hover .row-chevron,
+.material-row:hover .row-chevron {
+  color: $table-header;
+}
+
+// Chế độ xổ xuống: dòng chi tiết dưới PO (ẩn hẳn khi thu gọn)
+// Dòng PO đang mở: nền xanh rõ, mã PO đậm, vạch xanh dày mép trái (chạy liền xuống vùng con)
+.data-row.po-expanded {
+  background: #dce8fb;
+
+  td:first-child {
+    box-shadow: inset 4px 0 0 $table-header;
+  }
+
+  .po-code {
+    font-weight: 700;
+    color: $table-header;
+  }
+}
+
+.po-expand-row.collapsed {
+  height: 0;
+
+  .po-expand-cell {
+    padding: 0 !important;
+    border-bottom: none;
+  }
+}
+
+// Vùng con: nền xám, đường đậm phía dưới để tách khỏi PO kế tiếp
+.main-table .po-expand-cell {
+  padding: 0 !important;
+  background: #f1f3f6;
+}
+
+.po-expand-row:not(.collapsed) .po-expand-cell {
+  border-bottom: 2px solid #b9c6dc !important;
+}
+
+// Vạch xanh mép trái nối tiếp từ dòng PO cha
+.po-expand-body {
+  padding: 8px 14px 14px 18px;
+  border-left: 4px solid $table-header;
+
+  // Bảng vật tư = thẻ trắng có viền, tách khỏi nền
+  .material-table-wrap {
+    border: 1px solid $nested-border;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+}
+
+.po-expand-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  color: #475569;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    color: $table-header;
+  }
+
+  b {
+    color: $table-header;
+  }
+}
+
+// Chế độ Dialog: mã PO dạng link, hover hiện icon "mở"
+.po-link {
+  cursor: pointer;
+
+  .po-code {
+    color: $table-header;
+    font-weight: 600;
+    border-bottom: 1px dashed rgba(84, 140, 232, 0.6);
+  }
+
+  .po-link-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    margin-left: 2px;
+    color: $table-header;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+}
+
+.data-row:hover .po-link {
+  .po-code {
+    border-bottom-style: solid;
+  }
+
+  .po-link-icon {
+    opacity: 1;
+  }
+}
+
+// Vạch ngăn nhóm trạng thái (Hàng chờ / Không xác định) với nhóm thao tác bảng
+.toolbar-sep {
+  width: 1px;
+  height: 22px;
+  background: #d1d5db;
+}
+
+// Lot trống: 1 dòng gọn thay cho cả bảng rỗng
+.lot-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  font-size: 12.5px;
+  color: #64748b;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: #94a3b8;
+  }
+}
+
+// Hoàn thành: bước kết thúc quy trình → viền / chữ xanh lá
+.complete-btn:not(:disabled) {
+  color: #15803d !important;
+  border-color: #86c79b !important;
+
+  &:hover {
+    background: #f0fdf4 !important;
+  }
+}
+
+// Nút chọn cột + menu
+.col-picker-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #4b5563;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    border-color: $table-header;
+    color: $table-header;
+  }
+}
+
+.col-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 8px;
+  min-width: 200px;
+
+  mat-checkbox {
+    --mdc-checkbox-state-layer-size: 32px;
+    font-size: 13px;
+  }
+
+  .col-menu-hide-empty {
+    font-weight: 600;
+  }
+
+  .col-menu-empty {
+    margin-left: 4px;
+    font-size: 11px;
+    color: #9ca3af;
+  }
+
+  .col-menu-sep {
+    height: 1px;
+    margin: 4px 0;
+    background: #e5e7eb;
+  }
+
+  .col-menu-all {
+    align-self: flex-start;
+    margin: 2px 0 4px 8px;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: $table-header;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: #eef3fd;
+    }
+  }
+}
+
+// Header dialog chi tiết PO: nút phóng to + đóng
+.po-detail-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 // Dialog full màn: chi tiết vật tư của PO
@@ -369,7 +658,8 @@ $table-border: #cbd5e1;
 .lot-table-wrap {
   background: #fff;
   border-radius: 8px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .material-table,
@@ -436,12 +726,28 @@ $table-border: #cbd5e1;
   background: #eef3fd !important;
 }
 
+// Vạch xanh nhạt nối bảng lot với dòng vật tư cha
 .lot-panel {
-  padding: 10px 12px 12px 36px;
+  margin: 8px 12px 10px 28px;
+  padding: 0 0 0 10px;
+  border-left: 3px solid #b9c6dc;
 }
 
-.lot-table thead th {
-  background: #7ba7ee;
+.lot-table thead th,
+.po-expand-body .material-table thead th {
+  background: $nested-header;
+  color: $nested-header-text;
+  border-color: $nested-border;
+}
+
+// Chữ / mã căn trái; số lượng, trạng thái, icon giữ căn giữa
+// (cùng độ sâu selector với "tbody td" / "thead th" ở trên để không bị đè)
+.material-table,
+.lot-table {
+  thead th.txt,
+  tbody td.txt {
+    text-align: left;
+  }
 }
 
 .col-progress {

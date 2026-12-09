@@ -12,7 +12,7 @@
       <h1>Nhập thông tin TEM từ NCC</h1>
     </div>
     <button
-      mat-raised-button
+      mat-stroked-button
       color="warn"
       type="button"
       class="reject-btn"
@@ -146,22 +146,27 @@
         </mat-form-field>
 
         <div class="header-actions">
+          <!-- Đơn mới: Lưu là thao tác chính; đơn đã có: Cập nhật là thao tác phụ -->
           <button
+            *ngIf="deliveryId === null"
             mat-raised-button
             color="primary"
             type="button"
             [disabled]="isSavingOrder || isCompleted"
             (click)="onSaveOrder()"
           >
-            {{
-              isSavingOrder
-                ? deliveryId === null
-                  ? "Đang lưu..."
-                  : "Đang cập nhật..."
-                : deliveryId === null
-                  ? "Lưu"
-                  : "Cập nhật"
-            }}
+            {{ isSavingOrder ? "Đang lưu..." : "Lưu" }}
+          </button>
+          <button
+            *ngIf="deliveryId !== null"
+            mat-stroked-button
+            color="primary"
+            type="button"
+            [disabled]="isSavingOrder || isCompleted"
+            (click)="onSaveOrder()"
+          >
+            <mat-icon>save</mat-icon>
+            {{ isSavingOrder ? "Đang cập nhật..." : "Cập nhật" }}
           </button>
           <button
             mat-stroked-button
@@ -175,11 +180,12 @@
           </button>
           <button
             mat-stroked-button
-            color="primary"
             type="button"
+            class="complete-btn"
             [disabled]="isCompleting || isCompleted"
             (click)="onComplete()"
           >
+            <mat-icon>task_alt</mat-icon>
             Hoàn thành
           </button>
           <button
@@ -237,6 +243,64 @@
           Vật tư không xác định
           <span class="chip-badge">{{ unknownPendingCount }}</span>
         </button>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <!-- Chế độ xem chi tiết PO: mở dialog / xổ xuống ngay dưới dòng -->
+        <div class="po-view-toggle" matTooltip="Cách xem vật tư khi bấm vào PO">
+          <button
+            type="button"
+            [class.active]="poViewMode === 'dialog'"
+            (click)="setPoViewMode('dialog')"
+          >
+            <mat-icon>open_in_full</mat-icon> Dialog
+          </button>
+          <button
+            type="button"
+            [class.active]="poViewMode === 'expand'"
+            (click)="setPoViewMode('expand')"
+          >
+            <mat-icon>unfold_more</mat-icon> Xổ xuống
+          </button>
+        </div>
+        <!-- Chọn cột hiển thị của bảng PO (nhớ theo máy) -->
+        <button
+          type="button"
+          class="col-picker-btn"
+          [matMenuTriggerFor]="poColumnMenu"
+          matTooltip="Chọn cột hiển thị"
+        >
+          <mat-icon>view_column</mat-icon> Cột
+        </button>
+        <mat-menu #poColumnMenu="matMenu" class="po-column-menu">
+          <div class="col-menu" (click)="$event.stopPropagation()">
+            <mat-checkbox
+              color="primary"
+              class="col-menu-hide-empty"
+              [checked]="hideEmptyPoColumns"
+              (change)="toggleHideEmptyPoColumns()"
+              >Tự ẩn cột trống</mat-checkbox
+            >
+            <div class="col-menu-sep"></div>
+            <mat-checkbox
+              color="primary"
+              *ngFor="let c of poColumnOptions"
+              [checked]="isPoColumnShown(c.key)"
+              (change)="togglePoColumn(c.key)"
+            >
+              {{ c.label }}
+              <span class="col-menu-empty" *ngIf="emptyPoColumns.has(c.key)"
+                >(trống)</span
+              >
+            </mat-checkbox>
+            <div class="col-menu-sep"></div>
+            <button
+              type="button"
+              class="col-menu-all"
+              (click)="showAllPoColumns()"
+            >
+              Hiện tất cả
+            </button>
+          </div>
+        </mat-menu>
         <!-- Gửi cả đơn: gom thùng chưa gửi của tất cả PO (logic như nút trên từng dòng PO) -->
         <div class="send-all-actions" *ngIf="dataSource.data.length">
           <span class="sap-submit-count" matTooltip="Số lần đơn đã gửi SAP">
@@ -283,23 +347,13 @@
     <mat-card-content>
       <div class="text-center" *ngIf="isLoadingDetail">Đang tải dữ liệu...</div>
       <div class="table-container">
-        <table mat-table [dataSource]="dataSource" matSort class="main-table">
-          <ng-container matColumnDef="expand">
-            <th mat-header-cell *matHeaderCellDef class="col-expand">
-              <div class="th-wrap no-filter"></div>
-            </th>
-            <td mat-cell *matCellDef="let row">
-              <button
-                mat-icon-button
-                type="button"
-                matTooltip="Xem chi tiết vật tư"
-                (click)="openPoDetail(row, $event)"
-              >
-                <mat-icon>open_in_full</mat-icon>
-              </button>
-            </td>
-          </ng-container>
-
+        <table
+          mat-table
+          [dataSource]="dataSource"
+          matSort
+          multiTemplateDataRows
+          class="main-table"
+        >
           <ng-container matColumnDef="poCode">
             <th mat-header-cell *matHeaderCellDef>
               <div class="th-wrap">
@@ -312,7 +366,32 @@
                 />
               </div>
             </th>
-            <td mat-cell *matCellDef="let row">{{ row.poCode }}</td>
+            <td mat-cell *matCellDef="let row">
+              <!-- Mũi tên trước mã PO: xổ xuống (xoay khi mở) / mở dialog -->
+              <!-- Xổ xuống: mũi tên xoay khi mở; Dialog: mã PO dạng link + icon mở khi hover -->
+              <span
+                class="code-toggle"
+                [class.po-link]="poViewMode === 'dialog'"
+                [matTooltip]="
+                  poViewMode === 'expand'
+                    ? isPoExpanded(row)
+                      ? 'Thu gọn'
+                      : 'Xổ xuống vật tư'
+                    : 'Bấm để xem chi tiết vật tư'
+                "
+              >
+                <mat-icon
+                  *ngIf="poViewMode === 'expand'"
+                  class="row-chevron"
+                  [class.open]="isPoExpanded(row)"
+                  >chevron_right</mat-icon
+                >
+                <span class="po-code">{{ row.poCode }}</span>
+                <mat-icon *ngIf="poViewMode === 'dialog'" class="po-link-icon"
+                  >open_in_new</mat-icon
+                >
+              </span>
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="warehouseKeeper">
@@ -596,6 +675,27 @@
             </td>
           </ng-container>
 
+          <!-- Chế độ xổ xuống: bảng vật tư ngay dưới dòng PO -->
+          <ng-container matColumnDef="expandedDetail">
+            <td
+              mat-cell
+              *matCellDef="let row"
+              [attr.colspan]="displayedColumns.length"
+              class="po-expand-cell"
+            >
+              <div class="po-expand-body" *ngIf="isPoExpanded(row)">
+                <div class="po-expand-caption">
+                  <mat-icon>subdirectory_arrow_right</mat-icon>
+                  Vật tư của PO <b>{{ row.poCode }}</b> ·
+                  {{ row.materialTypeCount }} mã
+                </div>
+                <ng-container
+                  *ngTemplateOutlet="materialPanel; context: { $implicit: row }"
+                ></ng-container>
+              </div>
+            </td>
+          </ng-container>
+
           <tr
             mat-header-row
             *matHeaderRowDef="displayedColumns; sticky: true"
@@ -604,7 +704,14 @@
             mat-row
             *matRowDef="let row; columns: displayedColumns"
             class="data-row"
-            (click)="openPoDetail(row)"
+            [class.po-expanded]="isPoExpanded(row)"
+            (click)="onPoRowClick(row)"
+          ></tr>
+          <tr
+            mat-row
+            *matRowDef="let row; columns: ['expandedDetail']"
+            class="po-expand-row"
+            [class.collapsed]="!isPoExpanded(row)"
           ></tr>
         </table>
       </div>
@@ -635,246 +742,258 @@
         Chi tiết vật tư trong PO
         <strong>{{ row.poCode }}</strong>
       </h2>
-      <button
-        mat-icon-button
-        type="button"
-        matTooltip="Đóng"
-        (click)="closePoDetail()"
-      >
-        <mat-icon>close</mat-icon>
-      </button>
-    </div>
-    <div class="po-detail-body">
-      <div class="material-panel">
-        <div class="material-table-wrap">
-          <table class="material-table">
-            <thead>
-              <tr>
-                <th class="col-stt">STT</th>
-                <th class="col-expand"></th>
-                <th>
-                  Mã vật tư
-                  <input
-                    class="nested-filter"
-                    [(ngModel)]="getMaterialFilter(row).materialCode"
-                    (ngModelChange)="onMaterialFilterChange(row)"
-                    placeholder="Lọc..."
-                  />
-                </th>
-                <th>
-                  Tên vật tư
-                  <input
-                    class="nested-filter"
-                    [(ngModel)]="getMaterialFilter(row).materialName"
-                    (ngModelChange)="onMaterialFilterChange(row)"
-                    placeholder="Lọc..."
-                  />
-                </th>
-                <th>
-                  Partnumber
-                  <input
-                    class="nested-filter"
-                    [(ngModel)]="getMaterialFilter(row).partNumber"
-                    (ngModelChange)="onMaterialFilterChange(row)"
-                    placeholder="Lọc..."
-                  />
-                </th>
-                <th>
-                  Mã kho
-                  <input
-                    class="nested-filter"
-                    [(ngModel)]="getMaterialFilter(row).warehouseCode"
-                    (ngModelChange)="onMaterialFilterChange(row)"
-                    placeholder="Lọc..."
-                  />
-                </th>
-                <th>Số lượng lô</th>
-                <th>Số lượng theo PO</th>
-                <!-- Tạm ẩn: SL trong lần giao -->
-                <!-- <th>Số lượng trong lần giao</th> -->
-                <th>Số lượng đã scan</th>
-                <th>Số pallet</th>
-                <th>Số thùng</th>
-                <th>Người nhập</th>
-                <th>Mã đã scan</th>
-                <th>Mã đã gửi</th>
-              </tr>
-            </thead>
-            <tbody>
-              <ng-container
-                *ngFor="let m of pagedMaterials(row); let mi = index"
-              >
-                <tr
-                  class="material-row"
-                  [class.expanded]="isMaterialExpanded(m)"
-                  (click)="toggleMaterial(m, $event)"
-                >
-                  <td>{{ materialRowNo(row, mi) }}</td>
-                  <td (click)="$event.stopPropagation()">
-                    <button
-                      mat-icon-button
-                      type="button"
-                      (click)="toggleMaterial(m, $event)"
-                    >
-                      <mat-icon>{{
-                        isMaterialExpanded(m) ? "expand_less" : "expand_more"
-                      }}</mat-icon>
-                    </button>
-                  </td>
-                  <td>{{ m.materialCode }}</td>
-                  <td>{{ m.materialName }}</td>
-                  <td>{{ m.partNumber || "—" }}</td>
-                  <td>{{ m.warehouseCode }}</td>
-                  <td>{{ m.lotCount }}</td>
-                  <td>{{ m.poQuantity }}</td>
-                  <!-- Tạm ẩn: SL trong lần giao (chưa có dữ liệu) -->
-                  <!-- <td>—</td> -->
-                  <td>{{ m.receivedQuantity }}</td>
-                  <td>{{ m.palletCount }}</td>
-                  <td>{{ m.boxCount }}</td>
-                  <td>{{ m.importedBy || "—" }}</td>
-                  <td class="col-progress">
-                    <div class="progress-wrap">
-                      <div class="progress-track split">
-                        <div
-                          class="progress-fill"
-                          [ngClass]="progressClass(m.scannedProgress)"
-                          [style.width.%]="
-                            progressWidth(m.scannedProgress) -
-                            unknownWidth(m, m.poQuantity, m.scannedProgress)
-                          "
-                        ></div>
-                        <div
-                          class="progress-fill unknown"
-                          [style.width.%]="
-                            unknownWidth(m, m.poQuantity, m.scannedProgress)
-                          "
-                        ></div>
-                      </div>
-                      <span
-                        [title]="
-                          m.receivedQuantity +
-                          ' / ' +
-                          m.poQuantity +
-                          unknownTitle(m)
-                        "
-                        >{{ formatPercent(m.scannedProgress) }}</span
-                      >
-                    </div>
-                  </td>
-                  <td class="col-progress">
-                    <div
-                      class="po-progress-line"
-                      [title]="m.panaSentQuantity + ' / ' + m.poQuantity"
-                    >
-                      <span class="lbl">PanaCIM</span>
-                      <div class="progress-track">
-                        <div
-                          class="progress-fill"
-                          [ngClass]="progressClass(m.panaProgress)"
-                          [style.width.%]="progressWidth(m.panaProgress)"
-                        ></div>
-                      </div>
-                      <span class="pct">{{
-                        formatPercent(m.panaProgress)
-                      }}</span>
-                    </div>
-                    <div
-                      class="po-progress-line"
-                      [title]="m.sapSentQuantity + ' / ' + m.poQuantity"
-                    >
-                      <span class="lbl">SAP</span>
-                      <div class="progress-track">
-                        <div
-                          class="progress-fill sap"
-                          [ngClass]="progressClass(m.sapProgress)"
-                          [style.width.%]="progressWidth(m.sapProgress)"
-                        ></div>
-                      </div>
-                      <span class="pct">{{
-                        formatPercent(m.sapProgress)
-                      }}</span>
-                    </div>
-                  </td>
-                </tr>
-
-                <tr *ngIf="isMaterialExpanded(m)" class="lot-expand-row">
-                  <td colspan="14" class="lot-expand-cell">
-                    <div class="lot-panel">
-                      <div class="lot-table-wrap">
-                        <table class="lot-table">
-                          <thead>
-                            <tr>
-                              <th>
-                                Lot
-                                <input
-                                  class="nested-filter"
-                                  [(ngModel)]="getLotFilter(m).lot"
-                                  (ngModelChange)="onLotFilterChange(m)"
-                                  placeholder="Lọc lot..."
-                                />
-                              </th>
-                              <th>Mã kho</th>
-                              <th>Số lượng</th>
-                              <th>Số lượng thùng</th>
-                              <th>Ngày sản xuất</th>
-                              <th>Hạn sử dụng</th>
-                              <th>Thao tác</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr *ngFor="let lot of pagedLots(m)">
-                              <td>{{ lot.lotNumber }}</td>
-                              <td>{{ lot.warehouseCode }}</td>
-                              <td>{{ lot.quantity }}</td>
-                              <td>{{ lot.boxCount }}</td>
-                              <td>{{ lot.manufacturingDate }}</td>
-                              <td>{{ lot.expirationDate }}</td>
-                              <td>
-                                <button
-                                  mat-icon-button
-                                  type="button"
-                                  class="act-view"
-                                  matTooltip="Xem"
-                                  (click)="
-                                    onViewLot(lot, m); $event.stopPropagation()
-                                  "
-                                >
-                                  <mat-icon>visibility</mat-icon>
-                                </button>
-                              </td>
-                            </tr>
-                            <tr *ngIf="!getFilteredLots(m).length">
-                              <td colspan="7" class="empty-cell">
-                                Không có lot
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                        <jhi-mini-pager
-                          [total]="getFilteredLots(m).length"
-                          [pageIndex]="getLotPageState(m).pageIndex"
-                          [pageSize]="getLotPageState(m).pageSize"
-                          [pageSizeOptions]="nestedPageSizeOptions"
-                          (pageChange)="onLotPage(m, $event)"
-                        ></jhi-mini-pager>
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              </ng-container>
-            </tbody>
-          </table>
-        </div>
-        <jhi-mini-pager
-          [total]="getFilteredMaterials(row).length"
-          [pageIndex]="getMaterialPageState(row).pageIndex"
-          [pageSize]="getMaterialPageState(row).pageSize"
-          [pageSizeOptions]="nestedPageSizeOptions"
-          (pageChange)="onMaterialPage(row, $event)"
-        ></jhi-mini-pager>
+      <div class="po-detail-tools">
+        <button
+          mat-icon-button
+          type="button"
+          [matTooltip]="poDetailMaximized ? 'Thu nhỏ' : 'Phóng to toàn màn'"
+          (click)="togglePoDetailSize()"
+        >
+          <mat-icon>{{
+            poDetailMaximized ? "close_fullscreen" : "open_in_full"
+          }}</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          matTooltip="Đóng"
+          (click)="closePoDetail()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
       </div>
     </div>
+    <div class="po-detail-body">
+      <ng-container
+        *ngTemplateOutlet="materialPanel; context: { $implicit: row }"
+      ></ng-container>
+    </div>
+  </div>
+</ng-template>
+
+<!-- Bảng vật tư / lot của 1 PO: dùng chung cho dialog và dòng xổ xuống -->
+<ng-template #materialPanel let-row>
+  <div class="material-panel">
+    <div class="material-table-wrap">
+      <table class="material-table">
+        <thead>
+          <tr>
+            <th class="col-stt">STT</th>
+            <th class="txt">
+              Mã vật tư
+              <input
+                class="nested-filter"
+                [(ngModel)]="getMaterialFilter(row).materialCode"
+                (ngModelChange)="onMaterialFilterChange(row)"
+                placeholder="Lọc..."
+              />
+            </th>
+            <th class="txt">
+              Tên vật tư
+              <input
+                class="nested-filter"
+                [(ngModel)]="getMaterialFilter(row).materialName"
+                (ngModelChange)="onMaterialFilterChange(row)"
+                placeholder="Lọc..."
+              />
+            </th>
+            <th class="txt">
+              Partnumber
+              <input
+                class="nested-filter"
+                [(ngModel)]="getMaterialFilter(row).partNumber"
+                (ngModelChange)="onMaterialFilterChange(row)"
+                placeholder="Lọc..."
+              />
+            </th>
+            <th class="txt">
+              Mã kho
+              <input
+                class="nested-filter"
+                [(ngModel)]="getMaterialFilter(row).warehouseCode"
+                (ngModelChange)="onMaterialFilterChange(row)"
+                placeholder="Lọc..."
+              />
+            </th>
+            <th>Số lượng lô</th>
+            <th>Số lượng theo PO</th>
+            <!-- Tạm ẩn: SL trong lần giao -->
+            <!-- <th>Số lượng trong lần giao</th> -->
+            <th>Số lượng đã scan</th>
+            <th>Số pallet</th>
+            <th>Số thùng</th>
+            <th class="txt">Người nhập</th>
+            <th>Mã đã scan</th>
+            <th>Mã đã gửi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let m of pagedMaterials(row); let mi = index">
+            <tr
+              class="material-row"
+              [class.expanded]="isMaterialExpanded(m)"
+              (click)="toggleMaterial(m, $event)"
+            >
+              <td>{{ materialRowNo(row, mi) }}</td>
+              <td class="txt">
+                <span class="code-toggle">
+                  <mat-icon
+                    class="row-chevron"
+                    [class.open]="isMaterialExpanded(m)"
+                    >chevron_right</mat-icon
+                  >
+                  {{ m.materialCode }}
+                </span>
+              </td>
+              <td class="txt">{{ m.materialName }}</td>
+              <td class="txt">{{ m.partNumber || "—" }}</td>
+              <td class="txt">{{ m.warehouseCode }}</td>
+              <td>{{ m.lotCount }}</td>
+              <td>{{ m.poQuantity }}</td>
+              <!-- Tạm ẩn: SL trong lần giao (chưa có dữ liệu) -->
+              <!-- <td>—</td> -->
+              <td>{{ m.receivedQuantity }}</td>
+              <td>{{ m.palletCount }}</td>
+              <td>{{ m.boxCount }}</td>
+              <td class="txt">{{ m.importedBy || "—" }}</td>
+              <td class="col-progress">
+                <div class="progress-wrap">
+                  <div class="progress-track split">
+                    <div
+                      class="progress-fill"
+                      [ngClass]="progressClass(m.scannedProgress)"
+                      [style.width.%]="
+                        progressWidth(m.scannedProgress) -
+                        unknownWidth(m, m.poQuantity, m.scannedProgress)
+                      "
+                    ></div>
+                    <div
+                      class="progress-fill unknown"
+                      [style.width.%]="
+                        unknownWidth(m, m.poQuantity, m.scannedProgress)
+                      "
+                    ></div>
+                  </div>
+                  <span
+                    [title]="
+                      m.receivedQuantity +
+                      ' / ' +
+                      m.poQuantity +
+                      unknownTitle(m)
+                    "
+                    >{{ formatPercent(m.scannedProgress) }}</span
+                  >
+                </div>
+              </td>
+              <td class="col-progress">
+                <div
+                  class="po-progress-line"
+                  [title]="m.panaSentQuantity + ' / ' + m.poQuantity"
+                >
+                  <span class="lbl">PanaCIM</span>
+                  <div class="progress-track">
+                    <div
+                      class="progress-fill"
+                      [ngClass]="progressClass(m.panaProgress)"
+                      [style.width.%]="progressWidth(m.panaProgress)"
+                    ></div>
+                  </div>
+                  <span class="pct">{{ formatPercent(m.panaProgress) }}</span>
+                </div>
+                <div
+                  class="po-progress-line"
+                  [title]="m.sapSentQuantity + ' / ' + m.poQuantity"
+                >
+                  <span class="lbl">SAP</span>
+                  <div class="progress-track">
+                    <div
+                      class="progress-fill sap"
+                      [ngClass]="progressClass(m.sapProgress)"
+                      [style.width.%]="progressWidth(m.sapProgress)"
+                    ></div>
+                  </div>
+                  <span class="pct">{{ formatPercent(m.sapProgress) }}</span>
+                </div>
+              </td>
+            </tr>
+
+            <tr *ngIf="isMaterialExpanded(m)" class="lot-expand-row">
+              <td colspan="13" class="lot-expand-cell">
+                <div class="lot-panel">
+                  <div class="lot-empty" *ngIf="!m.lots?.length">
+                    <mat-icon>inventory_2</mat-icon>
+                    Chưa có lot — scan thùng để có dữ liệu lot.
+                  </div>
+                  <div class="lot-table-wrap" *ngIf="m.lots?.length">
+                    <table class="lot-table">
+                      <thead>
+                        <tr>
+                          <th class="txt">
+                            Lot
+                            <input
+                              class="nested-filter"
+                              [(ngModel)]="getLotFilter(m).lot"
+                              (ngModelChange)="onLotFilterChange(m)"
+                              placeholder="Lọc lot..."
+                            />
+                          </th>
+                          <th class="txt">Mã kho</th>
+                          <th>Số lượng</th>
+                          <th>Số lượng thùng</th>
+                          <th>Ngày sản xuất</th>
+                          <th>Hạn sử dụng</th>
+                          <th>Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr *ngFor="let lot of pagedLots(m)">
+                          <td class="txt">{{ lot.lotNumber }}</td>
+                          <td class="txt">{{ lot.warehouseCode }}</td>
+                          <td>{{ lot.quantity }}</td>
+                          <td>{{ lot.boxCount }}</td>
+                          <td>{{ lot.manufacturingDate }}</td>
+                          <td>{{ lot.expirationDate }}</td>
+                          <td>
+                            <button
+                              mat-icon-button
+                              type="button"
+                              class="act-view"
+                              matTooltip="Xem"
+                              (click)="
+                                onViewLot(lot, m); $event.stopPropagation()
+                              "
+                            >
+                              <mat-icon>visibility</mat-icon>
+                            </button>
+                          </td>
+                        </tr>
+                        <tr *ngIf="!getFilteredLots(m).length">
+                          <td colspan="7" class="empty-cell">Không có lot</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <jhi-mini-pager
+                      [total]="getFilteredLots(m).length"
+                      [pageIndex]="getLotPageState(m).pageIndex"
+                      [pageSize]="getLotPageState(m).pageSize"
+                      [pageSizeOptions]="nestedPageSizeOptions"
+                      (pageChange)="onLotPage(m, $event)"
+                    ></jhi-mini-pager>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+    <jhi-mini-pager
+      [total]="getFilteredMaterials(row).length"
+      [pageIndex]="getMaterialPageState(row).pageIndex"
+      [pageSize]="getMaterialPageState(row).pageSize"
+      [pageSizeOptions]="nestedPageSizeOptions"
+      (pageChange)="onMaterialPage(row, $event)"
+    ></jhi-mini-pager>
   </div>
 </ng-template>
 

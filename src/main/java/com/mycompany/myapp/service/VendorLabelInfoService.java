@@ -3,6 +3,7 @@ package com.mycompany.myapp.service;
 import com.mycompany.myapp.domain.DeliveryNotification;
 import com.mycompany.myapp.domain.SapPor1R1;
 import com.mycompany.myapp.domain.VendorLabelInfo;
+import com.mycompany.myapp.repository.DeliveryNotificationRepository;
 import com.mycompany.myapp.repository.PalletBoxMappingRepository;
 import com.mycompany.myapp.repository.VendorLabelInfoRepository;
 import com.mycompany.myapp.service.dto.VendorLabelInfoDTO;
@@ -38,16 +39,32 @@ public class VendorLabelInfoService {
 
     private final PalletBoxMappingRepository palletBoxMappingRepository;
 
+    private final DeliveryNotificationRepository deliveryNotificationRepository;
+
     public VendorLabelInfoService(
         VendorLabelInfoRepository vendorLabelInfoRepository,
         VendorLabelInfoMapper vendorLabelInfoMapper,
         ScanTotalChangeTracker scanTotalChangeTracker,
-        PalletBoxMappingRepository palletBoxMappingRepository
+        PalletBoxMappingRepository palletBoxMappingRepository,
+        DeliveryNotificationRepository deliveryNotificationRepository
     ) {
         this.vendorLabelInfoRepository = vendorLabelInfoRepository;
         this.vendorLabelInfoMapper = vendorLabelInfoMapper;
         this.scanTotalChangeTracker = scanTotalChangeTracker;
         this.palletBoxMappingRepository = palletBoxMappingRepository;
+        this.deliveryNotificationRepository = deliveryNotificationRepository;
+    }
+
+    /**
+     * Thùng có SL thuộc đơn → đơn New chuyển sang SCANNING (Đang nhập). Áp cho mọi luồng tạo /
+     * sửa thùng (scan, khai báo tem không xác định, import, ...), không phụ thuộc frontend.
+     */
+    private void markOrderScanning(VendorLabelInfo vendorLabelInfo) {
+        Long deliveryId = deliveryIdOf(vendorLabelInfo);
+        Integer qty = vendorLabelInfo.getInitialQuantity();
+        if (deliveryId != null && qty != null && qty > 0) {
+            deliveryNotificationRepository.markScanningIfNew(deliveryId);
+        }
     }
 
     /** Id đơn giao hàng của thùng (null nếu chưa gắn đơn) */
@@ -100,6 +117,7 @@ public class VendorLabelInfoService {
             scanTotalChangeTracker.markChangedAfterCommit(
                 deliveryIdOf(vendorLabelInfo)
             );
+            markOrderScanning(vendorLabelInfo);
             return vendorLabelInfoMapper.toDto(vendorLabelInfo);
         }
 
@@ -111,6 +129,7 @@ public class VendorLabelInfoService {
         scanTotalChangeTracker.markChangedAfterCommit(
             deliveryIdOf(vendorLabelInfo)
         );
+        markOrderScanning(vendorLabelInfo);
         return vendorLabelInfoMapper.toDto(vendorLabelInfo);
     }
 
@@ -139,6 +158,7 @@ public class VendorLabelInfoService {
                 ? deliveryIdOf(vendorLabelInfo)
                 : vendorLabelInfoDTO.getDeliveryNotificationId()
         );
+        markOrderScanning(vendorLabelInfo);
         return vendorLabelInfoMapper.toDto(vendorLabelInfo);
     }
 
@@ -174,6 +194,7 @@ public class VendorLabelInfoService {
                 scanTotalChangeTracker.markChangedAfterCommit(
                     deliveryIdOf(saved)
                 );
+                markOrderScanning(saved);
                 return saved;
             })
             .map(vendorLabelInfoMapper::toDto);

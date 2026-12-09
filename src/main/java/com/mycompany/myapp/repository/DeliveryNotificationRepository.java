@@ -28,6 +28,19 @@ public interface DeliveryNotificationRepository
         String deliveryNotificationCode
     );
 
+    /**
+     * Đơn có thùng (có SL) → đơn đang New / trống chuyển sang SCANNING (Đang nhập).
+     * Đơn đã SCANNING / COMPLETED giữ nguyên. Trả số đơn đã đổi.
+     */
+    @Modifying
+    @Query(
+        "UPDATE DeliveryNotification d SET d.status = 'SCANNING' " +
+        "WHERE d.id = :id AND (d.status IS NULL OR TRIM(d.status) = '' OR UPPER(d.status) = 'NEW')"
+    )
+    int markScanningIfNew(
+        @org.springframework.data.repository.query.Param("id") Long id
+    );
+
     /** Các đơn (chưa xoá) của 1 phiếu lịch giao hàng */
     List<DeliveryNotification> findByDeliveryIdAndDeletedAtIsNull(
         UUID deliveryId

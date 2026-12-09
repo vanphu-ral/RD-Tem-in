@@ -273,6 +273,7 @@ export interface PalletBoxItem {
   lotNumber?: string;
   status?: string;
   thuTuPallet?: number;
+  printStatus?: boolean;
 }
 interface AreaOption {
   value: string; // areaId (string để bind vào mat-select)
@@ -1383,7 +1384,8 @@ export class AddNewLenhSanXuatComponent implements OnInit {
             }
           }
           const printData: PrintPalletData = {
-            id: palletGroup.id,
+            // id từng pallet (pallet-infor-detail) — id nhóm chỉ là id pallet đầu → cập nhật trạng thái in sai
+            id: palletSub.id ?? palletGroup.id,
             khachHang: palletGroup.khachHang ?? "N/A",
             serialPallet: palletSub.maPallet,
             tenSanPham: palletGroup.tenSanPham,
@@ -1415,7 +1417,7 @@ export class AddNewLenhSanXuatComponent implements OnInit {
             lot: foundLot,
             date: new Date().toLocaleDateString("vi-VN"),
             scannedBoxes: scannedBoxes,
-            printStatus: palletGroup.trangThaiIn,
+            printStatus: palletSub.printStatus ?? palletGroup.trangThaiIn,
 
             //btp
             productType: this.warehouseNoteInfo?.product_type ?? "Thành phẩm",
@@ -2264,7 +2266,8 @@ export class AddNewLenhSanXuatComponent implements OnInit {
       (acc: PalletDetailData[], pallet: PalletItem, parentIndex: number) => {
         const subData = pallet.subItems.map(
           (sub: PalletBoxItem, index: number) => ({
-            id: pallet.id,
+            // id từng pallet (pallet-infor-detail): dùng để in / cập nhật trạng thái in / xoá
+            id: sub.id ?? pallet.id,
             stt: index + 1,
             tenSanPham: pallet.tenSanPham,
             noSKU: pallet.noSKU,
@@ -2287,7 +2290,7 @@ export class AddNewLenhSanXuatComponent implements OnInit {
             validReelIds: validReelIds,
             tienDoScan: 0,
             scannedBoxes: [],
-            printStatus: pallet.trangThaiIn,
+            printStatus: sub.printStatus ?? pallet.trangThaiIn,
             parentPalletIndex: parentIndex,
             boxItems:
               this.warehouseNoteInfo?.product_type === "Bán thành phẩm"

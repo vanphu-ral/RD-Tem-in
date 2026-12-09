@@ -531,3 +531,39 @@ angular-cli removes postcss-rtl processed inline css, processed rules must be ad
     color: #1f2937;
   }
 }
+
+/* ==========================================================================
+Thanh cuộn mảnh toàn web: đủ thấy là có thanh cuộn; di chuột vào thanh thì to ra để dễ kéo.
+Thumb dùng viền trong suốt + background-clip để "co" độ dày mà không đổi kích thước vùng bấm.
+Màn nào đã tự định nghĩa thanh cuộn riêng thì giữ style riêng của màn đó.
+========================================================================== */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background-color: rgba(100, 116, 139, 0.45);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  border-width: 1px;
+  background-color: rgba(71, 85, 105, 0.75);
+}
+
+/* Firefox (không hỗ trợ ::-webkit-scrollbar); để trong @supports vì Chrome mới gặp
+   scrollbar-width sẽ bỏ qua toàn bộ style ::-webkit-scrollbar ở trên */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.5) transparent;
+  }
+}

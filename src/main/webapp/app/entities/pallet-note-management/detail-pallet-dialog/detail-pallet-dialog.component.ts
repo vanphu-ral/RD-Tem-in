@@ -625,7 +625,8 @@ export class PalletDetailDialogComponent implements OnInit {
     }
 
     const printData: PrintPalletData = {
-      id: sourceData.id,
+      // id từng pallet (pallet-infor-detail) — id nhóm chỉ là id pallet đầu → cập nhật trạng thái in sai
+      id: item.id ?? sourceData.id,
       khachHang: sourceData.khachHang ?? "N/A",
       serialPallet: item.maPallet,
       tenSanPham: sourceData.tenSanPham,
@@ -655,7 +656,7 @@ export class PalletDetailDialogComponent implements OnInit {
       lot: lotNumber || item.maPallet,
       date: new Date().toLocaleDateString("vi-VN"),
       scannedBoxes: item.scannedBoxes,
-      printStatus: sourceData.printStatus,
+      printStatus: item.printStatus ?? sourceData.printStatus,
 
       // ===== LẤY TỪ sourceData (đã được truyền từ component cha) =====
       productType: sourceData.productType ?? "Thành phẩm",
@@ -776,7 +777,8 @@ export class PalletDetailDialogComponent implements OnInit {
       }
 
       const printData: PrintPalletData = {
-        id: sourceData.id,
+        // id từng pallet (pallet-infor-detail) — id nhóm chỉ là id pallet đầu → cập nhật trạng thái in sai
+        id: item.id ?? sourceData.id,
         khachHang: sourceData.khachHang ?? "N/A",
         serialPallet: item.maPallet,
         tenSanPham: sourceData.tenSanPham,
@@ -806,7 +808,7 @@ export class PalletDetailDialogComponent implements OnInit {
         lot: lotNumber || item.maPallet,
         date: new Date().toLocaleDateString("vi-VN"),
         scannedBoxes: item.scannedBoxes,
-        printStatus: sourceData.printStatus,
+        printStatus: item.printStatus ?? sourceData.printStatus,
 
         // ===== LẤY TỪ sourceData THAY VÌ this.warehouseNoteInfo =====
         productType: sourceData.productType ?? "Thành phẩm",

@@ -181,6 +181,54 @@ export interface MaterialFilterValues {
   warehouseCode: string;
 }
 
+type PoViewMode = "dialog" | "expand";
+
+const PO_VIEW_MODE_KEY = "add-info-tem-ncc.poViewMode";
+const PO_COLUMNS_KEY = "add-info-tem-ncc.poColumns";
+const PO_HIDE_EMPTY_KEY = "add-info-tem-ncc.poHideEmpty";
+/** Kích thước dialog chi tiết PO khi chưa phóng to */
+const PO_DIALOG_SIZE = "85vw";
+
+/** Cột bảng PO bật / tắt được; canBeEmpty = cột chữ, trống ở mọi PO thì tự ẩn được */
+const PO_COLUMN_OPTIONS: ReadonlyArray<{
+  key: string;
+  label: string;
+  canBeEmpty: boolean;
+}> = [
+  { key: "warehouseKeeper", label: "Mã kho", canBeEmpty: true },
+  { key: "vendorCode", label: "Mã nhà cung cấp", canBeEmpty: true },
+  { key: "vendorName", label: "Nhà cung cấp", canBeEmpty: true },
+  { key: "vehicleNumber", label: "Số xe", canBeEmpty: true },
+  { key: "invoiceNumber", label: "Số hóa đơn", canBeEmpty: true },
+  { key: "contractCode", label: "Mã hợp đồng", canBeEmpty: true },
+  { key: "importDate", label: "Ngày nhập", canBeEmpty: true },
+  { key: "importBatch", label: "Đợt nhập", canBeEmpty: true },
+  { key: "materialTypeCount", label: "Số mã vật tư", canBeEmpty: false },
+  { key: "totalQuantity", label: "Tổng SL", canBeEmpty: false },
+  { key: "scannedQuantity", label: "SL đã scan", canBeEmpty: false },
+  { key: "status", label: "Trạng thái", canBeEmpty: false },
+  { key: "progress", label: "Tiến độ", canBeEmpty: false },
+];
+
+/** Cột đã lưu (bỏ key không còn tồn tại); chưa lưu → hiện tất cả */
+function loadSelectedPoColumns(): string[] {
+  const all = PO_COLUMN_OPTIONS.map((c) => c.key);
+  try {
+    const saved: unknown = JSON.parse(
+      localStorage.getItem(PO_COLUMNS_KEY) ?? "null",
+    );
+    return Array.isArray(saved)
+      ? all.filter((key) => saved.includes(key))
+      : all;
+  } catch {
+    return all;
+  }
+}
+
+function isBlankCell(value: unknown): boolean {
+  return value === null || value === undefined || String(value).trim() === "";
+}
+
 @Component({
   selector: "jhi-add-info-tem-ncc",
   standalone: false,
@@ -188,24 +236,15 @@ export interface MaterialFilterValues {
   styleUrls: ["./add-info-tem-ncc.component.scss"],
 })
 export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
-  displayedColumns = [
-    "expand",
-    "poCode",
-    "warehouseKeeper",
-    "vendorCode",
-    "vendorName",
-    "vehicleNumber",
-    "invoiceNumber",
-    "contractCode",
-    "importDate",
-    "importBatch",
-    "materialTypeCount",
-    "totalQuantity",
-    "scannedQuantity",
-    "status",
-    "progress",
-    "actions",
-  ];
+  /** Cột bảng PO người dùng bật / tắt được (Mã PO, Thao tác luôn hiện) */
+  readonly poColumnOptions = PO_COLUMN_OPTIONS;
+  /** Cột đang chọn hiển thị (nhớ theo máy) */
+  selectedPoColumns = new Set<string>(loadSelectedPoColumns());
+  /** Tự ẩn cột không có dữ liệu ở mọi PO (nhớ theo máy, mặc định bật) */
+  hideEmptyPoColumns = localStorage.getItem(PO_HIDE_EMPTY_KEY) !== "0";
+  /** Cột không có dữ liệu ở mọi PO của đơn */
+  emptyPoColumns = new Set<string>();
+  displayedColumns: string[] = [];
 
   orderInfo = {
     deliveryNotice: "",
@@ -271,6 +310,13 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   unknownPendingCount = 0;
   /** Đang kiểm tra / gửi hoàn thành đơn */
   isCompleting = false;
+  /** Bấm vào PO: mở dialog chi tiết / xổ xuống ngay dưới dòng (nhớ theo máy) */
+  poViewMode: PoViewMode =
+    localStorage.getItem(PO_VIEW_MODE_KEY) === "expand" ? "expand" : "dialog";
+  /** PO đang xổ xuống (chế độ expand) */
+  expandedPoCodes = new Set<string>();
+  /** Dialog chi tiết PO đang phóng to toàn màn (mặc định ~85%) */
+  poDetailMaximized = false;
   /** PO đã gọi lấy part-numbers (chỉ gọi khi expand PO lần đầu) */
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
@@ -323,6 +369,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   ) {}
 
   ngOnInit(): void {
+    this.refreshPoColumns();
     this.accountService
       .getAuthenticationState()
       .pipe(take(1))
@@ -659,9 +706,10 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     event?.stopPropagation();
     this.loadPartNumbers(row);
     this.detailPoCode = row.poCode;
+    this.poDetailMaximized = false;
     this.poDetailRef = this.dialog.open(this.poDetailDialog, {
-      width: "100vw",
-      height: "100vh",
+      width: PO_DIALOG_SIZE,
+      height: PO_DIALOG_SIZE,
       maxWidth: "100vw",
       maxHeight: "100vh",
       autoFocus: false,
@@ -674,6 +722,67 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
 
   closePoDetail(): void {
     this.poDetailRef?.close();
+  }
+
+  /** Phóng to toàn màn / thu về ~85% */
+  togglePoDetailSize(): void {
+    this.poDetailMaximized = !this.poDetailMaximized;
+    const size = this.poDetailMaximized ? "100vw" : PO_DIALOG_SIZE;
+    this.poDetailRef?.updateSize(
+      size,
+      this.poDetailMaximized ? "100vh" : PO_DIALOG_SIZE,
+    );
+  }
+
+  isPoColumnShown(key: string): boolean {
+    return this.selectedPoColumns.has(key);
+  }
+
+  togglePoColumn(key: string): void {
+    if (this.selectedPoColumns.has(key)) {
+      this.selectedPoColumns.delete(key);
+    } else {
+      this.selectedPoColumns.add(key);
+    }
+    this.savePoColumnPrefs();
+  }
+
+  showAllPoColumns(): void {
+    this.selectedPoColumns = new Set(PO_COLUMN_OPTIONS.map((c) => c.key));
+    this.savePoColumnPrefs();
+  }
+
+  toggleHideEmptyPoColumns(): void {
+    this.hideEmptyPoColumns = !this.hideEmptyPoColumns;
+    this.savePoColumnPrefs();
+  }
+
+  setPoViewMode(mode: PoViewMode): void {
+    if (mode === this.poViewMode) {
+      return;
+    }
+    this.poViewMode = mode;
+    this.expandedPoCodes.clear();
+    localStorage.setItem(PO_VIEW_MODE_KEY, mode);
+  }
+
+  /** Bấm dòng / nút ở PO: theo chế độ xem → mở dialog hoặc xổ xuống / thu gọn */
+  onPoRowClick(row: AddPoItem, event?: Event): void {
+    event?.stopPropagation();
+    if (this.poViewMode === "dialog") {
+      this.openPoDetail(row);
+      return;
+    }
+    if (this.expandedPoCodes.has(row.poCode)) {
+      this.expandedPoCodes.delete(row.poCode);
+    } else {
+      this.loadPartNumbers(row);
+      this.expandedPoCodes.add(row.poCode);
+    }
+  }
+
+  isPoExpanded(row: AddPoItem): boolean {
+    return this.poViewMode === "expand" && this.expandedPoCodes.has(row.poCode);
   }
 
   get rejectSelectedCount(): number {
@@ -1933,6 +2042,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
         this.materialFilters.clear();
         this.lotFilters.clear();
         this.dataSource.data = this.mapPos(detail);
+        this.refreshPoColumns();
         this.loadUnassignedBoxes(id, detail);
         if (this.openUnknownOnLoad) {
           this.openUnknownOnLoad = false;
@@ -1950,6 +2060,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
       },
       error: () => {
         this.dataSource.data = [];
+        this.refreshPoColumns();
         this.isLoadingDetail = false;
         this.notificationService.error(
           "Không tải được chi tiết thông báo giao hàng.",
@@ -2164,5 +2275,40 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
       }
     }
     return Array.from(set).join(", ");
+  }
+
+  private savePoColumnPrefs(): void {
+    localStorage.setItem(
+      PO_COLUMNS_KEY,
+      JSON.stringify([...this.selectedPoColumns]),
+    );
+    localStorage.setItem(
+      PO_HIDE_EMPTY_KEY,
+      this.hideEmptyPoColumns ? "1" : "0",
+    );
+    this.refreshPoColumns();
+  }
+
+  /** Dựng lại cột bảng PO: cột đã chọn, bỏ cột trống nếu bật tự ẩn */
+  private refreshPoColumns(): void {
+    const rows = this.dataSource.data;
+    this.emptyPoColumns = new Set(
+      rows.length
+        ? PO_COLUMN_OPTIONS.filter(
+            (c) =>
+              c.canBeEmpty &&
+              rows.every((r) => isBlankCell(r[c.key as keyof AddPoItem])),
+          ).map((c) => c.key)
+        : [],
+    );
+    this.displayedColumns = [
+      "poCode",
+      ...PO_COLUMN_OPTIONS.map((c) => c.key).filter(
+        (key) =>
+          this.selectedPoColumns.has(key) &&
+          !(this.hideEmptyPoColumns && this.emptyPoColumns.has(key)),
+      ),
+      "actions",
+    ];
   }
 }

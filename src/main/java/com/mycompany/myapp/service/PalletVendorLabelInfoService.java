@@ -179,6 +179,15 @@ public class PalletVendorLabelInfoService {
                 scanTotalChangeTracker.markChangedAfterCommit(
                     saved.getDeliveryNotification().getId()
                 );
+                // Thùng có SL → đơn New chuyển sang SCANNING (Đang nhập)
+                if (
+                    saved.getInitialQuantity() != null &&
+                    saved.getInitialQuantity() > 0
+                ) {
+                    deliveryNotificationRepository.markScanningIfNew(
+                        saved.getDeliveryNotification().getId()
+                    );
+                }
             }
         }
 
