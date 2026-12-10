@@ -253,27 +253,40 @@ const SOURCE_FALLBACK_COLORS: { bg: string; fg: string }[] = [
   ],
 })
 export class InfoTemNccComponent implements OnInit, AfterViewInit {
-  displayedColumns: string[] = [
-    "stt",
-    "actions",
-    "deliveryNotice",
-    "importDate",
-    "invoiceNumber",
-    "contractCode",
-    "vendorName",
-    "employee",
-    "vehicleNumber",
-    "type",
-    "noticeDate",
-    "factory",
-    "poCount",
-    "materialQuantity",
-    "unknown",
-    "receivingStation",
-    "assignee",
-    "source",
-    "status",
+  /** Các cột cho phép ẩn/hiện qua ô "Chọn cột" (STT, Thao tác luôn hiển thị) */
+  readonly toggleableColumns: { key: string; label: string }[] = [
+    { key: "deliveryNotice", label: "Thông báo giao hàng" },
+    { key: "importDate", label: "Ngày nhập" },
+    { key: "invoiceNumber", label: "Số hóa đơn" },
+    { key: "contractCode", label: "Mã hợp đồng" },
+    { key: "vendorName", label: "Nhà cung cấp" },
+    { key: "employee", label: "Đầu mối mua hàng" },
+    { key: "vehicleNumber", label: "Số xe" },
+    { key: "type", label: "Loại" },
+    { key: "noticeDate", label: "Ngày thông báo" },
+    { key: "factory", label: "Nhà máy" },
+    { key: "poCount", label: "Số lượng PO" },
+    { key: "materialQuantity", label: "Số lượng vật tư" },
+    { key: "unknown", label: "Chưa xác định" },
+    { key: "receivingStation", label: "Trạm tiếp nhận" },
+    { key: "assignee", label: "Người tiếp nhận" },
+    { key: "source", label: "Nguồn tạo" },
+    { key: "status", label: "Trạng thái" },
   ];
+  /** Mặc định ẩn bớt cột ít dùng cho bảng thoáng */
+  visibleColumns: string[] = this.toggleableColumns
+    .map((c) => c.key)
+    .filter(
+      (k) =>
+        ![
+          "invoiceNumber",
+          "contractCode",
+          "type",
+          "factory",
+          "unknown",
+        ].includes(k),
+    );
+  displayedColumns: string[] = ["stt", "actions", ...this.visibleColumns];
   /** Tem vật tư không xác định chờ xử lý theo đơn: SL + số tem (cột Chưa xác định) */
   unknownByDelivery = new Map<number, { qty: number; count: number }>();
   /** Có role sửa Trạm tiếp nhận / Người tiếp nhận (không có → chỉ xem) */
@@ -844,6 +857,25 @@ export class InfoTemNccComponent implements OnInit, AfterViewInit {
   }
 
   /** ISO → dd/MM/yyyy HH:mm (giờ địa phương); không parse được thì trả nguyên */
+  /** Tích/bỏ tích 1 cột trong menu chọn cột */
+  toggleColumn(key: string, checked: boolean): void {
+    this.visibleColumns = checked
+      ? [...this.visibleColumns, key]
+      : this.visibleColumns.filter((k) => k !== key);
+    this.onVisibleColumnsChange();
+  }
+
+  /** Chọn cột hiển thị: giữ đúng thứ tự cột gốc */
+  onVisibleColumnsChange(): void {
+    this.displayedColumns = [
+      "stt",
+      "actions",
+      ...this.toggleableColumns
+        .map((c) => c.key)
+        .filter((k) => this.visibleColumns.includes(k)),
+    ];
+  }
+
   formatDateTime(value: string | null | undefined): string {
     const raw = toText(value);
     if (!raw) {

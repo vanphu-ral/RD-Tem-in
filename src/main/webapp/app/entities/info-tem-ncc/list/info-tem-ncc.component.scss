@@ -22,6 +22,19 @@
   .button-text {
     margin-left: 4px;
   }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+// Menu chọn cột
+.column-picker-menu {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 8px;
 }
 
 .table-container {

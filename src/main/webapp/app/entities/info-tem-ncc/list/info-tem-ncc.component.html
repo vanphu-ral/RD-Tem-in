@@ -1,7 +1,27 @@
 <div class="container mat-elevation-z2 desktop-only">
   <div class="header">
     <h1>Nhập thông tin TEM từ NCC</h1>
-    <div>
+    <div class="header-actions">
+      <button
+        mat-icon-button
+        color="primary"
+        matTooltip="Chọn cột"
+        [matMenuTriggerFor]="columnMenu"
+      >
+        <mat-icon>view_column</mat-icon>
+      </button>
+      <mat-menu #columnMenu="matMenu">
+        <div class="column-picker-menu" (click)="$event.stopPropagation()">
+          <mat-checkbox
+            *ngFor="let col of toggleableColumns"
+            color="primary"
+            [checked]="visibleColumns.includes(col.key)"
+            (change)="toggleColumn(col.key, $event.checked)"
+          >
+            {{ col.label }}
+          </mat-checkbox>
+        </div>
+      </mat-menu>
       <button
         mat-raised-button
         color="primary"
