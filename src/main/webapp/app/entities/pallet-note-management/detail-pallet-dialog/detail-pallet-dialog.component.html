@@ -18,7 +18,12 @@
   <div class="dialog-content">
     <!-- Export button -->
     <div class="action-bar">
-      <button mat-raised-button (click)="onPrintAll()" class="export-button">
+      <button
+        [disabled]="isViewOnly"
+        mat-raised-button
+        (click)="onPrintAll()"
+        class="export-button"
+      >
         <mat-icon>print</mat-icon>
         In tất cả
       </button>
@@ -96,6 +101,7 @@
             <th mat-header-cell *matHeaderCellDef>Tùy chọn</th>
             <td mat-cell *matCellDef="let element">
               <button
+                [disabled]="isViewOnly"
                 mat-icon-button
                 (click)="openScanDialog(element)"
                 matTooltip="Scan thùng"
@@ -105,6 +111,7 @@
                 <mat-icon>qr_code_scanner</mat-icon>
               </button>
               <button
+                [disabled]="isViewOnly"
                 mat-icon-button
                 (click)="onPrint(element)"
                 class="print-button"
@@ -112,6 +119,7 @@
                 <mat-icon>print</mat-icon>
               </button>
               <button
+                *jhiNotViewOnly
                 mat-icon-button
                 (click)="onDeletePallet(element)"
                 [disabled]="element.printStatus"
@@ -182,6 +190,7 @@
           <!-- Actions -->
           <div class="card-actions">
             <button
+              [disabled]="isViewOnly"
               mat-raised-button
               color="primary"
               (click)="onPrint(item)"
@@ -191,6 +200,7 @@
               In tem
             </button>
             <button
+              [disabled]="isViewOnly"
               mat-raised-button
               color="accent"
               (click)="openScanDialog(item)"
@@ -200,6 +210,7 @@
               Scan
             </button>
             <button
+              *jhiNotViewOnly
               mat-icon-button
               (click)="onDeletePallet(item)"
               [disabled]="item.printStatus"

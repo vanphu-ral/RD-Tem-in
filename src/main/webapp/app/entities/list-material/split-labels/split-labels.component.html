@@ -14,6 +14,7 @@
         >Đã chọn <b>{{ selected.size }}</b></span
       >
       <button
+        *jhiNotViewOnly
         type="button"
         class="sl-btn primary"
         [disabled]="!selected.size"
@@ -22,6 +23,7 @@
         <mat-icon>print</mat-icon> In tem Rạng Đông
       </button>
       <button
+        *jhiNotViewOnly
         type="button"
         class="sl-btn"
         [disabled]="!selected.size"
@@ -178,6 +180,7 @@
             </td>
             <td class="col-act" (click)="$event.stopPropagation()">
               <button
+                *jhiNotViewOnly
                 type="button"
                 class="sl-icon-btn"
                 title="In tem Rạng Đông"
@@ -253,10 +256,20 @@
           </div>
         </div>
         <div class="sl-card-actions">
-          <button type="button" class="sl-btn" (click)="print('rd', [r])">
+          <button
+            *jhiNotViewOnly
+            type="button"
+            class="sl-btn"
+            (click)="print('rd', [r])"
+          >
             <mat-icon>print</mat-icon> Tem RĐ
           </button>
-          <button type="button" class="sl-btn" (click)="print('vendor', [r])">
+          <button
+            *jhiNotViewOnly
+            type="button"
+            class="sl-btn"
+            (click)="print('vendor', [r])"
+          >
             <mat-icon>print</mat-icon> Tem NCC
           </button>
         </div>

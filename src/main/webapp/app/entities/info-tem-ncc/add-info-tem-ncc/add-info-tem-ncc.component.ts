@@ -49,6 +49,7 @@ import {
 import { resolveHttpErrorMessage } from "app/entities/generate-tem-in/service/receiving-supplies.service";
 import { AlertService } from "app/core/util/alert.service";
 import { AccountService } from "app/core/auth/account.service";
+import { Authority } from "app/config/authority.constants";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import {
   ManagerTemNccService,
@@ -384,9 +385,14 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
 
     const idParam = Number(this.route.snapshot.paramMap.get("id"));
     // Mở từ màn Thống kê vật tư không xác định → tự mở danh sách sau khi tải đơn
+    // Tài khoản chỉ xem: không tự mở scan / khai báo vật tư không xác định
+    const viewOnly = this.accountService.hasAnyAuthority(
+      Authority.WMS_VIEW_ONLY,
+    );
     this.openUnknownOnLoad =
-      this.route.snapshot.queryParamMap.get("unknown") === "1";
-    this.openScanOnLoad = this.route.snapshot.queryParamMap.get("scan") === "1";
+      !viewOnly && this.route.snapshot.queryParamMap.get("unknown") === "1";
+    this.openScanOnLoad =
+      !viewOnly && this.route.snapshot.queryParamMap.get("scan") === "1";
     if (Number.isFinite(idParam) && idParam > 0) {
       this.deliveryId = idParam;
       this.loadDetail(idParam);

@@ -534,10 +534,16 @@
           <td class="text-end">
             <div
               class="btn-group"
-              *jhiHasAnyAuthority="'ROLE_ADMIN_QUAN_LY_PHE_DUYET'"
+              *jhiHasAnyAuthority="[
+                'ROLE_ADMIN_QUAN_LY_PHE_DUYET',
+                'ROLE_WMS_VIEW_ONLY',
+              ]"
             >
               <button
-                *jhiHasAnyAuthority="'ROLE_USER_QUAN_LY_PHE_DUYET'"
+                *jhiHasAnyAuthority="[
+                  'ROLE_USER_QUAN_LY_PHE_DUYET',
+                  'ROLE_WMS_VIEW_ONLY',
+                ]"
                 type="button"
                 [routerLink]="[
                   '/warehouse-inbound-approvals',
@@ -552,25 +558,27 @@
                 <fa-icon icon="eye"></fa-icon>
               </button>
 
-              <button
-                *ngIf="
-                  lenhSanXuat.trang_thai === 'Chờ duyệt' ||
-                  lenhSanXuat.trang_thai === 'Đã phê duyệt' ||
-                  lenhSanXuat.trang_thai === 'Pending'
-                "
-                type="button"
-                [routerLink]="[
-                  '/warehouse-inbound-approvals',
-                  lenhSanXuat.id,
-                  'edit',
-                ]"
-                class="btn btn-primary btn-sm"
-                data-cy="entityEditButton"
-                data-bs-toggle="tooltip"
-                title="Chỉnh sửa"
-              >
-                <fa-icon icon="pencil-alt"></fa-icon>
-              </button>
+              <ng-container *jhiNotViewOnly>
+                <button
+                  *ngIf="
+                    lenhSanXuat.trang_thai === 'Chờ duyệt' ||
+                    lenhSanXuat.trang_thai === 'Đã phê duyệt' ||
+                    lenhSanXuat.trang_thai === 'Pending'
+                  "
+                  type="button"
+                  [routerLink]="[
+                    '/warehouse-inbound-approvals',
+                    lenhSanXuat.id,
+                    'edit',
+                  ]"
+                  class="btn btn-primary btn-sm"
+                  data-cy="entityEditButton"
+                  data-bs-toggle="tooltip"
+                  title="Chỉnh sửa"
+                >
+                  <fa-icon icon="pencil-alt"></fa-icon>
+                </button>
+              </ng-container>
             </div>
           </td>
         </tr>
@@ -758,18 +766,20 @@
             <td>{{ lenhSanXuat.comment }}</td>
 
             <td class="text-end">
-              <div class="btn-group" *jhiHasAnyAuthority="'ROLE_ADMIN_QUAN_LY_PHE_DUYET'">
-                <button *jhiHasAnyAuthority="'ROLE_USER_QUAN_LY_PHE_DUYET'" type="submit"
+              <div class="btn-group" *jhiHasAnyAuthority="['ROLE_ADMIN_QUAN_LY_PHE_DUYET', 'ROLE_WMS_VIEW_ONLY']">
+                <button *jhiHasAnyAuthority="['ROLE_USER_QUAN_LY_PHE_DUYET', 'ROLE_WMS_VIEW_ONLY']" type="submit"
                   [routerLink]="['/chi-tiet-lenh-san-xuat', lenhSanXuat.id, 'view']" class="btn btn-info btn-sm"
                   data-cy="entityDetailsButton">
                   <fa-icon icon="eye"></fa-icon>
                 </button>
 
+                <ng-container *jhiNotViewOnly>
                 <button *ngIf="lenhSanXuat.trangThai === 'Chờ duyệt' || lenhSanXuat.trangThai === 'Đã phê duyệt'"
                   type="submit" [routerLink]="['/chi-tiet-lenh-san-xuat', lenhSanXuat.id, 'edit']"
                   class="btn btn-primary btn-sm" data-cy="entityEditButton">
                   <fa-icon icon="pencil-alt"></fa-icon>
                 </button>
+                </ng-container>
               </div>
             </td>
           </tr>

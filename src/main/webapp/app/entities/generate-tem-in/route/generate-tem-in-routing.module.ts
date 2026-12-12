@@ -19,6 +19,7 @@ const generateTemInRoute: Routes = [
   {
     path: "import",
     component: GenerateTemInImportComponent,
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {
@@ -34,6 +35,7 @@ const generateTemInRoute: Routes = [
   {
     path: "receiving-supplies",
     component: ReceivingSuppliesComponent,
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {

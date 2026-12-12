@@ -25,6 +25,7 @@ const listMaterialRoute: Routes = [
   {
     path: "update-list",
     component: ListMaterialUpdateComponent,
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {

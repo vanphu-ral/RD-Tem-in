@@ -1,5 +1,8 @@
 import { Component, Inject, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { AccountService } from "app/core/auth/account.service";
+import { Authority } from "app/config/authority.constants";
+import { NotViewOnlyDirective } from "app/shared/auth/not-view-only.directive";
 import {
   MatDialogModule,
   MatDialogRef,
@@ -129,6 +132,7 @@ export interface MultiPalletDialogData {
     MatProgressBarModule,
     MatChipsModule,
     QRCodeComponent,
+    NotViewOnlyDirective,
   ],
   templateUrl: "./detail-pallet-dialog.component.html",
   styleUrls: ["./detail-pallet-dialog.component.scss"],
@@ -181,7 +185,13 @@ export class PalletDetailDialogComponent implements OnInit {
     private dialog: MatDialog,
     private planningService: PlanningWorkOrderService,
     private snackBar: MatSnackBar,
+    private accountService: AccountService,
   ) {}
+
+  /** Tài khoản chỉ xem: disable in / scan, ẩn xoá */
+  get isViewOnly(): boolean {
+    return this.accountService.hasAnyAuthority(Authority.WMS_VIEW_ONLY);
+  }
 
   ngOnInit(): void {
     this.initializeData();

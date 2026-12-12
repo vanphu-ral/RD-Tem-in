@@ -15,14 +15,16 @@
         >!
       </p>
     </div> -->
-    <button
-      *ngIf="account"
-      type="button"
-      class="btn-quick-scan"
-      (click)="openQuickScan()"
-    >
-      <fa-icon [icon]="faQrcode"></fa-icon> Scan nhanh
-    </button>
+    <ng-container *jhiNotViewOnly>
+      <button
+        *ngIf="account"
+        type="button"
+        class="btn-quick-scan"
+        (click)="openQuickScan()"
+      >
+        <fa-icon [icon]="faQrcode"></fa-icon> Scan nhanh
+      </button>
+    </ng-container>
     <button
       *ngIf="!account"
       class="btn-login"

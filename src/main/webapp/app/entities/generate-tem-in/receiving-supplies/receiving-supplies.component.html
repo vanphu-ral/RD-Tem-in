@@ -172,6 +172,7 @@
             class="bulk-more-actions-menu"
           >
             <button
+              *jhiNotViewOnly
               mat-menu-item
               type="button"
               (click)="openVendorReelImportFilePicker(vendorReelImportInput)"
@@ -181,6 +182,7 @@
               <span>Import ReelID NCC</span>
             </button>
             <button
+              *jhiNotViewOnly
               mat-menu-item
               type="button"
               (click)="openListContImportFilePicker(listContImportInput)"
@@ -202,6 +204,7 @@
               <span>Xuất nguồn in Bartender</span>
             </button>
             <button
+              *jhiNotViewOnly
               mat-menu-item
               type="button"
               (click)="openVendorPrintModal()"
@@ -218,16 +221,19 @@
               <mat-icon>download</mat-icon>
               <span>Export Excel</span>
             </button>
+            <ng-container *jhiNotViewOnly>
+              <button
+                mat-menu-item
+                type="button"
+                *ngIf="hasAnyGeneratedTem()"
+                (click)="onExportCsvAllSelected()"
+              >
+                <mat-icon>description</mat-icon>
+                <span>Xuất CSV</span>
+              </button>
+            </ng-container>
             <button
-              mat-menu-item
-              type="button"
-              *ngIf="hasAnyGeneratedTem()"
-              (click)="onExportCsvAllSelected()"
-            >
-              <mat-icon>description</mat-icon>
-              <span>Xuất CSV</span>
-            </button>
-            <button
+              *jhiNotViewOnly
               mat-menu-item
               type="button"
               (click)="onSendSapSelected()"
@@ -237,6 +243,7 @@
               <span>{{ isSendingSap ? "Đang gửi SAP..." : "Gửi SAP" }}</span>
             </button>
             <button
+              *jhiNotViewOnly
               mat-menu-item
               type="button"
               (click)="onSendPanacimSelected()"
@@ -249,6 +256,7 @@
             </button>
           </mat-menu>
           <button
+            *jhiNotViewOnly
             mat-stroked-button
             type="button"
             (click)="openPoReconcileModal()"
@@ -257,6 +265,7 @@
             Đối chiếu PO
           </button>
           <button
+            *jhiNotViewOnly
             mat-raised-button
             color="primary"
             type="button"
@@ -384,6 +393,7 @@
               />
             </mat-form-field>
             <button
+              *jhiNotViewOnly
               mat-raised-button
               color="primary"
               type="button"
@@ -760,6 +770,7 @@
                 <td class="td-actions">
                   <div class="action-cell action-cell-parent">
                     <button
+                      *jhiNotViewOnly
                       mat-raised-button
                       color="primary"
                       class="btn-sm"
@@ -769,6 +780,7 @@
                       Thêm lô
                     </button>
                     <button
+                      *jhiNotViewOnly
                       mat-raised-button
                       class="btn-sm btn-sap"
                       (click)="onSendSap(row)"
@@ -777,6 +789,7 @@
                       SAP (all)
                     </button>
                     <button
+                      *jhiNotViewOnly
                       mat-icon-button
                       type="button"
                       class="btn-parent-action btn-icon-print"
@@ -787,6 +800,7 @@
                       <mat-icon>print</mat-icon>
                     </button>
                     <button
+                      *jhiNotViewOnly
                       mat-icon-button
                       type="button"
                       class="btn-parent-action btn-icon-export"
@@ -797,6 +811,7 @@
                       <mat-icon>upload_file</mat-icon>
                     </button>
                     <button
+                      *jhiNotViewOnly
                       mat-icon-button
                       type="button"
                       class="btn-parent-action btn-icon-panacim"
@@ -807,6 +822,7 @@
                       <mat-icon>system_update_alt</mat-icon>
                     </button>
                     <button
+                      *jhiNotViewOnly
                       mat-icon-button
                       type="button"
                       class="btn-parent-action btn-icon-delete"
@@ -1041,6 +1057,7 @@
                   <td class="td-actions">
                     <div class="lot-action-cell action-buttons">
                       <button
+                        *jhiNotViewOnly
                         mat-raised-button
                         class="btn-lot-action btn-sap"
                         (click)="onSendSapLot(row, lot)"
@@ -1049,6 +1066,7 @@
                         {{ getSapLotButtonLabel(lot) }}
                       </button>
                       <button
+                        *jhiNotViewOnly
                         mat-icon-button
                         type="button"
                         class="btn-lot-icon btn-icon-print"
@@ -1058,6 +1076,7 @@
                         <mat-icon>print</mat-icon>
                       </button>
                       <button
+                        *jhiNotViewOnly
                         mat-icon-button
                         class="btn-lot-icon btn-icon-export"
                         matTooltip="Gửi CSV"
@@ -1066,6 +1085,7 @@
                         <mat-icon>upload_file</mat-icon>
                       </button>
                       <button
+                        *jhiNotViewOnly
                         mat-icon-button
                         class="btn-lot-icon btn-icon-panacim"
                         matTooltip="Gửi PanaCIM"
@@ -1084,6 +1104,7 @@
                         <mat-icon>visibility</mat-icon>
                       </button>
                       <button
+                        *jhiNotViewOnly
                         mat-icon-button
                         type="button"
                         class="btn-lot-icon btn-icon-delete"
@@ -1129,6 +1150,7 @@
         [matTooltipDisabled]="hasValidPoForTemGenerate()"
       >
         <button
+          *jhiNotViewOnly
           mat-raised-button
           color="primary"
           (click)="onCreateCode()"
@@ -1145,6 +1167,7 @@
         [matTooltipDisabled]="hasValidPoForTemGenerate()"
       >
         <button
+          *jhiNotViewOnly
           mat-raised-button
           color="primary"
           (click)="onCreateVendorTem()"
@@ -1158,11 +1181,12 @@
           {{ isGeneratingVendorTem ? "Đang tạo tem NCC..." : "Tạo tem NCC" }}
         </button>
       </span>
-      <!-- <button mat-raised-button color="primary" (click)="onConfirmSave()">
+      <!-- <button *jhiNotViewOnly mat-raised-button color="primary" (click)="onConfirmSave()">
         <mat-icon>check</mat-icon>
         Xác nhận hoàn tất
       </button> -->
       <button
+        *jhiNotViewOnly
         mat-raised-button
         class="btn-sap-all"
         (click)="onSendSap()"

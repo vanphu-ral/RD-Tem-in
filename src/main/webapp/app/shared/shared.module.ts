@@ -6,6 +6,7 @@ import { SharedLibsModule } from "./shared-libs.module";
 import { AlertComponent } from "./alert/alert.component";
 import { AlertErrorComponent } from "./alert/alert-error.component";
 import { HasAnyAuthorityDirective } from "./auth/has-any-authority.directive";
+import { NotViewOnlyDirective } from "./auth/not-view-only.directive";
 import { DurationPipe } from "./date/duration.pipe";
 import { FormatMediumDatetimePipe } from "./date/format-medium-datetime.pipe";
 import { FormatMediumDatePipe } from "./date/format-medium-date.pipe";
@@ -45,6 +46,7 @@ import { MatSortModule } from "@angular/material/sort";
     TimestampToDatePipe,
     StatusLabelPipe,
     MatSortModule,
+    NotViewOnlyDirective,
     // BrowserAnimationsModule,
   ],
   declarations: [
@@ -65,6 +67,7 @@ import { MatSortModule } from "@angular/material/sort";
     AlertComponent,
     AlertErrorComponent,
     HasAnyAuthorityDirective,
+    NotViewOnlyDirective,
     DurationPipe,
     FormatMediumDatetimePipe,
     FormatMediumDatePipe,
