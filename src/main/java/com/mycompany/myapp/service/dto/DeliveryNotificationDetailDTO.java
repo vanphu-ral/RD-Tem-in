@@ -27,6 +27,8 @@ public class DeliveryNotificationDetailDTO implements Serializable {
 
     private Instant entryDate;
 
+    private Instant actualEntryDate;
+
     private Integer numberOfPo;
 
     private Integer numberOfItem;
@@ -77,6 +79,7 @@ public class DeliveryNotificationDetailDTO implements Serializable {
             this.vendorName = entity.getVendorName();
             this.contNo = entity.getContNo();
             this.entryDate = entity.getEntryDate();
+            this.actualEntryDate = entity.getActualEntryDate();
             this.numberOfPo = entity.getNumberOfPo();
             this.numberOfItem = entity.getNumberOfItem();
             this.status = entity.getStatus();
@@ -152,6 +155,14 @@ public class DeliveryNotificationDetailDTO implements Serializable {
 
     public void setEntryDate(Instant entryDate) {
         this.entryDate = entryDate;
+    }
+
+    public Instant getActualEntryDate() {
+        return actualEntryDate;
+    }
+
+    public void setActualEntryDate(Instant actualEntryDate) {
+        this.actualEntryDate = actualEntryDate;
     }
 
     public Integer getNumberOfPo() {
@@ -290,6 +301,9 @@ public class DeliveryNotificationDetailDTO implements Serializable {
             id +
             ", deliveryNotificationCode='" +
             deliveryNotificationCode +
+            "'" +
+            ", actualEntryDate='" +
+            actualEntryDate +
             "'" +
             ", status='" +
             status +

@@ -276,6 +276,9 @@ public class DeliveryNotificationResource {
         @RequestParam(required = false) Instant entryDate,
         @RequestParam(required = false) Instant entryDateFrom,
         @RequestParam(required = false) Instant entryDateTo,
+        @RequestParam(required = false) Instant actualEntryDate,
+        @RequestParam(required = false) Instant actualEntryDateFrom,
+        @RequestParam(required = false) Instant actualEntryDateTo,
         @RequestParam(required = false) Integer numberOfPo,
         @RequestParam(required = false) Integer numberOfItem,
         @RequestParam(required = false) String status,
@@ -316,6 +319,9 @@ public class DeliveryNotificationResource {
                 entryDate,
                 entryDateFrom,
                 entryDateTo,
+                actualEntryDate,
+                actualEntryDateFrom,
+                actualEntryDateTo,
                 numberOfPo,
                 numberOfItem,
                 status,
@@ -345,6 +351,7 @@ public class DeliveryNotificationResource {
      * @param vendorName the vendorName to filter by.
      * @param contNo the contNo to filter by.
      * @param entryDate the entryDate to filter by.
+     * @param actualEntryDate the actualEntryDate to filter by.
      * @param numberOfPo the numberOfPo to filter by.
      * @param numberOfItem the numberOfItem to filter by.
      * @param status the status to filter by.
@@ -366,6 +373,7 @@ public class DeliveryNotificationResource {
         @RequestParam(required = false) String vendorName,
         @RequestParam(required = false) String contNo,
         @RequestParam(required = false) Instant entryDate,
+        @RequestParam(required = false) Instant actualEntryDate,
         @RequestParam(required = false) Integer numberOfPo,
         @RequestParam(required = false) Integer numberOfItem,
         @RequestParam(required = false) String status,
@@ -412,6 +420,10 @@ public class DeliveryNotificationResource {
         if (entryDate != null) {
             criteria.setEntryDate(new InstantFilter());
             criteria.getEntryDate().setEquals(entryDate);
+        }
+        if (actualEntryDate != null) {
+            criteria.setActualEntryDate(new InstantFilter());
+            criteria.getActualEntryDate().setEquals(actualEntryDate);
         }
         if (numberOfPo != null) {
             criteria.setNumberOfPo(new IntegerFilter());

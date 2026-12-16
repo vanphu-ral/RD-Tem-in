@@ -180,6 +180,12 @@ public class DeliveryNotificationQueryService
             );
             specification = specification.and(
                 buildRangeSpecification(
+                    criteria.actualEntryDate(),
+                    DeliveryNotification_.actualEntryDate
+                )
+            );
+            specification = specification.and(
+                buildRangeSpecification(
                     criteria.numberOfPo(),
                     DeliveryNotification_.numberOfPo
                 )

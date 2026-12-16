@@ -46,6 +46,9 @@ public class DeliveryNotification implements Serializable {
     @Column(name = "entry_date")
     private Instant entryDate;
 
+    @Column(name = "actual_entry_date")
+    private Instant actualEntryDate;
+
     @Column(name = "number_of_po")
     private Integer numberOfPo;
 
@@ -200,6 +203,19 @@ public class DeliveryNotification implements Serializable {
 
     public void setEntryDate(Instant entryDate) {
         this.entryDate = entryDate;
+    }
+
+    public Instant getActualEntryDate() {
+        return this.actualEntryDate;
+    }
+
+    public DeliveryNotification actualEntryDate(Instant actualEntryDate) {
+        this.setActualEntryDate(actualEntryDate);
+        return this;
+    }
+
+    public void setActualEntryDate(Instant actualEntryDate) {
+        this.actualEntryDate = actualEntryDate;
     }
 
     public Integer getNumberOfPo() {
@@ -458,6 +474,7 @@ public class DeliveryNotification implements Serializable {
             ", vendorName='" + getVendorName() + "'" +
             ", contNo='" + getContNo() + "'" +
             ", entryDate='" + getEntryDate() + "'" +
+            ", actualEntryDate='" + getActualEntryDate() + "'" +
             ", numberOfPo=" + getNumberOfPo() +
             ", numberOfItem=" + getNumberOfItem() +
             ", status='" + getStatus() + "'" +

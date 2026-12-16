@@ -150,6 +150,9 @@ public class DeliveryNotificationService {
      * @param entryDate the entryDate to filter by.
      * @param entryDateFrom entryDate lower bound (inclusive).
      * @param entryDateTo entryDate upper bound (inclusive).
+     * @param actualEntryDate the actualEntryDate to filter by.
+     * @param actualEntryDateFrom actualEntryDate lower bound (inclusive).
+     * @param actualEntryDateTo actualEntryDate upper bound (inclusive).
      * @param numberOfPo the numberOfPo to filter by.
      * @param numberOfItem the numberOfItem to filter by.
      * @param status the status to filter by.
@@ -174,6 +177,9 @@ public class DeliveryNotificationService {
         Instant entryDate,
         Instant entryDateFrom,
         Instant entryDateTo,
+        Instant actualEntryDate,
+        Instant actualEntryDateFrom,
+        Instant actualEntryDateTo,
         Integer numberOfPo,
         Integer numberOfItem,
         String status,
@@ -227,6 +233,18 @@ public class DeliveryNotificationService {
         }
         if (entryDateTo != null) {
             criteria.entryDate().setLessThanOrEqual(entryDateTo);
+        }
+        if (actualEntryDate != null) {
+            criteria.setActualEntryDate(new InstantFilter());
+            criteria.getActualEntryDate().setEquals(actualEntryDate);
+        }
+        if (actualEntryDateFrom != null) {
+            criteria
+                .actualEntryDate()
+                .setGreaterThanOrEqual(actualEntryDateFrom);
+        }
+        if (actualEntryDateTo != null) {
+            criteria.actualEntryDate().setLessThanOrEqual(actualEntryDateTo);
         }
         if (numberOfPo != null) {
             criteria.setNumberOfPo(new IntegerFilter());

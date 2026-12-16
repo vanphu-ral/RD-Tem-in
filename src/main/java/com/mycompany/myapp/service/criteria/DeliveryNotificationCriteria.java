@@ -36,6 +36,8 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
 
     private InstantFilter entryDate;
 
+    private InstantFilter actualEntryDate;
+
     private IntegerFilter numberOfPo;
 
     private IntegerFilter numberOfItem;
@@ -92,6 +94,10 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
             .orElse(null);
         this.entryDate = other
             .optionalEntryDate()
+            .map(InstantFilter::copy)
+            .orElse(null);
+        this.actualEntryDate = other
+            .optionalActualEntryDate()
             .map(InstantFilter::copy)
             .orElse(null);
         this.numberOfPo = other
@@ -288,6 +294,25 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
 
     public void setEntryDate(InstantFilter entryDate) {
         this.entryDate = entryDate;
+    }
+
+    public InstantFilter getActualEntryDate() {
+        return actualEntryDate;
+    }
+
+    public Optional<InstantFilter> optionalActualEntryDate() {
+        return Optional.ofNullable(actualEntryDate);
+    }
+
+    public InstantFilter actualEntryDate() {
+        if (actualEntryDate == null) {
+            setActualEntryDate(new InstantFilter());
+        }
+        return actualEntryDate;
+    }
+
+    public void setActualEntryDate(InstantFilter actualEntryDate) {
+        this.actualEntryDate = actualEntryDate;
     }
 
     public IntegerFilter getNumberOfPo() {
@@ -596,6 +621,7 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
             Objects.equals(vendorName, that.vendorName) &&
             Objects.equals(contNo, that.contNo) &&
             Objects.equals(entryDate, that.entryDate) &&
+            Objects.equals(actualEntryDate, that.actualEntryDate) &&
             Objects.equals(numberOfPo, that.numberOfPo) &&
             Objects.equals(numberOfItem, that.numberOfItem) &&
             Objects.equals(status, that.status) &&
@@ -624,6 +650,7 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
             vendorName,
             contNo,
             entryDate,
+            actualEntryDate,
             numberOfPo,
             numberOfItem,
             status,
@@ -653,6 +680,7 @@ public class DeliveryNotificationCriteria implements Serializable, Criteria {
             optionalVendorName().map(f -> "vendorName=" + f + ", ").orElse("") +
             optionalContNo().map(f -> "contNo=" + f + ", ").orElse("") +
             optionalEntryDate().map(f -> "entryDate=" + f + ", ").orElse("") +
+            optionalActualEntryDate().map(f -> "actualEntryDate=" + f + ", ").orElse("") +
             optionalNumberOfPo().map(f -> "numberOfPo=" + f + ", ").orElse("") +
             optionalNumberOfItem().map(f -> "numberOfItem=" + f + ", ").orElse("") +
             optionalStatus().map(f -> "status=" + f + ", ").orElse("") +
