@@ -49,33 +49,40 @@
         </mat-form-field>
 
         <!-- Nút hành động -->
-        <button
-          mat-raised-button
-          color="primary"
-          (click)="onGenerateTemForRequest(requestId)"
-          *ngIf="!isDisableGenerate"
-        >
-          Generate tem in
-        </button>
-        <button
-          mat-raised-button
-          color="primary"
-          (click)="saveLocation()"
-          *ngIf="!isDisableGenerate"
-        >
-          Lưu
-        </button>
+        <ng-container *jhiNotViewOnly>
+          <button
+            mat-raised-button
+            color="primary"
+            (click)="onGenerateTemForRequest(requestId)"
+            *ngIf="!isDisableGenerate"
+          >
+            Generate tem in
+          </button>
+        </ng-container>
+        <ng-container *jhiNotViewOnly>
+          <button
+            mat-raised-button
+            color="primary"
+            (click)="saveLocation()"
+            *ngIf="!isDisableGenerate"
+          >
+            Lưu
+          </button>
+        </ng-container>
 
+        <ng-container *jhiNotViewOnly>
+          <button
+            mat-raised-button
+            color="primary"
+            (click)="openCsvPreview(requestId)"
+            matTooltip="Xuất Excel"
+            *ngIf="!isDisable"
+          >
+            <fa-icon [icon]="faFileCsv"></fa-icon>
+          </button>
+        </ng-container>
         <button
-          mat-raised-button
-          color="primary"
-          (click)="openCsvPreview(requestId)"
-          matTooltip="Xuất Excel"
-          *ngIf="!isDisable"
-        >
-          <fa-icon [icon]="faFileCsv"></fa-icon>
-        </button>
-        <button
+          *jhiNotViewOnly
           mat-raised-button
           color="primary"
           (click)="onExportAllClicked()"
@@ -90,25 +97,29 @@
           [matTooltipDisabled]="!isDisable"
           matTooltipPosition="above"
         >
+          <ng-container *jhiNotViewOnly>
+            <button
+              mat-raised-button
+              color="primary"
+              (click)="openPrintPreviewAll(requestId)"
+              matTooltip="In tất cả tem"
+              *ngIf="!isDisable"
+            >
+              <fa-icon [icon]="faPrint"></fa-icon>
+            </button>
+          </ng-container>
+        </span>
+        <ng-container *jhiNotViewOnly>
           <button
             mat-raised-button
-            color="primary"
-            (click)="openPrintPreviewAll(requestId)"
-            matTooltip="In tất cả tem"
+            class="btn-sap-all"
+            (click)="onSendSapAll()"
+            [disabled]="!canSendSapAll() || isSendingSap"
             *ngIf="!isDisable"
           >
-            <fa-icon [icon]="faPrint"></fa-icon>
+            Gửi SAP
           </button>
-        </span>
-        <button
-          mat-raised-button
-          class="btn-sap-all"
-          (click)="onSendSapAll()"
-          [disabled]="!canSendSapAll() || isSendingSap"
-          *ngIf="!isDisable"
-        >
-          Gửi SAP
-        </button>
+        </ng-container>
       </div>
     </div>
 
@@ -158,6 +169,7 @@
         <!-- Generate + Lưu (khi chưa generate) -->
         <ng-container *ngIf="!isDisableGenerate">
           <button
+            *jhiNotViewOnly
             mat-raised-button
             color="primary"
             (click)="onGenerateTemForRequest(requestId)"
@@ -167,6 +179,7 @@
             <span>Generate tem</span>
           </button>
           <button
+            *jhiNotViewOnly
             mat-raised-button
             color="primary"
             (click)="saveLocation()"
@@ -180,6 +193,7 @@
         <!-- Export + Print (sau khi generate) -->
         <ng-container *ngIf="!isDisable">
           <button
+            *jhiNotViewOnly
             mat-raised-button
             color="primary"
             (click)="openCsvPreview(requestId)"
@@ -191,6 +205,7 @@
           </button>
 
           <button
+            *jhiNotViewOnly
             mat-raised-button
             color="primary"
             (click)="openPrintPreviewAll(requestId)"
@@ -202,6 +217,7 @@
           </button>
 
           <button
+            *jhiNotViewOnly
             mat-raised-button
             class="mobile-action-btn btn-sap-all"
             (click)="onSendSapAll()"
@@ -214,6 +230,7 @@
 
         <!-- Upload to server -->
         <button
+          *jhiNotViewOnly
           mat-raised-button
           color="primary"
           (click)="onExportAllClicked()"
@@ -268,6 +285,7 @@
 
               <span *ngIf="isDisable">
                 <button
+                  *jhiNotViewOnly
                   mat-icon-button
                   color="accent"
                   (click)="onAction('edit', item, index)"
@@ -278,6 +296,7 @@
               </span>
 
               <!-- <span>
+                 <ng-container *jhiNotViewOnly>
                  <button
                    *ngIf="item.isEditing"
                    mat-icon-button
@@ -288,6 +307,7 @@
                  >
                    <mat-icon>check_circle</mat-icon>
                  </button>
+                 </ng-container>
                </span> -->
 
               <span
@@ -307,14 +327,16 @@
               </span>
 
               <span>
-                <button
-                  mat-icon-button
-                  (click)="onAction('exportCsv', item, index)"
-                  matTooltip="Xuất CSV"
-                  *ngIf="!isDisable"
-                >
-                  <fa-icon [icon]="faFileCsv" size="xs"></fa-icon>
-                </button>
+                <ng-container *jhiNotViewOnly>
+                  <button
+                    mat-icon-button
+                    (click)="onAction('exportCsv', item, index)"
+                    matTooltip="Xuất CSV"
+                    *ngIf="!isDisable"
+                  >
+                    <fa-icon [icon]="faFileCsv" size="xs"></fa-icon>
+                  </button>
+                </ng-container>
               </span>
               <!-- <button
                  mat-icon-button
@@ -326,6 +348,7 @@
 
               <span>
                 <button
+                  *jhiNotViewOnly
                   mat-icon-button
                   (click)="onAction('exportCsvToFixedIP', item, index)"
                   matTooltip="Xuất CSV đến server"
@@ -337,6 +360,7 @@
               </span>
               <span *ngIf="!isDisable">
                 <button
+                  *jhiNotViewOnly
                   mat-icon-button
                   (click)="onSendSapItem(item)"
                   [matTooltip]="getSapItemButtonLabel(item)"
@@ -353,14 +377,16 @@
                 [matTooltipDisabled]="!isDisable"
                 matTooltipPosition="above"
               >
-                <button
-                  mat-icon-button
-                  (click)="onAction('print', item, index)"
-                  matTooltip="In tem"
-                  *ngIf="!isDisable"
-                >
-                  <mat-icon>local_printshop</mat-icon>
-                </button>
+                <ng-container *jhiNotViewOnly>
+                  <button
+                    mat-icon-button
+                    (click)="onAction('print', item, index)"
+                    matTooltip="In tem"
+                    *ngIf="!isDisable"
+                  >
+                    <mat-icon>local_printshop</mat-icon>
+                  </button>
+                </ng-container>
               </span>
 
               <!-- <button mat-icon-button color="primary" matTooltip="Scan">
@@ -553,15 +579,17 @@
             <mat-icon>visibility</mat-icon>
           </button>
 
-          <button
-            *ngIf="isDisable"
-            mat-icon-button
-            color="accent"
-            (click)="onAction('edit', item, i)"
-            matTooltip="Sửa"
-          >
-            <mat-icon>edit</mat-icon>
-          </button>
+          <ng-container *jhiNotViewOnly>
+            <button
+              *ngIf="isDisable"
+              mat-icon-button
+              color="accent"
+              (click)="onAction('edit', item, i)"
+              matTooltip="Sửa"
+            >
+              <mat-icon>edit</mat-icon>
+            </button>
+          </ng-container>
 
           <button
             mat-icon-button
@@ -582,16 +610,19 @@
               <span>Xóa</span>
             </button>
 
-            <button
-              mat-menu-item
-              *ngIf="!isDisable"
-              (click)="onAction('exportCsv', item, i)"
-            >
-              <mat-icon>download</mat-icon>
-              <span>Xuất CSV</span>
-            </button>
+            <ng-container *jhiNotViewOnly>
+              <button
+                mat-menu-item
+                *ngIf="!isDisable"
+                (click)="onAction('exportCsv', item, i)"
+              >
+                <mat-icon>download</mat-icon>
+                <span>Xuất CSV</span>
+              </button>
+            </ng-container>
 
             <button
+              *jhiNotViewOnly
               mat-menu-item
               [disabled]="item.UploadPanacim || isDisable"
               (click)="onAction('exportCsvToFixedIP', item, i)"
@@ -600,25 +631,29 @@
               <span>Xuất CSV Server</span>
             </button>
 
-            <button
-              mat-menu-item
-              *ngIf="!isDisable"
-              [disabled]="isDisable"
-              (click)="onAction('print', item, i)"
-            >
-              <mat-icon>local_printshop</mat-icon>
-              <span>In tem</span>
-            </button>
+            <ng-container *jhiNotViewOnly>
+              <button
+                mat-menu-item
+                *ngIf="!isDisable"
+                [disabled]="isDisable"
+                (click)="onAction('print', item, i)"
+              >
+                <mat-icon>local_printshop</mat-icon>
+                <span>In tem</span>
+              </button>
+            </ng-container>
 
-            <button
-              mat-menu-item
-              *ngIf="!isDisable"
-              [disabled]="!canSendSapItem(item) || isSendingSap"
-              (click)="onSendSapItem(item)"
-            >
-              <mat-icon>cloud_upload</mat-icon>
-              <span>{{ getSapItemButtonLabel(item) }}</span>
-            </button>
+            <ng-container *jhiNotViewOnly>
+              <button
+                mat-menu-item
+                *ngIf="!isDisable"
+                [disabled]="!canSendSapItem(item) || isSendingSap"
+                (click)="onSendSapItem(item)"
+              >
+                <mat-icon>cloud_upload</mat-icon>
+                <span>{{ getSapItemButtonLabel(item) }}</span>
+              </button>
+            </ng-container>
 
             <!-- <button mat-menu-item>
               <mat-icon>qr_code_scanner</mat-icon>

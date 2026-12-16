@@ -49,6 +49,7 @@ import {
 import { FormBuilder, FormGroup, Validators } from "@angular/forms";
 import { MatSnackBar } from "@angular/material/snack-bar";
 import { AccountService } from "app/core/auth/account.service";
+import { Authority } from "app/config/authority.constants";
 import {
   catchError,
   finalize,
@@ -414,6 +415,11 @@ export class AddNewLenhSanXuatComponent implements OnInit {
   maKhoNhapOptionsTP: { value: string; label: string }[] = [];
 
   isUnsaved = false;
+
+  /** Tài khoản chỉ xem: disable các nút thao tác, ẩn nút xoá */
+  get isViewOnly(): boolean {
+    return this.accountService.hasAnyAuthority(Authority.WMS_VIEW_ONLY);
+  }
 
   // Data source
   productionOrders: ProductionOrder[] = [];

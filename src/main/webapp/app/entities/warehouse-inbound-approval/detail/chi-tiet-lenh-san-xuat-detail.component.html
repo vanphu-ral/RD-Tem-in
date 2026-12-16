@@ -15,6 +15,7 @@
       </h2>
       <div class="headling-btn">
         <button
+          *jhiNotViewOnly
           class="btn export-btn export-excel"
           style="background-color: red"
           (click)="panacimError()"
@@ -28,6 +29,7 @@
           Export to csv
         </button>
         <button
+          *jhiNotViewOnly
           class="btn export-btn"
           style="background-color: #2196f3; color: white"
           (click)="openConfirmModal(confirmModal)"

@@ -85,6 +85,7 @@
           <td mat-cell data-label="Mã kho nhập" *matCellDef="let element">
             <mat-form-field appearance="outline" class="compact-field">
               <mat-select
+                [disabled]="isViewOnly"
                 [(ngModel)]="element.maKhoNhap"
                 placeholder="Chọn kho"
                 (selectionChange)="onMaKhoNhapChange($event.value)"
@@ -248,6 +249,7 @@
                 <mat-form-field appearance="outline" class="full-width">
                   <mat-label>Mã kho nhập</mat-label>
                   <mat-select
+                    [disabled]="isViewOnly"
                     [(value)]="element.maKhoNhap"
                     placeholder="Chọn kho"
                     (selectionChange)="onMaKhoNhapChange($event.value)"
@@ -288,7 +290,12 @@
       </div>
     </div>
     <div class="action-buttons">
-      <button mat-raised-button color="primary" (click)="saveWarehouseNotes()">
+      <button
+        [disabled]="isViewOnly"
+        mat-raised-button
+        color="primary"
+        (click)="saveWarehouseNotes()"
+      >
         <mat-icon>save</mat-icon>
         Lưu ghi chú kho
       </button>
@@ -434,6 +441,7 @@
                     <mat-icon>visibility</mat-icon>
                   </button>
                   <button
+                    *jhiNotViewOnly
                     mat-icon-button
                     color="warn"
                     (click)="deleteBox(i)"
@@ -500,6 +508,7 @@
                       Chi tiết
                     </button>
                     <button
+                      *jhiNotViewOnly
                       mat-stroked-button
                       color="warn"
                       (click)="deleteBox(i)"
@@ -712,6 +721,7 @@
                     <mat-icon>system_update_alt</mat-icon>
                   </button> -->
                   <button
+                    *jhiNotViewOnly
                     mat-icon-button
                     color="warn"
                     (click)="deletePallet(element)"
@@ -792,6 +802,7 @@
                       Chi tiết
                     </button>
                     <button
+                      *jhiNotViewOnly
                       mat-stroked-button
                       color="warn"
                       (click)="deletePallet(element)"
@@ -904,6 +915,7 @@
                     >
                       <!-- Header autocomplete + Enter để apply -->
                       <input
+                        [disabled]="isViewOnly"
                         matInput
                         placeholder="Chọn kho"
                         [(ngModel)]="storageUnitHeaderValue"
@@ -925,6 +937,7 @@
                     </mat-form-field>
 
                     <button
+                      [disabled]="isViewOnly"
                       mat-icon-button
                       color="primary"
                       (click)="applyStorageUnitToAll()"
@@ -946,6 +959,7 @@
                   >
                     <!-- dùng two-way binding để model luôn cập nhật -->
                     <input
+                      [disabled]="isViewOnly"
                       matInput
                       placeholder="Chọn kho"
                       [(ngModel)]="element.storageUnit"
@@ -1054,6 +1068,7 @@
                     <mat-icon>visibility</mat-icon>
                   </button>
                   <button
+                    *jhiNotViewOnly
                     mat-icon-button
                     color="warn"
                     (click)="deleteReelGroup(i)"
@@ -1147,6 +1162,7 @@
                       Chi tiết
                     </button>
                     <button
+                      *jhiNotViewOnly
                       mat-stroked-button
                       color="warn"
                       (click)="deleteReelGroup(i)"
@@ -1165,6 +1181,7 @@
 
     <div class="pakage-button desktop-only">
       <button
+        [disabled]="isViewOnly"
         mat-raised-button
         color="primary"
         class="add-box-btn"
@@ -1174,6 +1191,7 @@
         Tạo thùng mới
       </button>
       <button
+        [disabled]="isViewOnly"
         mat-raised-button
         color="primary"
         class="add-box-btn"
@@ -1195,6 +1213,7 @@
         Xuất QR Box (TP)
       </button>
       <button
+        [disabled]="isViewOnly"
         mat-raised-button
         color="accent"
         (click)="openPackagePalletDialog()"
@@ -1217,6 +1236,7 @@
     </button>
 
     <button
+      [disabled]="isViewOnly"
       mat-fab
       class="add-box-btn"
       (click)="openCreateBoxDialog(); toggleFabMenu()"
@@ -1227,6 +1247,7 @@
     </button>
 
     <button
+      [disabled]="isViewOnly"
       mat-fab
       class="add-box-btn"
       (click)="openCreatePalletDialog(); toggleFabMenu()"
@@ -1248,6 +1269,7 @@
     </button>
 
     <button
+      [disabled]="isViewOnly"
       mat-fab
       color="accent"
       (click)="openPackagePalletDialog(); toggleFabMenu()"
@@ -1268,6 +1290,7 @@
       Trở lại
     </button>
     <button
+      [disabled]="isViewOnly"
       mat-raised-button
       color="primary"
       (click)="onComplete(maLenhSanXuatId!)"
@@ -1276,7 +1299,12 @@
       Hoàn thành
     </button>
 
-    <button mat-raised-button color="primary" (click)="onApprove()">
+    <button
+      [disabled]="isViewOnly"
+      mat-raised-button
+      color="primary"
+      (click)="onApprove()"
+    >
       <mat-icon>check_circle_outline</mat-icon>
       {{ isThanhPham ? "Gửi phê duyệt WMS" : "Gửi phê duyệt" }}
     </button>

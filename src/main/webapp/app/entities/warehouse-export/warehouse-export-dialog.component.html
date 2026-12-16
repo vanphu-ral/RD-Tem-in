@@ -68,6 +68,7 @@
       <div class="we-input">
         <mat-icon>qr_code_scanner</mat-icon>
         <input
+          *jhiNotViewOnly
           #palletInput
           id="wePallet"
           [(ngModel)]="ws.palletCode"
@@ -81,6 +82,7 @@
       <div class="we-input">
         <mat-icon>qr_code_scanner</mat-icon>
         <input
+          *jhiNotViewOnly
           #boxInput
           id="weBox"
           [(ngModel)]="ws.boxCode"
@@ -760,16 +762,18 @@
       <section class="we-panel we-scanned">
         <div class="we-panel-head">
           <h3>Thông tin đã scan</h3>
-          <button
-            *ngIf="hasSession && (ws.boxes.length || savedBoxCount)"
-            type="button"
-            class="we-del-all"
-            [disabled]="isDeletingBoxes || isCompleting || isCancelling"
-            (click)="onDeleteAllBoxes()"
-          >
-            <mat-icon>delete_sweep</mat-icon>
-            {{ isDeletingBoxes ? "Đang xoá..." : "Xoá tất cả" }}
-          </button>
+          <ng-container *jhiNotViewOnly>
+            <button
+              *ngIf="hasSession && (ws.boxes.length || savedBoxCount)"
+              type="button"
+              class="we-del-all"
+              [disabled]="isDeletingBoxes || isCompleting || isCancelling"
+              (click)="onDeleteAllBoxes()"
+            >
+              <mat-icon>delete_sweep</mat-icon>
+              {{ isDeletingBoxes ? "Đang xoá..." : "Xoá tất cả" }}
+            </button>
+          </ng-container>
         </div>
         <div class="we-subtabs">
           <button
@@ -905,6 +909,7 @@
                 </td>
                 <td class="col-del">
                   <button
+                    *jhiNotViewOnly
                     type="button"
                     class="we-del"
                     matTooltip="Bỏ thùng"
@@ -965,20 +970,22 @@
                         >Đang lưu...</span
                       >
                     </ng-container>
-                    <button
-                      type="button"
-                      class="we-split-btn"
-                      *ngIf="canSplit(b)"
-                      [class.warn]="needsSplit(b)"
-                      [matTooltip]="
-                        needsSplit(b)
-                          ? 'SL xuất ít hơn SL trong thùng — cần tách tem cho phần dư ở lại kho'
-                          : 'Tách tem: tem gốc đi theo SL xuất, phần dư sinh tem mới ở lại kho'
-                      "
-                      (click)="onSplitBox(b)"
-                    >
-                      <mat-icon>content_cut</mat-icon> Tách tem
-                    </button>
+                    <ng-container *jhiNotViewOnly>
+                      <button
+                        type="button"
+                        class="we-split-btn"
+                        *ngIf="canSplit(b)"
+                        [class.warn]="needsSplit(b)"
+                        [matTooltip]="
+                          needsSplit(b)
+                            ? 'SL xuất ít hơn SL trong thùng — cần tách tem cho phần dư ở lại kho'
+                            : 'Tách tem: tem gốc đi theo SL xuất, phần dư sinh tem mới ở lại kho'
+                        "
+                        (click)="onSplitBox(b)"
+                      >
+                        <mat-icon>content_cut</mat-icon> Tách tem
+                      </button>
+                    </ng-container>
                   </td>
                   <td class="mono">{{ b.materialCode }}</td>
                   <td class="mono">{{ b.partNumber || "—" }}</td>
@@ -1032,6 +1039,7 @@
                   </td>
                   <td class="col-del">
                     <button
+                      *jhiNotViewOnly
                       type="button"
                       class="we-del"
                       [matTooltip]="
@@ -1065,6 +1073,7 @@
                     >
                     <span class="we-split-print">
                       <button
+                        *jhiNotViewOnly
                         type="button"
                         title="In tem tách theo mẫu Rạng Đông"
                         [disabled]="isBusy"
@@ -1073,6 +1082,7 @@
                         <mat-icon>print</mat-icon> Tem RĐ
                       </button>
                       <button
+                        *jhiNotViewOnly
                         type="button"
                         title="In tem tách theo mẫu NCC"
                         [disabled]="isBusy"
@@ -1184,6 +1194,7 @@
                           <td>{{ b.expirationDate || "—" }}</td>
                           <td class="col-del">
                             <button
+                              *jhiNotViewOnly
                               type="button"
                               class="we-del"
                               [matTooltip]="
@@ -1269,25 +1280,30 @@
   <!-- Footer -->
   <div class="we-footer">
     <!-- Phiên đã có thùng → ẩn Hủy (xoá hết thùng mới hủy được phiên) -->
+    <ng-container *jhiNotViewOnly>
+      <button
+        *ngIf="canCancelSession"
+        type="button"
+        class="we-btn cancel"
+        [disabled]="isCompleting || isCancelling || isDeletingBoxes"
+        (click)="onCancel()"
+      >
+        {{ isCancelling ? "Đang hủy..." : "Hủy" }}
+      </button>
+    </ng-container>
+    <ng-container *jhiNotViewOnly>
+      <button
+        *ngIf="!hasSession"
+        type="button"
+        class="we-btn send"
+        [disabled]="isSending || isCompleting"
+        (click)="onSend()"
+      >
+        {{ isSending ? "Đang gửi..." : "Gửi" }}
+      </button>
+    </ng-container>
     <button
-      *ngIf="canCancelSession"
-      type="button"
-      class="we-btn cancel"
-      [disabled]="isCompleting || isCancelling || isDeletingBoxes"
-      (click)="onCancel()"
-    >
-      {{ isCancelling ? "Đang hủy..." : "Hủy" }}
-    </button>
-    <button
-      *ngIf="!hasSession"
-      type="button"
-      class="we-btn send"
-      [disabled]="isSending || isCompleting"
-      (click)="onSend()"
-    >
-      {{ isSending ? "Đang gửi..." : "Gửi" }}
-    </button>
-    <button
+      *jhiNotViewOnly
       type="button"
       class="we-btn complete"
       [disabled]="isCompleting"
@@ -1388,6 +1404,7 @@
     <div class="mx-scan-input" [attr.data-mode]="mobileScanMode">
       <mat-icon>qr_code_scanner</mat-icon>
       <input
+        *jhiNotViewOnly
         #mobileScanInput
         [(ngModel)]="mobileScanCode"
         (keydown.enter)="onMobileScanEnter()"
@@ -1731,16 +1748,18 @@
 
     <!-- ===== Tab: Đã scan ===== -->
     <ng-container *ngIf="mobileTab === 'scanned'">
-      <button
-        *ngIf="hasSession && (ws.boxes.length || savedBoxCount)"
-        type="button"
-        class="mx-del-all"
-        [disabled]="isDeletingBoxes || isCompleting || isCancelling"
-        (click)="onDeleteAllBoxes()"
-      >
-        <mat-icon>delete_sweep</mat-icon>
-        {{ isDeletingBoxes ? "Đang xoá..." : "Xoá tất cả thùng" }}
-      </button>
+      <ng-container *jhiNotViewOnly>
+        <button
+          *ngIf="hasSession && (ws.boxes.length || savedBoxCount)"
+          type="button"
+          class="mx-del-all"
+          [disabled]="isDeletingBoxes || isCompleting || isCancelling"
+          (click)="onDeleteAllBoxes()"
+        >
+          <mat-icon>delete_sweep</mat-icon>
+          {{ isDeletingBoxes ? "Đang xoá..." : "Xoá tất cả thùng" }}
+        </button>
+      </ng-container>
       <div class="mx-bulk" *ngIf="ws.boxes.length">
         <input
           [(ngModel)]="bulkLocation"
@@ -1794,6 +1813,7 @@
             >
           </ng-container>
           <button
+            *jhiNotViewOnly
             type="button"
             class="mx-del"
             [disabled]="isDeletingBoxes || isBoxExported(b)"
@@ -1888,6 +1908,7 @@
           >
           <span class="we-split-print">
             <button
+              *jhiNotViewOnly
               type="button"
               [disabled]="isBusy"
               (click)="reprintSplit(b, 'rd')"
@@ -1895,6 +1916,7 @@
               <mat-icon>print</mat-icon> Tem RĐ
             </button>
             <button
+              *jhiNotViewOnly
               type="button"
               [disabled]="isBusy"
               (click)="reprintSplit(b, 'vendor')"
@@ -1903,16 +1925,18 @@
             </button>
           </span>
         </div>
-        <button
-          type="button"
-          class="we-split-btn wide"
-          *ngIf="canSplit(b)"
-          [class.warn]="needsSplit(b)"
-          (click)="onSplitBox(b)"
-        >
-          <mat-icon>content_cut</mat-icon>
-          {{ needsSplit(b) ? "Tách tem phần dư (bắt buộc)" : "Tách tem" }}
-        </button>
+        <ng-container *jhiNotViewOnly>
+          <button
+            type="button"
+            class="we-split-btn wide"
+            *ngIf="canSplit(b)"
+            [class.warn]="needsSplit(b)"
+            (click)="onSplitBox(b)"
+          >
+            <mat-icon>content_cut</mat-icon>
+            {{ needsSplit(b) ? "Tách tem phần dư (bắt buộc)" : "Tách tem" }}
+          </button>
+        </ng-container>
         <div class="loc-error mx-box-error" *ngIf="locationIssue(b) as issue">
           {{ issue }}
         </div>
@@ -1948,25 +1972,30 @@
       </div>
 
       <div class="mx-submit-row">
+        <ng-container *jhiNotViewOnly>
+          <button
+            *ngIf="!hasSession"
+            type="button"
+            class="mx-submit send"
+            [disabled]="isSending || isCompleting || !ws.boxes.length"
+            (click)="onSend()"
+          >
+            {{ isSending ? "Đang gửi..." : "Gửi" }}
+          </button>
+        </ng-container>
+        <ng-container *jhiNotViewOnly>
+          <button
+            *ngIf="hasSession && canCancelSession"
+            type="button"
+            class="mx-submit cancel"
+            [disabled]="isCompleting || isCancelling || isDeletingBoxes"
+            (click)="onCancel()"
+          >
+            {{ isCancelling ? "Đang hủy..." : "Hủy" }}
+          </button>
+        </ng-container>
         <button
-          *ngIf="!hasSession"
-          type="button"
-          class="mx-submit send"
-          [disabled]="isSending || isCompleting || !ws.boxes.length"
-          (click)="onSend()"
-        >
-          {{ isSending ? "Đang gửi..." : "Gửi" }}
-        </button>
-        <button
-          *ngIf="hasSession && canCancelSession"
-          type="button"
-          class="mx-submit cancel"
-          [disabled]="isCompleting || isCancelling || isDeletingBoxes"
-          (click)="onCancel()"
-        >
-          {{ isCancelling ? "Đang hủy..." : "Hủy" }}
-        </button>
-        <button
+          *jhiNotViewOnly
           type="button"
           class="mx-submit"
           [disabled]="isCompleting || isCancelling || !ws.boxes.length"

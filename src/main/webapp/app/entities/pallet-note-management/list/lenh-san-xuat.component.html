@@ -5,6 +5,7 @@
 
       <div class="d-flex justify-content-end">
         <button
+          *jhiNotViewOnly
           [routerLink]="['/warehouse-note-infos', 'add-new']"
           class="btn btn-info me-2"
           data-cy="entityDetailsButton"
@@ -402,14 +403,20 @@
               </td>
               <td>{{ lenhSanXuat.comment }}</td>
               <td class="text-end">
-                <div class="btn-group" *jhiHasAnyAuthority="'ROLE_ADMIN_TEM'">
+                <div
+                  class="btn-group"
+                  *jhiHasAnyAuthority="['ROLE_ADMIN_TEM', 'ROLE_WMS_VIEW_ONLY']"
+                >
                   <button
-                    *jhiHasAnyAuthority="'ROLE_USER_TEM'"
+                    *jhiHasAnyAuthority="[
+                      'ROLE_USER_TEM',
+                      'ROLE_WMS_VIEW_ONLY',
+                    ]"
                     type="submit"
                     [routerLink]="[
                       '/warehouse-note-infos',
                       lenhSanXuat.id,
-                      'view',
+                      'add-new',
                     ]"
                     class="btn btn-info btn-sm detail-btn"
                     data-cy="entityDetailsButton"
@@ -431,34 +438,38 @@
                   >
                     <fa-icon icon="pencil-alt"></fa-icon>
                   </button> -->
-                  <button
-                    *ngIf="lenhSanXuat.trangThai === 'Bản nháp'"
-                    type="submit"
-                    [routerLink]="[
-                      '/warehouse-note-infos',
-                      lenhSanXuat.id,
-                      'add-new',
-                    ]"
-                    class="btn btn-primary btn-sm"
-                    data-cy="entityEditButton"
-                    data-bs-toggle="tooltip"
-                    title="Chỉnh sửa"
-                  >
-                    <fa-icon icon="pencil-alt"></fa-icon>
-                  </button>
+                  <ng-container *jhiNotViewOnly>
+                    <button
+                      *ngIf="lenhSanXuat.trangThai === 'Bản nháp'"
+                      type="submit"
+                      [routerLink]="[
+                        '/warehouse-note-infos',
+                        lenhSanXuat.id,
+                        'add-new',
+                      ]"
+                      class="btn btn-primary btn-sm"
+                      data-cy="entityEditButton"
+                      data-bs-toggle="tooltip"
+                      title="Chỉnh sửa"
+                    >
+                      <fa-icon icon="pencil-alt"></fa-icon>
+                    </button>
+                  </ng-container>
 
-                  <button
-                    *ngIf="lenhSanXuat.trangThai === 'Bản nháp'"
-                    type="submit"
-                    (click)="delete(lenhSanXuat)"
-                    class="btn btn-danger btn-sm"
-                    data-cy="entityDeleteButton"
-                    data-bs-toggle="tooltip"
-                    title="Xoá"
-                  >
-                    <fa-icon icon="times"></fa-icon>
-                    <!-- <span class="d-none d-md-inline">Delete</span> -->
-                  </button>
+                  <ng-container *jhiNotViewOnly>
+                    <button
+                      *ngIf="lenhSanXuat.trangThai === 'Bản nháp'"
+                      type="submit"
+                      (click)="delete(lenhSanXuat)"
+                      class="btn btn-danger btn-sm"
+                      data-cy="entityDeleteButton"
+                      data-bs-toggle="tooltip"
+                      title="Xoá"
+                    >
+                      <fa-icon icon="times"></fa-icon>
+                      <!-- <span class="d-none d-md-inline">Delete</span> -->
+                    </button>
+                  </ng-container>
                 </div>
               </td>
             </tr>
@@ -697,15 +708,15 @@
               <!-- Actions -->
               <div
                 class="card-actions-mobile"
-                *jhiHasAnyAuthority="'ROLE_ADMIN_TEM'"
+                *jhiHasAnyAuthority="['ROLE_ADMIN_TEM', 'ROLE_WMS_VIEW_ONLY']"
               >
                 <button
-                  *jhiHasAnyAuthority="'ROLE_USER_TEM'"
+                  *jhiHasAnyAuthority="['ROLE_USER_TEM', 'ROLE_WMS_VIEW_ONLY']"
                   class="btn btn-sm btn-info"
                   [routerLink]="[
                     '/warehouse-note-infos',
                     lenhSanXuat.id,
-                    'view',
+                    'add-new',
                   ]"
                   data-bs-toggle="tooltip"
                   title="Xem chi tiết"
@@ -714,31 +725,35 @@
                   Chi tiết
                 </button>
 
-                <button
-                  *ngIf="lenhSanXuat.trangThai === 'Bản nháp'"
-                  class="btn btn-sm btn-primary"
-                  [routerLink]="[
-                    '/warehouse-note-infos',
-                    lenhSanXuat.id,
-                    'add-new',
-                  ]"
-                  data-bs-toggle="tooltip"
-                  title="Chỉnh sửa"
-                >
-                  <fa-icon icon="pencil-alt"></fa-icon>
-                  Sửa
-                </button>
+                <ng-container *jhiNotViewOnly>
+                  <button
+                    *ngIf="lenhSanXuat.trangThai === 'Bản nháp'"
+                    class="btn btn-sm btn-primary"
+                    [routerLink]="[
+                      '/warehouse-note-infos',
+                      lenhSanXuat.id,
+                      'add-new',
+                    ]"
+                    data-bs-toggle="tooltip"
+                    title="Chỉnh sửa"
+                  >
+                    <fa-icon icon="pencil-alt"></fa-icon>
+                    Sửa
+                  </button>
+                </ng-container>
 
-                <button
-                  *ngIf="lenhSanXuat.trangThai === 'Bản nháp'"
-                  class="btn btn-sm btn-danger"
-                  (click)="delete(lenhSanXuat)"
-                  data-bs-toggle="tooltip"
-                  title="Xoá"
-                >
-                  <fa-icon icon="times"></fa-icon>
-                  Xóa
-                </button>
+                <ng-container *jhiNotViewOnly>
+                  <button
+                    *ngIf="lenhSanXuat.trangThai === 'Bản nháp'"
+                    class="btn btn-sm btn-danger"
+                    (click)="delete(lenhSanXuat)"
+                    data-bs-toggle="tooltip"
+                    title="Xoá"
+                  >
+                    <fa-icon icon="times"></fa-icon>
+                    Xóa
+                  </button>
+                </ng-container>
               </div>
             </div>
           </div>

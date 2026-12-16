@@ -17,6 +17,7 @@ import { DialogContentExampleDialogComponent } from "./confirm-dialog/confirm-di
 import { PreviewOrderDialogComponent } from "./preview-order-dialog/preview-order-dialog.component";
 import { AlertService } from "app/core/util/alert.service";
 import { AccountService } from "app/core/auth/account.service";
+import { Authority } from "app/config/authority.constants";
 
 interface TemMaterialItem {
   id: number;
@@ -83,7 +84,11 @@ export class GenerateTemInComponent implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     this.accountService.identity().subscribe((account) => {
-      this.filterValues.createdBy = account?.login ?? "";
+      // Tài khoản chỉ xem: không tự lọc theo người tạo, hiển thị toàn bộ danh sách
+      const viewOnly = !!account?.authorities?.includes(
+        Authority.WMS_VIEW_ONLY,
+      );
+      this.filterValues.createdBy = viewOnly ? "" : (account?.login ?? "");
       this.loadRequests();
     });
   }

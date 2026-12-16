@@ -129,6 +129,7 @@
               Xuất hàng
             </button> -->
             <button
+              *jhiNotViewOnly
               type="button"
               class="pm-btn primary"
               [class.on]="scanMode === 'location'"
@@ -137,6 +138,7 @@
               Cập nhật vị trí
             </button>
             <button
+              *jhiNotViewOnly
               type="button"
               class="pm-btn primary"
               [class.on]="scanMode === 'add'"
@@ -145,6 +147,7 @@
               <mat-icon>add</mat-icon>Scan thêm thùng
             </button>
             <button
+              *jhiNotViewOnly
               type="button"
               class="pm-btn warn-outline"
               [class.on]="scanMode === 'remove'"
@@ -224,6 +227,7 @@
           >
           <div class="pm-toolbar-actions">
             <button
+              *jhiNotViewOnly
               type="button"
               class="pm-btn danger-outline"
               [disabled]="!selectedRows.length"
@@ -232,6 +236,7 @@
               Gỡ thùng đã chọn
             </button>
             <button
+              *jhiNotViewOnly
               type="button"
               class="pm-btn danger"
               [disabled]="!activeRows.length"
@@ -347,24 +352,28 @@
                     >
                   </td>
                   <td class="col-act">
-                    <button
-                      *ngIf="!r.pendingRemove"
-                      type="button"
-                      class="row-btn remove"
-                      title="Gỡ thùng"
-                      (click)="stageRemove(r)"
-                    >
-                      <mat-icon>close</mat-icon>
-                    </button>
-                    <button
-                      *ngIf="r.pendingRemove"
-                      type="button"
-                      class="row-btn undo"
-                      title="Hoàn tác"
-                      (click)="undoRemove(r)"
-                    >
-                      <mat-icon>undo</mat-icon>
-                    </button>
+                    <ng-container *jhiNotViewOnly>
+                      <button
+                        *ngIf="!r.pendingRemove"
+                        type="button"
+                        class="row-btn remove"
+                        title="Gỡ thùng"
+                        (click)="stageRemove(r)"
+                      >
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    </ng-container>
+                    <ng-container *jhiNotViewOnly>
+                      <button
+                        *ngIf="r.pendingRemove"
+                        type="button"
+                        class="row-btn undo"
+                        title="Hoàn tác"
+                        (click)="undoRemove(r)"
+                      >
+                        <mat-icon>undo</mat-icon>
+                      </button>
+                    </ng-container>
                   </td>
                 </tr>
               </ng-container>
@@ -382,6 +391,7 @@
             Hủy
           </button>
           <button
+            *jhiNotViewOnly
             type="button"
             class="pm-btn primary"
             [disabled]="!hasChanges || isSaving"

@@ -20,6 +20,7 @@ import {
   toArray,
 } from "rxjs/operators";
 import { CommonModule } from "@angular/common";
+import { NotViewOnlyDirective } from "app/shared/auth/not-view-only.directive";
 import { FormsModule } from "@angular/forms";
 import {
   MAT_DIALOG_DATA,
@@ -273,6 +274,7 @@ const ITEM_STOCK_CONCURRENCY = 20;
   selector: "jhi-warehouse-export-dialog",
   standalone: true,
   imports: [
+    NotViewOnlyDirective,
     CommonModule,
     FormsModule,
     MatDialogModule,

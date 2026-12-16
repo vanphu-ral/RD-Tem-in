@@ -23,6 +23,7 @@
         </div>
       </mat-menu>
       <button
+        *jhiNotViewOnly
         mat-raised-button
         color="primary"
         [routerLink]="['add-info-tem-ncc']"
@@ -78,6 +79,7 @@
               <mat-icon>qr_code_2</mat-icon>
             </button>
             <button
+              *jhiNotViewOnly
               mat-icon-button
               type="button"
               color="warn"
@@ -1151,6 +1153,7 @@
 
       <div class="po-card-actions" *ngIf="!isLocked(selectedDelivery)">
         <button
+          *jhiNotViewOnly
           type="button"
           class="btn-import-sys"
           (click)="onImportSystem(po, $event)"
@@ -1187,15 +1190,17 @@
                 }}</span
               >
             </div>
-            <button
-              *ngIf="!isLocked(selectedDelivery)"
-              type="button"
-              class="btn-declare-unknown"
-              (click)="onDeclareUnknown(m, $event)"
-            >
-              <mat-icon>add_circle_outline</mat-icon>
-              Khai báo không xác định
-            </button>
+            <ng-container *jhiNotViewOnly>
+              <button
+                *ngIf="!isLocked(selectedDelivery)"
+                type="button"
+                class="btn-declare-unknown"
+                (click)="onDeclareUnknown(m, $event)"
+              >
+                <mat-icon>add_circle_outline</mat-icon>
+                Khai báo không xác định
+              </button>
+            </ng-container>
           </div>
           <span class="status-pill sm" [ngClass]="mobileMaterialStatusClass(m)">
             {{ mobileMaterialStatus(m) }}
@@ -1207,6 +1212,7 @@
 
   <div class="mobile-footer">
     <button
+      *jhiNotViewOnly
       type="button"
       class="btn-search-orange"
       [disabled]="isLocked(selectedDelivery)"

@@ -12,6 +12,7 @@
         <span>In Pallet</span>
       </button>
       <button
+        *jhiNotViewOnly
         mat-raised-button
         color="primary"
         type="button"
@@ -198,6 +199,7 @@
               }}</mat-icon>
             </button>
             <button
+              *jhiNotViewOnly
               mat-icon-button
               type="button"
               matTooltip="In"
@@ -206,6 +208,7 @@
               <mat-icon>print</mat-icon>
             </button>
             <button
+              *jhiNotViewOnly
               mat-icon-button
               type="button"
               matTooltip="Xóa"
@@ -583,6 +586,7 @@
 
         <div class="pallet-card-actions">
           <button
+            *jhiNotViewOnly
             mat-stroked-button
             type="button"
             (click)="onPrint(row); $event.stopPropagation()"
@@ -591,6 +595,7 @@
             In
           </button>
           <button
+            *jhiNotViewOnly
             mat-stroked-button
             type="button"
             color="warn"

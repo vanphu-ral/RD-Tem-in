@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { NotViewOnlyDirective } from "app/shared/auth/not-view-only.directive";
 import { FormsModule } from "@angular/forms";
 import { RouterModule } from "@angular/router";
 import { MatDialog, MatDialogModule } from "@angular/material/dialog";
@@ -45,6 +46,7 @@ const SOURCE_LABELS: Record<string, string> = {
   selector: "jhi-split-labels",
   standalone: true,
   imports: [
+    NotViewOnlyDirective,
     CommonModule,
     FormsModule,
     RouterModule,

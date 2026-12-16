@@ -24,6 +24,7 @@ const infoTemNccRoute: Routes = [
   {
     path: "add-info-tem-ncc",
     component: AddInfoTemNccComponent,
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {

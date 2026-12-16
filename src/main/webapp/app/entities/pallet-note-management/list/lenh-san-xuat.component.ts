@@ -25,6 +25,7 @@ import { LenhSanXuatDeleteDialogComponent } from "../delete/lenh-san-xuat-delete
 import { PageEvent } from "@angular/material/paginator";
 import { environment } from "app/environments/environment";
 import { AccountService } from "app/core/auth/account.service";
+import { Authority } from "app/config/authority.constants";
 @Component({
   selector: "jhi-lenh-san-xuat",
   templateUrl: "./lenh-san-xuat.component.html",
@@ -150,6 +151,8 @@ export class LenhSanXuatComponent implements OnInit {
   createByInput = ""; // giá trị hiển thị trong input
   createByTouched = false;
   isAdminTem = false;
+  /** Tài khoản chỉ xem: không tự lọc theo người tạo (giống admin) */
+  isViewOnly = false;
   showAllOrders = false;
 
   constructor(
@@ -398,6 +401,9 @@ export class LenhSanXuatComponent implements OnInit {
     this.accountService.identity().subscribe({
       next: (account) => {
         this.isAdminTem = !!account?.authorities?.includes?.("ROLE_ADMIN_TEM");
+        this.isViewOnly = !!account?.authorities?.includes?.(
+          Authority.WMS_VIEW_ONLY,
+        );
         this.initSearchState(account?.login ?? "unknown");
       },
       error: () => {
@@ -704,7 +710,7 @@ export class LenhSanXuatComponent implements OnInit {
     addIf("version", this.version);
     addIf("storageCode", this.storageCode);
     if (!this.showAllOrders) {
-      if (!this.isAdminTem) {
+      if (!this.isAdminTem && !this.isViewOnly) {
         const effectiveCreateBy = this.createByTouched
           ? (this.createByInput ?? "")
           : (this.hiddenCreateBy ?? "");
@@ -748,7 +754,10 @@ export class LenhSanXuatComponent implements OnInit {
 
       // dùng currentUserLogin đã resolve
       this.hiddenCreateBy = this.createByInput || currentUserLogin;
-      this.createBy = this.isAdminTem ? this.createBy : this.hiddenCreateBy;
+      this.createBy =
+        this.isAdminTem || this.isViewOnly
+          ? this.createBy
+          : this.hiddenCreateBy;
 
       if (this.pageNumber > 1) {
         this.backPageBtn = false;
@@ -758,7 +767,7 @@ export class LenhSanXuatComponent implements OnInit {
       this.hiddenCreateBy = currentUserLogin;
       this.createByInput = "";
       this.createByTouched = false;
-      this.createBy = this.hiddenCreateBy; // set createBy
+      this.createBy = this.isViewOnly ? "" : this.hiddenCreateBy; // set createBy
     }
 
     this.getLenhSanXuatList();
