@@ -7,8 +7,11 @@ import { AuthServerProvider } from "app/core/auth/auth-session.service";
 export interface SapTokenProfile {
   /** Tài khoản SAP — claim "sapUser" ("" nếu chưa gán) */
   sapUser: string;
-  /** Mã kho — claim "whsCode" ("" nếu chưa gán; 1 user 1 kho) */
-  whsCode: string;
+  /**
+   * Các mã kho user được quản lý — claim "whsCode" ([] nếu chưa gán). Claim có thể là
+   * mảng JSON, chuỗi "[03, IQC]" hoặc chuỗi 1 kho "03".
+   */
+  whsCodes: string[];
 }
 
 @Injectable({ providedIn: "root" })
@@ -22,7 +25,7 @@ export class SsoUserService {
         const claims = this.decodeToken(token);
         return {
           sapUser: claimText(claims["sapUser"]),
-          whsCode: claimText(claims["whsCode"]),
+          whsCodes: claimList(claims["whsCode"]),
         };
       }),
     );
@@ -42,6 +45,27 @@ export class SsoUserService {
     );
     return JSON.parse(json) as Record<string, unknown>;
   }
+}
+
+/** Claim dạng mảng / chuỗi "[03, IQC]" / "03, IQC" / "03" → danh sách mã đã trim, không trùng */
+function claimList(claim: unknown): string[] {
+  const items = Array.isArray(claim)
+    ? claim
+    : typeof claim === "string"
+      ? claim.replace(/^\s*\[|\]\s*$/g, "").split(",")
+      : [];
+  const codes = items
+    .map((v) =>
+      typeof v === "string" || typeof v === "number" ? String(v) : "",
+    )
+    .map((v) =>
+      v
+        .trim()
+        .replace(/^["']|["']$/g, "")
+        .trim(),
+    )
+    .filter(Boolean);
+  return [...new Set(codes)];
 }
 
 /** Claim dạng chuỗi hoặc mảng (lấy phần tử đầu) → chuỗi đã trim */

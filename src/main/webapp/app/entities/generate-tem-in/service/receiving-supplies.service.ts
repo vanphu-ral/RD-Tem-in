@@ -1,4 +1,5 @@
 import { Injectable } from "@angular/core";
+import { friendlyServerMessage } from "app/shared/alert/friendly-error.util";
 import { HttpClient, HttpParams } from "@angular/common/http";
 import {
   Observable,
@@ -259,25 +260,25 @@ export function resolveHttpErrorMessage(
       message?: string;
     };
     if (typeof httpErr.error === "string" && httpErr.error.trim()) {
-      return httpErr.error.trim();
+      return friendlyServerMessage(httpErr.error);
     }
     const detail =
       typeof httpErr.error === "object"
         ? httpErr.error?.detail?.trim()
         : undefined;
     if (detail) {
-      return detail;
+      return friendlyServerMessage(detail);
     }
     const title =
       typeof httpErr.error === "object"
         ? httpErr.error?.title?.trim()
         : undefined;
     if (title && title !== "Internal Server Error") {
-      return title;
+      return friendlyServerMessage(title);
     }
   }
   if (err instanceof Error && err.message?.trim()) {
-    return err.message.trim();
+    return friendlyServerMessage(err.message);
   }
   return fallback;
 }

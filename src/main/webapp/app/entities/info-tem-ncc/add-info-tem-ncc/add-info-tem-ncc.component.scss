@@ -822,108 +822,6 @@ $table-border: #cbd5e1;
   font-style: italic;
 }
 
-// Dialog từ chối nhận
-.reject-header {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px 14px 20px;
-  background: #fff;
-  border-bottom: 1px solid #e5e7eb;
-
-  .reject-title {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .reject-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: #fdecee;
-    color: #dc3545;
-
-    mat-icon {
-      font-size: 20px;
-      width: 20px;
-      height: 20px;
-    }
-  }
-
-  h2 {
-    margin: 0;
-    font-size: 17px;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  p {
-    margin: 2px 0 0;
-    font-size: 12px;
-    color: #6b7280;
-  }
-
-  button {
-    color: #6b7280;
-  }
-}
-
-.col-check {
-  width: 48px;
-}
-
-// Checkbox trên header bảng (nền xanh) → viền / nền trắng cho dễ thấy
-.head-check {
-  --mdc-checkbox-unselected-icon-color: #fff;
-  --mdc-checkbox-unselected-hover-icon-color: #fff;
-  --mdc-checkbox-unselected-focus-icon-color: #fff;
-  --mdc-checkbox-selected-icon-color: #fff;
-  --mdc-checkbox-selected-hover-icon-color: #fff;
-  --mdc-checkbox-selected-focus-icon-color: #fff;
-  --mdc-checkbox-selected-checkmark-color: #{$table-header};
-}
-
-.reject-po-row td {
-  font-weight: 500;
-}
-
-.reject-material-row td {
-  background: #f8fafc;
-  color: #4b5563;
-}
-
-// Dòng đã chọn từ chối → tô đỏ nhạt
-.material-row.reject-selected td,
-.reject-material-row.reject-selected td {
-  background: #fef2f2;
-}
-
-.reject-footer {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 16px;
-  background: #fff;
-  border-top: 1px solid $table-border;
-
-  .reject-count {
-    margin-right: auto;
-    font-size: 13px;
-    color: #4b5563;
-
-    strong {
-      color: #dc3545;
-    }
-  }
-}
-
 mat-paginator {
   background: transparent;
 }
@@ -1064,6 +962,83 @@ mat-paginator {
   }
 }
 
+.unchecked-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px 0 8px;
+  border: 1px solid #bbf7d0;
+  border-radius: 999px;
+  background: #fff;
+  color: #15803d;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &:hover {
+    background: #f0fdf4;
+  }
+
+  &.has-items {
+    border-color: #f59e0b;
+    background: #fffbeb;
+    color: #b45309;
+
+    .chip-badge {
+      background: #f59e0b;
+      color: #fff;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid #b45309;
+    outline-offset: 2px;
+  }
+}
+
+.warehouse-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &:hover {
+    background: #f1f5f9;
+  }
+
+  &.active {
+    border-color: #0f766e;
+    background: #f0fdfa;
+    color: #0f766e;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+  }
+}
+
 .chip-badge {
   min-width: 22px;
   height: 20px;
@@ -1099,4 +1074,62 @@ mat-paginator {
   color: #1f2937;
   font-size: 14px;
   font-weight: 600;
+}
+
+// Ngày nhập thực tế (sửa trực tiếp trên dòng PO): nút hiện dd/MM/yyyy + input date ẩn mở lịch
+.actual-date-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 6px 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+    color: #64748b;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: #2563eb;
+  }
+
+  &.is-pending {
+    border-style: dashed;
+    color: #64748b;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    background: #f8fafc;
+    cursor: not-allowed;
+  }
+}
+
+.actual-date-cell {
+  position: relative;
+}
+
+.actual-date-picker {
+  left: 8px;
+  bottom: 4px;
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }

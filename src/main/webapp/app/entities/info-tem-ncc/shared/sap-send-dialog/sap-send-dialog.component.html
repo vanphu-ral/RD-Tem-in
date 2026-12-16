@@ -1,0 +1,418 @@
+<div class="ss">
+  <!-- ===== Đầu màn: phạm vi + người gửi ===== -->
+  <header class="ss-head">
+    <div class="ss-title">
+      <mat-icon class="ss-title-icon">cloud_upload</mat-icon>
+      <div>
+        <h2>Gửi SAP</h2>
+        <p>
+          <strong>{{ data.scopeLabel }}</strong> · chỉ gửi các thùng chưa gửi
+          SAP
+          <ng-container *ngIf="data.skippedCount > 0">
+            · bỏ qua {{ data.skippedCount | number }} thùng đã gửi
+          </ng-container>
+        </p>
+      </div>
+    </div>
+    <div class="ss-sender" *ngIf="ownWhs !== null">
+      <span class="ss-sender-item">
+        <mat-icon>person</mat-icon>{{ senderLabel || "—" }}
+      </span>
+      <span class="ss-sender-item" [class.ss-missing]="!sapUser">
+        <mat-icon>badge</mat-icon>SAP: {{ sapUser || "chưa gán" }}
+      </span>
+      <span class="ss-sender-item" [class.ss-missing]="!hasAccountWhs">
+        <mat-icon>warehouse</mat-icon>Kho:
+        {{ hasAccountWhs ? ownWhsLabel : "chưa gán" }}
+      </span>
+    </div>
+    <button
+      mat-icon-button
+      type="button"
+      class="ss-close"
+      aria-label="Đóng"
+      [disabled]="sending"
+      (click)="close()"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </header>
+
+  <div class="ss-loading" *ngIf="ownWhs === null">
+    <mat-spinner diameter="22"></mat-spinner>
+    Đang tải thông tin tài khoản…
+  </div>
+
+  <!-- Tổng hợp danh sách gửi: ngay dưới đầu màn -->
+  <div class="ss-summary" *ngIf="ownWhs !== null">
+    <div class="ss-stat">
+      <span class="v">{{ pickedRows.length | number }}</span>
+      <span class="l">Vật tư gửi</span>
+    </div>
+    <div class="ss-stat">
+      <span class="v">{{ pickedBoxCount | number }}</span>
+      <span class="l">Thùng</span>
+    </div>
+    <div class="ss-stat">
+      <span class="v">{{ pickedQty | number }}</span>
+      <span class="l">Tổng SL gửi</span>
+    </div>
+    <div class="ss-stat">
+      <span class="v">{{ requestGroups.length | number }}</span>
+      <span class="l">Phiếu SAP</span>
+    </div>
+    <p class="ss-note">
+      <ng-container *ngIf="requestGroups.length; else noGroups">
+        Mỗi kho 1 phiếu:
+        <ng-container *ngFor="let g of requestGroups; let last = last">
+          kho <strong>{{ g.whsCode }}</strong> ({{ g.count }} vật tư){{
+            last ? "" : " ·"
+          }}
+        </ng-container>
+        <ng-container *ngIf="movingRows.length">
+          — chuyển {{ movingRows.length }} vật tư {{ iqc }} về kho của bạn trước
+          khi gửi.
+        </ng-container>
+      </ng-container>
+      <ng-template #noGroups>Chưa chọn vật tư nào để gửi.</ng-template>
+    </p>
+  </div>
+
+  <div class="ss-body" *ngIf="ownWhs !== null">
+    <!-- ===== Trái: vật tư chưa gửi ===== -->
+    <section class="ss-pane" aria-label="Vật tư chưa gửi SAP">
+      <div class="ss-pane-head">
+        <h3>
+          Vật tư chưa gửi
+          <span class="ss-count">{{ rows.length }}</span>
+        </h3>
+      </div>
+      <div class="ss-filters" role="group" aria-label="Lọc theo kho">
+        <button
+          type="button"
+          [class.on]="kindFilter === 'all'"
+          (click)="kindFilter = 'all'"
+        >
+          Tất cả <span>{{ countOf("all") }}</span>
+        </button>
+        <button
+          type="button"
+          class="f-own"
+          [class.on]="kindFilter === 'own'"
+          (click)="kindFilter = 'own'"
+        >
+          Kho của tôi <span>{{ countOf("own") }}</span>
+        </button>
+        <button
+          type="button"
+          class="f-iqc"
+          [class.on]="kindFilter === 'iqc'"
+          (click)="kindFilter = 'iqc'"
+        >
+          {{ iqc }} <span>{{ countOf("iqc") }}</span>
+        </button>
+        <button
+          type="button"
+          class="f-other"
+          [class.on]="kindFilter === 'other'"
+          (click)="kindFilter = 'other'"
+          *ngIf="countOf('other')"
+        >
+          Kho khác <span>{{ countOf("other") }}</span>
+        </button>
+      </div>
+
+      <div class="ss-table-wrap">
+        <table class="ss-table">
+          <thead>
+            <tr>
+              <th class="c-check">
+                <mat-checkbox
+                  color="primary"
+                  aria-label="Chọn tất cả vật tư đang lọc"
+                  [checked]="allFilteredPicked"
+                  [indeterminate]="someFilteredPicked"
+                  [disabled]="sending"
+                  (change)="toggleAllFiltered($event.checked)"
+                ></mat-checkbox>
+              </th>
+              <th>
+                <div class="th-f">
+                  <span>PO</span>
+                  <input
+                    type="search"
+                    placeholder="Lọc…"
+                    aria-label="Lọc theo PO"
+                    [(ngModel)]="colFilter.po"
+                  />
+                </div>
+              </th>
+              <th>
+                <div class="th-f">
+                  <span>Vật tư</span>
+                  <input
+                    type="search"
+                    placeholder="Mã / tên…"
+                    aria-label="Lọc theo mã hoặc tên vật tư"
+                    [(ngModel)]="colFilter.material"
+                  />
+                </div>
+              </th>
+              <th>
+                <div class="th-f th-f-sm">
+                  <span>Kho</span>
+                  <input
+                    type="search"
+                    placeholder="Lọc…"
+                    aria-label="Lọc theo kho"
+                    [(ngModel)]="colFilter.whs"
+                  />
+                </div>
+              </th>
+              <th class="num">Thùng</th>
+              <th class="num">SL gửi</th>
+              <th class="c-progress">Đã nhập kho / SL PO</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let r of filteredRows; trackBy: trackRow"
+              [class.is-picked]="isPicked(r)"
+              [class.is-other]="r.kind === 'other'"
+              [matTooltip]="kindLabel(r)"
+              (click)="togglePick(r)"
+            >
+              <td class="c-check" (click)="$event.stopPropagation()">
+                <mat-checkbox
+                  color="primary"
+                  [attr.aria-label]="'Chọn ' + r.sapCode"
+                  [checked]="isPicked(r)"
+                  [disabled]="sending || r.kind === 'other'"
+                  (change)="togglePick(r)"
+                ></mat-checkbox>
+              </td>
+              <td class="mono">{{ r.poCode || "—" }}</td>
+              <td>
+                <div class="mono strong">{{ r.sapCode }}</div>
+                <div class="sub">{{ r.materialName || "—" }}</div>
+              </td>
+              <td>
+                <span class="whs" [ngClass]="'whs-' + r.kind">{{
+                  r.whsCode || "(trống)"
+                }}</span>
+              </td>
+              <td class="num">{{ r.boxCount | number }}</td>
+              <td class="num strong">{{ r.sendQty | number }}</td>
+              <td class="c-progress">
+                <ng-container
+                  *ngTemplateOutlet="progressTpl; context: { $implicit: r }"
+                ></ng-container>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="ss-empty" *ngIf="!filteredRows.length">
+          <mat-icon>inventory_2</mat-icon>
+          {{
+            rows.length
+              ? "Không có vật tư khớp bộ lọc."
+              : "Không còn thùng nào chưa gửi SAP."
+          }}
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Phải: danh sách gửi ===== -->
+    <section class="ss-pane ss-pane-send" aria-label="Danh sách gửi SAP">
+      <div class="ss-pane-head">
+        <h3>
+          Danh sách gửi
+          <span class="ss-count ss-count-on">{{ pickedRows.length }}</span>
+        </h3>
+        <button
+          mat-button
+          type="button"
+          class="ss-clear"
+          *ngIf="pickedRows.length"
+          [disabled]="sending"
+          (click)="clearPicked()"
+        >
+          Bỏ chọn tất cả
+        </button>
+      </div>
+
+      <div class="ss-table-wrap">
+        <table class="ss-table" *ngIf="pickedRows.length">
+          <thead>
+            <tr>
+              <th>PO</th>
+              <th>Vật tư</th>
+              <th>
+                <div class="th-f">
+                  <span>Kho gửi</span>
+                  <!-- Áp 1 lần cho mọi vật tư IQC trong danh sách gửi -->
+                  <select
+                    *ngIf="pickedIqcCount"
+                    class="whs-select whs-select-all"
+                    aria-label="Kho gửi cho tất cả vật tư IQC"
+                    [ngModel]="bulkTarget"
+                    (ngModelChange)="applyTargetToAll($event)"
+                    [disabled]="sending"
+                  >
+                    <option [ngValue]="null" disabled>
+                      Áp cho {{ pickedIqcCount }} mã {{ iqc }}…
+                    </option>
+                    <option [ngValue]="iqc">Giữ kho {{ iqc }}</option>
+                    <option *ngFor="let w of ownWhs" [ngValue]="w">
+                      {{ iqc }} → kho {{ w }}
+                    </option>
+                  </select>
+                </div>
+              </th>
+              <th class="num">SL gửi</th>
+              <th class="c-progress">Sau khi gửi / SL PO</th>
+              <th class="c-remove"><span class="sr-only">Bỏ</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of pickedRows; trackBy: trackRow">
+              <td class="mono">{{ r.poCode || "—" }}</td>
+              <td>
+                <div class="mono strong">{{ r.sapCode }}</div>
+                <div class="sub">{{ r.materialName || "—" }}</div>
+              </td>
+              <td>
+                <select
+                  *ngIf="r.kind === 'iqc'; else fixedWhs"
+                  class="whs-select"
+                  [class.moving]="r.targetWhs !== iqc"
+                  [attr.aria-label]="'Kho gửi của ' + r.sapCode"
+                  [(ngModel)]="r.targetWhs"
+                  (ngModelChange)="bulkTarget = null"
+                  [disabled]="sending"
+                >
+                  <option [ngValue]="iqc">Giữ kho {{ iqc }}</option>
+                  <option *ngFor="let w of ownWhs" [ngValue]="w">
+                    {{ iqc }} → kho {{ w }}
+                  </option>
+                </select>
+                <ng-template #fixedWhs>
+                  <span class="whs whs-own">{{ r.targetWhs }}</span>
+                </ng-template>
+              </td>
+              <td class="num strong">
+                {{ r.sendQty | number }}
+                <div class="sub">{{ r.boxCount | number }} thùng</div>
+              </td>
+              <td class="c-progress">
+                <ng-container
+                  *ngTemplateOutlet="
+                    progressTpl;
+                    context: { $implicit: r, after: true }
+                  "
+                ></ng-container>
+              </td>
+              <td class="c-remove">
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="'Bỏ ' + r.sapCode + ' khỏi danh sách gửi'"
+                  matTooltip="Bỏ khỏi danh sách gửi"
+                  [disabled]="sending"
+                  (click)="unpick(r)"
+                >
+                  <mat-icon>close</mat-icon>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="ss-empty" *ngIf="!pickedRows.length">
+          <mat-icon>playlist_add</mat-icon>
+          Tích chọn vật tư ở bên trái để thêm vào danh sách gửi.
+        </div>
+      </div>
+
+      <!-- Cảnh báo + gửi -->
+      <footer class="ss-foot">
+        <p class="ss-block" *ngIf="!hasAccountWhs">
+          <mat-icon>block</mat-icon>
+          Tài khoản chưa được gán kho nên không gửi SAP được. Liên hệ quản trị
+          hệ thống để được gán kho.
+        </p>
+        <p class="ss-block" *ngIf="hasAccountWhs && !sapUser">
+          <mat-icon>error</mat-icon>
+          Tài khoản chưa có tài khoản SAP nên không gửi SAP được. Liên hệ quản
+          trị hệ thống để được gán.
+        </p>
+        <div class="ss-progress" *ngIf="sending" role="status">
+          <mat-spinner diameter="18"></mat-spinner>
+          {{
+            stage === "moving"
+              ? "Đang chuyển " +
+                movingRows.length +
+                " vật tư " +
+                iqc +
+                " về kho của bạn…"
+              : "Đang gửi SAP…"
+          }}
+        </div>
+        <p class="ss-error" *ngIf="errorMsg" role="alert">{{ errorMsg }}</p>
+        <div class="ss-actions">
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="sending"
+            (click)="close()"
+          >
+            Hủy
+          </button>
+          <button
+            mat-raised-button
+            color="primary"
+            type="button"
+            [disabled]="!canSend"
+            (click)="confirm()"
+          >
+            <mat-icon>send</mat-icon>
+            {{
+              sending
+                ? "Đang gửi…"
+                : "Gửi SAP " + (pickedRows.length | number) + " vật tư"
+            }}
+          </button>
+        </div>
+      </footer>
+    </section>
+  </div>
+</div>
+
+<!-- Ô tiến độ: số / SL PO + 1 thanh đơn (trái: đã nhập kho, phải: sau khi gửi đợt này) -->
+<ng-template #progressTpl let-r let-after="after">
+  <div class="prog" *ngIf="r.progress; else noProgress">
+    <div class="prog-text">
+      <span>
+        <strong>{{
+          (after ? r.progress.sentQty + r.sendQty : r.progress.sentQty) | number
+        }}</strong>
+        / {{ r.progress.orderQty ? (r.progress.orderQty | number) : "—" }}
+      </span>
+      <span class="prog-pct" [class.over]="isOver(r, after)">{{
+        formatPercent(after ? afterPercent(r) : sentPercent(r))
+      }}</span>
+    </div>
+    <div class="prog-bar" aria-hidden="true">
+      <span
+        [class.over]="isOver(r, after)"
+        [class.done]="
+          !isOver(r, after) &&
+          (after ? afterPercent(r) : sentPercent(r)) === 100
+        "
+        [style.width.%]="barWidth(after ? afterPercent(r) : sentPercent(r))"
+      ></span>
+    </div>
+  </div>
+  <ng-template #noProgress>
+    <span class="sub">{{ loadingProgress ? "Đang tải…" : "—" }}</span>
+  </ng-template>
+</ng-template>

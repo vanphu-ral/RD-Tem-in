@@ -32,7 +32,10 @@ import {
   VendorLabelInfoDto,
 } from "./info-tem-ncc.service";
 import { boxLocation } from "../shared/box-location.util";
-import { buildOrderStatusPayload } from "../shared/order-completion.util";
+import {
+  buildOrderStatusPayload,
+  effectiveEntryDate,
+} from "../shared/order-completion.util";
 import {
   buildDefaultUserData4,
   DEFAULT_USERDATA,
@@ -108,7 +111,7 @@ export interface SapGatewayItem {
   quantityScanned: number;
   /** SL gửi đợt này = tổng SL các thùng gửi đợt này trong lô */
   quantitySend: number;
-  /** Ngày giao hàng thực tế = thời điểm ấn gửi đợt này (ISO); khác entryDate = ngày tạo phiếu */
+  /** Ngày nhập thực tế của đơn (ISO); backend chưa có cột ngày nhập thực tế → thời điểm ấn gửi */
   deliveryDate: string;
   /** Các trường dưới lấy từ dòng Smart tương ứng (cùng docEntry + itemCode); không có → null */
   poSmart: string | null;
@@ -233,23 +236,25 @@ export class VendorLabelSendService {
   }
 
   /**
-   * Gửi SAP các thùng đã chọn của người gửi kho whsCode:
-   * tải lại chi tiết đơn → dòng vật tư phải thuộc kho whsCode hoặc IQC (kho khác → lỗi, không gửi)
-   * → PATCH các dòng IQC có id trong moveLineIds sang whsCode (gửi lỗi vẫn giữ kho mới),
-   * dòng IQC còn lại giữ kho IQC → gửi gateway (1 request / kho: kho mình, IQC).
+   * Gửi SAP các thùng đã chọn của người gửi quản lý các kho ownWhs:
+   * tải lại chi tiết đơn → dòng vật tư phải thuộc 1 kho trong ownWhs hoặc IQC (kho khác → lỗi,
+   * không gửi) → PATCH các dòng IQC có trong moves sang kho đích (gửi lỗi vẫn giữ kho mới),
+   * dòng IQC còn lại giữ kho IQC → gửi gateway (1 request / kho).
+   * moves: id dòng PO (sapPor1Id) → kho đích (1 kho trong ownWhs).
    */
   sendSapToWarehouse(
     entries: SendBoxEntry[],
-    whsCode: string,
+    ownWhs: readonly string[],
     createdBy: string,
-    moveLineIds: ReadonlySet<number>,
+    moves: ReadonlyMap<number, string>,
     onStage?: (stage: SapSendStage) => void,
   ): Observable<SapWarehouseSendResult> {
     const orderId = entries[0]?.record.deliveryNotificationId ?? null;
     if (orderId === null) {
       return throwError(() => new Error("Thùng chưa thuộc đơn giao hàng nào."));
     }
-    if (!toText(whsCode)) {
+    const own = ownWhs.map(toText).filter(Boolean);
+    if (!own.length) {
       return throwError(
         () => new Error("Tài khoản chưa được gán kho — không gửi SAP được."),
       );
@@ -263,7 +268,7 @@ export class VendorLabelSendService {
           ...new Set(entries.map((e) => e.record.sapPor1Id ?? null)),
         ];
         const problems: string[] = [];
-        const toMove: SapPor1R1Dto[] = [];
+        const toMove: Array<{ line: SapPor1R1Dto; whs: string }> = [];
         for (const id of lineIds) {
           const line = id === null ? undefined : lineById.get(id);
           if (!line) {
@@ -271,11 +276,18 @@ export class VendorLabelSendService {
             continue;
           }
           const whs = toText(line.whsCode);
+          const target = moves.get(line.id);
           if (whs === IQC_WHS_CODE) {
-            if (moveLineIds.has(line.id)) {
-              toMove.push(line);
+            if (target && target !== IQC_WHS_CODE) {
+              if (own.includes(target)) {
+                toMove.push({ line, whs: target });
+              } else {
+                problems.push(
+                  `${toText(line.itemCode)} chuyển sang kho ${target} không thuộc tài khoản`,
+                );
+              }
             }
-          } else if (whs !== whsCode) {
+          } else if (!own.includes(whs)) {
             problems.push(
               `${toText(line.itemCode)} đang thuộc kho ${whs || "(trống)"}`,
             );
@@ -283,7 +295,7 @@ export class VendorLabelSendService {
         }
         if (problems.length) {
           throw new Error(
-            `Chỉ gửi được vật tư kho ${whsCode} hoặc kho ${IQC_WHS_CODE}: ${problems.join("; ")}.`,
+            `Chỉ gửi được vật tư kho ${own.join(", ")} hoặc kho ${IQC_WHS_CODE}: ${problems.join("; ")}.`,
           );
         }
         if (toMove.length) {
@@ -291,18 +303,21 @@ export class VendorLabelSendService {
         }
         const move$: Observable<unknown> = toMove.length
           ? forkJoin(
-              toMove.map((l) =>
-                this.infoTemNccService.patchSapPor1WhsCode(l.id, whsCode),
+              toMove.map((m) =>
+                this.infoTemNccService.patchSapPor1WhsCode(m.line.id, m.whs),
               ),
             )
           : of(null);
+        const createdByByWhs: Record<string, string> = {
+          [IQC_WHS_CODE]: createdBy,
+        };
+        for (const whs of own) {
+          createdByByWhs[whs] = createdBy;
+        }
         return move$.pipe(
           switchMap(() => {
             onStage?.("sending");
-            return this.sendSapGateway(entries, {
-              [whsCode]: createdBy,
-              [IQC_WHS_CODE]: createdBy,
-            });
+            return this.sendSapGateway(entries, createdByByWhs);
           }),
           map(
             (res): SapWarehouseSendResult => ({
@@ -311,6 +326,67 @@ export class VendorLabelSendService {
             }),
           ),
         );
+      }),
+    );
+  }
+
+  /**
+   * Từ chối nhận các dòng vật tư: gửi SAP qua gateway cùng body gửi SAP, mỗi kho 1 request,
+   * mỗi dòng 1 item với SL scan / SL gửi = 0, không lô / HSD. Kho lỗi không chặn kho sau;
+   * có kho lỗi → lỗi (liệt kê kho lỗi, các kho khác đã gửi).
+   * createdBy: sapUser người gửi; user: login người đang đăng nhập.
+   */
+  sendRejectToSap(
+    detail: DeliveryNotificationDetailDto,
+    rejectLines: SapPor1R1Dto[],
+    createdBy: string,
+    user: string,
+  ): Observable<number> {
+    if (!toText(createdBy)) {
+      return throwError(
+        () => new Error("Tài khoản chưa có SAP user — không gửi SAP được."),
+      );
+    }
+    const lines = detail.sapPor1R1List ?? [];
+    const byWhs = new Map<string, SapPor1R1Dto[]>();
+    for (const l of rejectLines) {
+      const whs = toText(l.whsCode);
+      byWhs.set(whs, [...(byWhs.get(whs) ?? []), l]);
+    }
+    let requests: Array<{ whsCode: string; payload: SapGatewayPayload }>;
+    try {
+      requests = [...byWhs.entries()].map(([whsCode, whsLines]) => ({
+        whsCode,
+        payload: this.toRejectPayload(
+          detail,
+          lines,
+          whsLines,
+          user,
+          createdBy,
+          whsCode,
+        ),
+      }));
+    } catch (err: unknown) {
+      return throwError(() => err);
+    }
+    return from(requests).pipe(
+      concatMap((req) =>
+        this.receivingService.postGoodsReceiptGateway(req.payload).pipe(
+          map(() => null),
+          catchError((err: unknown) =>
+            of(
+              `Kho ${req.whsCode || "(trống)"}: ${resolveHttpErrorMessage(err, "Gửi SAP thất bại.")}`,
+            ),
+          ),
+        ),
+      ),
+      toArray(),
+      map((errors) => {
+        const failed = errors.filter((e): e is string => !!e);
+        if (failed.length) {
+          throw new Error(failed.join("; "));
+        }
+        return rejectLines.length;
       }),
     );
   }
@@ -783,7 +859,8 @@ export class VendorLabelSendService {
     this.validateLotExpiry(lines, sending);
     const entryById = new Map(sending.map((e) => [e.record.id, e]));
     const pos = new Map<string, SapGatewayPo>();
-    const deliveryDate = new Date().toISOString();
+    // Ngày nhập thực tế của đơn (đã chốt / ngày nhập TBGH)
+    const deliveryDate = toIsoOrNow(effectiveEntryDate(detail));
     for (const line of lines) {
       const allBoxes = line.vendorLabelInfoList ?? [];
       const lineEntries = allBoxes
@@ -817,38 +894,78 @@ export class VendorLabelSendService {
         list.reduce((sum, b) => sum + Number(b.initialQuantity ?? 0), 0);
       const smart = this.smartLineOf(line, lines);
       sendingLots.forEach((lotBoxes, k) => {
-        po.items.push({
-          lineId: toText(smart.lineId),
-          lineNum: Number(line.lineNum ?? 0),
-          itemCode: toText(line.itemCode),
-          itemName: toText(line.dscription),
-          uom: toText(line.uomCode),
-          whsCode: toText(line.whsCode),
-          quantityPo: Number(line.quantity ?? 0),
-          lotNumber: toText(lotBoxes[0].lot),
-          expiredDate: this.formatDateYyyyMmDd(
-            this.parseDate(lotBoxes[0].expirationDate),
-          ),
-          quantityScanned: sumQty(allBoxes.filter((b) => lotKey(b) === k)),
-          quantitySend: sumQty(lotBoxes),
-          deliveryDate,
-          poSmart: toText(smart.poSmart) || null,
-          poLineItem: toText(smart.poLineItem) || null,
-          prNumber: toText(smart.prNumber) || null,
-          contractNo: toText(smart.contractNo) || null,
-          invoiceSmartNo: toText(smart.invoiceSmartNo) || null,
-          invoiceNo: toText(smart.invoiceNo) || null,
-          invoiceDate: toText(smart.invoiceDate) || null,
-          deliveryTurn: smart.deliveryTurn ?? null,
-          deliveryScheduleNo: toText(smart.deliveryScheduleNo) || null,
-          deliveryLineId: toText(smart.deliveryLineId) || null,
-          timeEDD: toText(smart.timeEdd) || null,
-          timeETD: toText(smart.timeEtd) || null,
-          timeETA: toText(smart.timeEta) || null,
-          timePlanRecive: toText(smart.timePlanRecive) || null,
-        });
+        po.items.push(
+          this.toGatewayItem(line, smart, deliveryDate, {
+            lotNumber: toText(lotBoxes[0].lot),
+            expiredDate: this.formatDateYyyyMmDd(
+              this.parseDate(lotBoxes[0].expirationDate),
+            ),
+            quantityScanned: sumQty(allBoxes.filter((b) => lotKey(b) === k)),
+            quantitySend: sumQty(lotBoxes),
+          }),
+        );
       });
     }
+    return this.toGatewayHeader(
+      detail,
+      lines,
+      // Mã NCC: đơn cũ chưa lưu mã → vendor trên tem của thùng gửi
+      toText(sending.find((e) => toText(e.record.vendor))?.record.vendor),
+      user,
+      createdBy,
+      whsCode,
+      [...pos.values()],
+    );
+  }
+
+  /** Body từ chối nhận: mỗi dòng vật tư 1 item, SL scan / SL gửi = 0, không lô / HSD */
+  private toRejectPayload(
+    detail: DeliveryNotificationDetailDto,
+    lines: SapPor1R1Dto[],
+    rejectLines: SapPor1R1Dto[],
+    user: string,
+    createdBy: string,
+    whsCode: string,
+  ): SapGatewayPayload {
+    const deliveryDate = toIsoOrNow(effectiveEntryDate(detail));
+    const pos = new Map<string, SapGatewayPo>();
+    for (const line of rejectLines) {
+      const docEntry = Number.parseInt(toText(line.docEntry), 10);
+      if (Number.isNaN(docEntry)) {
+        throw new Error(
+          `Dòng vật tư ${toText(line.itemCode)} chưa có DocEntry của PO.`,
+        );
+      }
+      const key = String(docEntry);
+      const po: SapGatewayPo = pos.get(key) ?? {
+        docEntry,
+        docNum: toText(line.baseDocNum),
+        items: [],
+      };
+      pos.set(key, po);
+      po.items.push(
+        this.toGatewayItem(line, this.smartLineOf(line, lines), deliveryDate, {
+          lotNumber: "",
+          expiredDate: "",
+          quantityScanned: 0,
+          quantitySend: 0,
+        }),
+      );
+    }
+    return this.toGatewayHeader(detail, lines, "", user, createdBy, whsCode, [
+      ...pos.values(),
+    ]);
+  }
+
+  private toGatewayHeader(
+    detail: DeliveryNotificationDetailDto,
+    lines: SapPor1R1Dto[],
+    boxVendor: string,
+    user: string,
+    createdBy: string,
+    whsCode: string,
+    pos: SapGatewayPo[],
+  ): SapGatewayPayload {
     return {
       noticeNo: toText(detail.deliveryNotificationCode),
       deliveryNotificationId: detail.id,
@@ -864,14 +981,50 @@ export class VendorLabelSendService {
       // Mã NCC của đơn → đơn cũ chưa lưu mã: vendor trên tem → lineVendor của PO (có thể là NCC khác)
       vendorCode:
         toText(detail.vendorCode) ||
-        toText(sending.find((e) => toText(e.record.vendor))?.record.vendor) ||
+        boxVendor ||
         toText(lines.find((l) => toText(l.lineVendor))?.lineVendor),
       factory: toText(detail.factory),
       entryDate: toText(detail.entryDate),
       whsCode,
       createdBy,
       sentBy: user,
-      pos: [...pos.values()],
+      pos,
+    };
+  }
+
+  private toGatewayItem(
+    line: SapPor1R1Dto,
+    smart: SapPor1R1Dto,
+    deliveryDate: string,
+    lot: Pick<
+      SapGatewayItem,
+      "lotNumber" | "expiredDate" | "quantityScanned" | "quantitySend"
+    >,
+  ): SapGatewayItem {
+    return {
+      lineId: toText(smart.lineId),
+      lineNum: Number(line.lineNum ?? 0),
+      itemCode: toText(line.itemCode),
+      itemName: toText(line.dscription),
+      uom: toText(line.uomCode),
+      whsCode: toText(line.whsCode),
+      quantityPo: Number(line.quantity ?? 0),
+      ...lot,
+      deliveryDate,
+      poSmart: toText(smart.poSmart) || null,
+      poLineItem: toText(smart.poLineItem) || null,
+      prNumber: toText(smart.prNumber) || null,
+      contractNo: toText(smart.contractNo) || null,
+      invoiceSmartNo: toText(smart.invoiceSmartNo) || null,
+      invoiceNo: toText(smart.invoiceNo) || null,
+      invoiceDate: toText(smart.invoiceDate) || null,
+      deliveryTurn: smart.deliveryTurn ?? null,
+      deliveryScheduleNo: toText(smart.deliveryScheduleNo) || null,
+      deliveryLineId: toText(smart.deliveryLineId) || null,
+      timeEDD: toText(smart.timeEdd) || null,
+      timeETD: toText(smart.timeEtd) || null,
+      timeETA: toText(smart.timeEta) || null,
+      timePlanRecive: toText(smart.timePlanRecive) || null,
     };
   }
 
@@ -961,4 +1114,12 @@ export class VendorLabelSendService {
     }
     return null;
   }
+}
+
+/** Chuỗi ngày → ISO; rỗng / không đọc được → thời điểm hiện tại */
+function toIsoOrNow(value: string): string {
+  const d = new Date(value);
+  return value && !Number.isNaN(d.getTime())
+    ? d.toISOString()
+    : new Date().toISOString();
 }

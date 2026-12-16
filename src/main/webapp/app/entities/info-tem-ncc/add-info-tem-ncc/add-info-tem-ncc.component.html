@@ -17,8 +17,8 @@
       color="warn"
       type="button"
       class="reject-btn"
-      [disabled]="isCompleted"
-      (click)="openRejectDialog()"
+      [disabled]="isCompleted || deliveryId === null"
+      (click)="openRejectDialog('unchecked')"
     >
       <mat-icon>block</mat-icon>
       Từ chối nhận
@@ -254,6 +254,49 @@
             <span class="chip-badge">{{ unknownPendingCount }}</span>
           </button>
         </ng-container>
+        <!-- Tiến độ check vật tư: mã chưa scan / khai báo → mở xem, từ chối nhận luôn -->
+        <button
+          *ngIf="deliveryId !== null && totalMaterialCount"
+          type="button"
+          class="unchecked-chip"
+          [class.has-items]="uncheckedMaterialCount > 0"
+          (click)="openRejectDialog('unchecked')"
+          [matTooltip]="
+            uncheckedMaterialCount
+              ? 'Mã vật tư chưa scan / khai báo — bấm để xem, từ chối nhận nếu không về'
+              : 'Mọi mã vật tư đã được scan / khai báo'
+          "
+        >
+          <mat-icon>{{
+            uncheckedMaterialCount ? "pending_actions" : "task_alt"
+          }}</mat-icon>
+          Chưa check
+          <span class="chip-badge"
+            >{{ uncheckedMaterialCount }}/{{ totalMaterialCount }}</span
+          >
+        </button>
+        <!-- Lọc theo kho của tài khoản (claim whsCode) + kho chung IQC -->
+        <button
+          *ngIf="myWarehouses.length"
+          type="button"
+          class="warehouse-chip"
+          [class.active]="onlyMyWarehouse"
+          [attr.aria-pressed]="onlyMyWarehouse"
+          (click)="toggleMyWarehouse()"
+          [matTooltip]="
+            onlyMyWarehouse
+              ? 'Đang ẩn vật tư kho khác — bấm để hiện tất cả'
+              : 'Đang hiện mọi kho (kho của bạn xếp trước) — bấm để chỉ hiện kho của bạn'
+          "
+        >
+          <mat-icon>{{
+            onlyMyWarehouse ? "filter_alt" : "filter_alt_off"
+          }}</mat-icon>
+          Kho của tôi: {{ myWarehouseLabel }}
+          <span class="chip-badge" *ngIf="hiddenOtherWarehouseCount"
+            >ẩn {{ hiddenOtherWarehouseCount }}</span
+          >
+        </button>
         <span class="toolbar-sep" aria-hidden="true"></span>
         <!-- Chế độ xem chi tiết PO: mở dialog / xổ xuống ngay dưới dòng -->
         <div class="po-view-toggle" matTooltip="Cách xem vật tư khi bấm vào PO">
@@ -490,6 +533,48 @@
             </th>
             <td mat-cell *matCellDef="let row">
               {{ formatDateTime(row.importDate) }}
+            </td>
+          </ng-container>
+
+          <!-- Ngày nhập thực tế: lần đầu scan / khai báo tự chốt ngày thao tác, kho sửa tay được -->
+          <ng-container matColumnDef="actualImportDate">
+            <th mat-header-cell *matHeaderCellDef>
+              <div class="th-wrap no-filter-sm">
+                <span>Ngày nhập thực tế</span>
+              </div>
+            </th>
+            <td
+              mat-cell
+              *matCellDef="let row"
+              class="actual-date-cell"
+              (click)="$event.stopPropagation()"
+            >
+              <!-- Hiện dd/MM/yyyy (tránh nhầm ngày / tháng theo locale trình duyệt); bấm mở lịch -->
+              <button
+                type="button"
+                class="actual-date-btn"
+                [class.is-pending]="!actualEntryDateLocked"
+                [disabled]="isCompleted || isSavingActualDate"
+                [attr.aria-label]="'Sửa ngày nhập thực tế PO ' + row.poCode"
+                [matTooltip]="
+                  actualEntryDateLocked
+                    ? 'Ngày nhập thực tế đã chốt — bấm để sửa nếu hàng về khác ngày xác nhận'
+                    : 'Chưa chốt: đang lấy ngày nhập TBGH, tự chốt khi scan / khai báo đầu tiên'
+                "
+                (click)="openDatePicker(actualDatePicker)"
+              >
+                {{ formatDate(row.actualImportDate) || "—" }}
+                <mat-icon>event</mat-icon>
+              </button>
+              <input
+                #actualDatePicker
+                type="date"
+                class="actual-date-picker"
+                tabindex="-1"
+                aria-hidden="true"
+                [value]="toInputDate(row.actualImportDate)"
+                (change)="onActualDateChange($any($event.target).value)"
+              />
             </td>
           </ng-container>
 
@@ -1016,145 +1101,3 @@
 </ng-template>
 
 <!-- Từ chối nhận: chọn PO / vật tư -->
-<ng-template #rejectDialog>
-  <div class="po-detail-dialog">
-    <div class="reject-header">
-      <div class="reject-title">
-        <span class="reject-icon"><mat-icon>block</mat-icon></span>
-        <div>
-          <h2>Từ chối nhận vật tư</h2>
-          <p>Chọn PO hoặc vật tư trong đơn không nhận</p>
-        </div>
-      </div>
-      <button
-        mat-icon-button
-        type="button"
-        matTooltip="Đóng"
-        (click)="rejectDialogRef?.close()"
-      >
-        <mat-icon>close</mat-icon>
-      </button>
-    </div>
-    <div class="po-detail-body">
-      <div class="material-table-wrap">
-        <table class="material-table">
-          <thead>
-            <tr>
-              <th class="col-expand"></th>
-              <th class="col-check">
-                <mat-checkbox
-                  color="primary"
-                  class="head-check"
-                  [checked]="isAllRejectSelected()"
-                  [indeterminate]="
-                    !isAllRejectSelected() && rejectSelectedCount > 0
-                  "
-                  [disabled]="!dataSource.data.length"
-                  (change)="toggleAllReject($event.checked)"
-                ></mat-checkbox>
-              </th>
-              <th>Mã PO / Mã vật tư</th>
-              <th>Tên vật tư</th>
-              <th>Partnumber</th>
-              <th>Mã kho</th>
-              <th>Số mã vật tư</th>
-              <th>Số lượng theo PO</th>
-              <th>Số lượng đã scan</th>
-            </tr>
-          </thead>
-          <tbody>
-            <ng-container *ngFor="let po of dataSource.data">
-              <tr
-                class="material-row reject-po-row"
-                [class.expanded]="rejectExpandedPos.has(po)"
-                [class.reject-selected]="
-                  isRejectPoSelected(po) || isRejectPoPartial(po)
-                "
-                (click)="toggleRejectExpand(po)"
-              >
-                <td (click)="$event.stopPropagation()">
-                  <button
-                    mat-icon-button
-                    type="button"
-                    [disabled]="!po.materials.length"
-                    (click)="toggleRejectExpand(po)"
-                  >
-                    <mat-icon>{{
-                      rejectExpandedPos.has(po) ? "expand_less" : "expand_more"
-                    }}</mat-icon>
-                  </button>
-                </td>
-                <td (click)="$event.stopPropagation()">
-                  <mat-checkbox
-                    color="primary"
-                    [checked]="isRejectPoSelected(po)"
-                    [indeterminate]="isRejectPoPartial(po)"
-                    (change)="toggleRejectPo(po, $event.checked)"
-                  ></mat-checkbox>
-                </td>
-                <td>
-                  <strong>{{ po.poCode }}</strong>
-                </td>
-                <td>—</td>
-                <td>—</td>
-                <td>{{ po.warehouseKeeper }}</td>
-                <td>{{ po.materialTypeCount }}</td>
-                <td>{{ po.totalQuantity | number }}</td>
-                <td>{{ po.scannedQuantity | number }}</td>
-              </tr>
-              <ng-container *ngIf="rejectExpandedPos.has(po)">
-                <tr
-                  *ngFor="let m of po.materials"
-                  class="reject-material-row"
-                  [class.reject-selected]="rejectSelectedMaterials.has(m)"
-                >
-                  <td></td>
-                  <td>
-                    <mat-checkbox
-                      color="primary"
-                      [checked]="rejectSelectedMaterials.has(m)"
-                      (change)="toggleRejectMaterial(po, m, $event.checked)"
-                    ></mat-checkbox>
-                  </td>
-                  <td>{{ m.materialCode }}</td>
-                  <td>{{ m.materialName }}</td>
-                  <td>{{ m.partNumber || "—" }}</td>
-                  <td>{{ m.warehouseCode }}</td>
-                  <td>—</td>
-                  <td>{{ m.poQuantity | number }}</td>
-                  <td>{{ m.receivedQuantity | number }}</td>
-                </tr>
-              </ng-container>
-            </ng-container>
-            <tr *ngIf="!dataSource.data.length">
-              <td colspan="9" class="empty-cell">Không có PO trong đơn</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <div class="reject-footer">
-      <span class="reject-count">
-        Đã chọn: <strong>{{ rejectSelectedPos.size }}</strong> PO ·
-        <strong>{{ rejectSelectedMaterials.size }}</strong> vật tư
-      </span>
-      <button
-        mat-stroked-button
-        type="button"
-        (click)="rejectDialogRef?.close()"
-      >
-        Hủy
-      </button>
-      <button
-        mat-raised-button
-        color="warn"
-        type="button"
-        [disabled]="!rejectSelectedCount"
-        (click)="onConfirmReject()"
-      >
-        <mat-icon>block</mat-icon>
-        Xác nhận từ chối
-      </button>
-    </div>
-  </div>
-</ng-template>

@@ -69,15 +69,27 @@ export function writeUnknownMeta(meta: UnknownMeta): string {
 }
 
 /**
- * Lot tự sinh của tem "Có tem, chưa quét được": yyyyMMdd + mã vật tư (VD 2026120700012465).
+ * Lot tự sinh của tem vật tư không xác định: yyyyMM + phần sau "/" của mã TBGH + mã vật tư
+ * (VD TBGH IPR1226/0249, vật tư 00109304, tháng 12/2026 → 202612024900109304).
+ * Mỗi mã vật tư trong 1 TBGH chỉ sinh 1 lot: khai báo lần sau dùng lại lot đã sinh (bên gọi lo).
  * Chỉ để chốt SL gửi SAP — thùng quét bù lưu lot thật trên tem.
  */
-export function buildAutoLot(sapCode: string, date: Date = new Date()): string {
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}${toText(sapCode)}`;
+export function buildAutoLot(
+  sapCode: string,
+  deliveryNotice: string,
+  date: Date = new Date(),
+): string {
+  const notice = toText(deliveryNotice);
+  const suffix = notice.slice(notice.lastIndexOf("/") + 1);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${date.getFullYear()}${month}${suffix}${toText(sapCode)}`;
 }
 
-/** Lot của tem là lot tự sinh (8 số ngày + mã vật tư), không phải lot đọc trên thùng */
+/**
+ * Lot của tem là lot tự sinh, không phải lot đọc trên thùng:
+ * yyyyMM + đuôi TBGH + mã vật tư, hoặc dạng cũ yyyyMMdd + mã vật tư — đều bắt đầu bằng
+ * 6 chữ số và kết thúc bằng mã vật tư.
+ */
 export function isAutoLot(rec: {
   lot?: string | null;
   sapCode?: string | null;
@@ -86,8 +98,8 @@ export function isAutoLot(rec: {
   const sap = toText(rec.sapCode);
   return (
     !!sap &&
-    lot.length === 8 + sap.length &&
-    /^\d{8}$/.test(lot.slice(0, 8)) &&
+    lot.length > 6 + sap.length &&
+    /^\d{6}/.test(lot) &&
     lot.endsWith(sap)
   );
 }
@@ -162,6 +174,20 @@ export interface UnknownPoLine {
   receivedQty: number;
 }
 
+/**
+ * Thứ tự trừ đuổi: mã PO nhỏ trước (VD 44xx trước 45xx, so như số), cùng PO thì dòng thêm
+ * vào đơn trước (id nhỏ hơn) trước.
+ */
+export function comparePoOrder(
+  a: { id: number; poCode?: string | null },
+  b: { id: number; poCode?: string | null },
+): number {
+  const byPo = toText(a.poCode).localeCompare(toText(b.poCode), undefined, {
+    numeric: true,
+  });
+  return byPo || a.id - b.id;
+}
+
 /** 1 tem sẽ tạo sau phân bổ */
 export interface AllocatedLabel {
   /** sapPor1Id; null = vào Hàng chờ vật tư */
@@ -203,7 +229,7 @@ export function allocateDetailed(
   qtyLines: QtyLine[],
   firstShare: ReadonlyMap<number, number> = new Map(),
 ): { labels: AllocatedLabel[]; splits: SplitBox[] } {
-  const lines = [...poLines].sort((a, b) => a.id - b.id);
+  const lines = [...poLines].sort(comparePoOrder);
   const received = new Map(lines.map((l) => [l.id, l.receivedQty]));
   const remaining = (l: UnknownPoLine): number =>
     l.orderQty > 0

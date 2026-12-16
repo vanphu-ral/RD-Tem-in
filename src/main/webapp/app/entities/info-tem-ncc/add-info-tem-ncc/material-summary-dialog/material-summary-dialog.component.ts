@@ -152,6 +152,7 @@ const EMPTY_PO: AddPoItem = {
   invoiceNumber: "",
   contractCode: "",
   importDate: "",
+  actualImportDate: "",
   importBatch: null,
   materialTypeCount: 0,
   totalQuantity: 0,

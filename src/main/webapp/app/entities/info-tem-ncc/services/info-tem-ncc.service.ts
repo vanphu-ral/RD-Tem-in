@@ -23,6 +23,11 @@ export interface DeliveryNotificationDto {
   vendorName: string | null;
   contNo: string | null;
   entryDate: string | null;
+  /**
+   * Ngày nhập thực tế (ISO). null → chưa chốt, hiển thị theo
+   * entryDate. Lần đầu scan / khai báo tự ghi ngày thao tác; kho sửa tay được; gửi SAP dùng ngày này.
+   */
+  actualEntryDate?: string | null;
   numberOfPo: number | null;
   /** Số vật tư (dòng sapPor1R1) trong đơn */
   numberOfItem?: number | null;
@@ -97,6 +102,8 @@ export interface CreateDeliveryNotificationPayload {
   vendorName: string;
   contNo: string;
   entryDate: string;
+  /** Ngày nhập thực tế — tạo mới gửi null (chưa chốt, hiển thị theo entryDate) */
+  actualEntryDate: string | null;
   numberOfPo: number;
   /** Số vật tư (dòng sapPor1R1) trong đơn */
   numberOfItem: number;

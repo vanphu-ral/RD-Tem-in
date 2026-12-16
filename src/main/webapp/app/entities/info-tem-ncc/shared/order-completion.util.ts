@@ -4,6 +4,7 @@ import {
   toText,
   VendorLabelInfoDto,
 } from "../services/info-tem-ncc.service";
+import { readUnknownMeta } from "./unknown-material.util";
 
 /** Trạng thái đơn đã hoàn thành (list hiển thị "Đã hoàn thành" khi status = COMPLETED) */
 export const DELIVERY_STATUS_COMPLETED = "COMPLETED";
@@ -18,21 +19,38 @@ function isFlagOn(value: unknown): boolean {
 }
 
 /**
- * Lý do đơn chưa hoàn thành được (rỗng = đủ điều kiện):
+ * Thùng phải gửi PanaCIM trước khi hoàn thành đơn: thùng thường (có tem thật) và tem vật tư
+ * không xác định đã in. Tem không xác định chưa in (chỉ khai báo SL) → chỉ cần gửi SAP.
+ */
+export function needsPanaToComplete(box: VendorLabelInfoDto): boolean {
+  const meta = readUnknownMeta(box);
+  return !meta || meta.printed;
+}
+
+export interface OrderCompletionCheck {
+  /** Lý do không cho hoàn thành (rỗng = được hoàn thành) */
+  blockers: string[];
+  /** Vật tư nhận thiếu so với PO — vẫn cho hoàn thành, chỉ hiện để người dùng xác nhận */
+  shortages: string[];
+}
+
+/**
+ * Kiểm tra trước khi hoàn thành đơn. Chặn khi:
  *  - đơn chưa có PO / vật tư
- *  - vật tư nào chưa nhận đủ SL theo PO
- *  - thùng nào chưa gửi SAP / chưa gửi PanaCIM
+ *  - thùng nào chưa gửi SAP; thùng cần PanaCIM ({@link needsPanaToComplete}) chưa gửi PanaCIM
  *  - còn thùng trong "Hàng chờ vật tư" (chưa có PO)
+ * Nhận thiếu SL theo PO không chặn (kho được chốt hoàn thành với SL thực nhận) → `shortages`.
  * `allBoxes` = mọi thùng của đơn (GET vendor-label-infos theo đơn) — để bắt thùng hàng chờ.
  */
-export function orderCompletionBlockers(
+export function checkOrderCompletion(
   detail: DeliveryNotificationDetailDto,
   allBoxes: VendorLabelInfoDto[],
-): string[] {
+): OrderCompletionCheck {
   const reasons: string[] = [];
+  const shortages: string[] = [];
   const lines = detail.sapPor1R1List ?? [];
   if (!lines.length) {
-    return ["Đơn chưa có PO / vật tư nào."];
+    return { blockers: ["Đơn chưa có PO / vật tư nào."], shortages };
   }
 
   const lineIds = new Set(lines.map((l) => l.id));
@@ -50,7 +68,7 @@ export function orderCompletionBlockers(
     }
   }
 
-  // 1. Đủ số lượng theo từng dòng PO
+  // 1. Nhận thiếu SL theo dòng PO → chỉ cảnh báo
   for (const l of lines) {
     const need = Number(l.quantity ?? 0);
     const got = (boxesOfLine.get(l.id) ?? []).reduce(
@@ -59,8 +77,8 @@ export function orderCompletionBlockers(
     );
     if (need > 0 && got < need) {
       const name = toText(l.dscription);
-      reasons.push(
-        `PO ${toText(l.docEntry) || "—"} · ${toText(l.itemCode) || "—"}${name ? ` (${name})` : ""}: mới nhận ${got}/${need}.`,
+      shortages.push(
+        `PO ${toText(l.docEntry) || "—"} · ${toText(l.itemCode) || "—"}${name ? ` (${name})` : ""}: nhận ${got}/${need}.`,
       );
     }
   }
@@ -68,12 +86,13 @@ export function orderCompletionBlockers(
   // 2. Đã gửi SAP / PanaCIM (thùng đã gán PO)
   const assigned = [...boxesOfLine.values()].flat();
   const noSap = assigned.filter((b) => !isFlagOn(b.sapSendStatus)).length;
-  const noPana = assigned.filter((b) => !isFlagOn(b.panaSendStatus)).length;
+  const panaBoxes = assigned.filter(needsPanaToComplete);
+  const noPana = panaBoxes.filter((b) => !isFlagOn(b.panaSendStatus)).length;
   if (noSap) {
     reasons.push(`Còn ${noSap}/${assigned.length} thùng chưa gửi SAP.`);
   }
   if (noPana) {
-    reasons.push(`Còn ${noPana}/${assigned.length} thùng chưa gửi PanaCIM.`);
+    reasons.push(`Còn ${noPana}/${panaBoxes.length} thùng chưa gửi PanaCIM.`);
   }
 
   // 3. Thùng chưa có PO
@@ -82,7 +101,7 @@ export function orderCompletionBlockers(
       `Còn ${queued.length} thùng trong "Hàng chờ vật tư" (chưa có PO) — gán PO hoặc xóa trước.`,
     );
   }
-  return reasons;
+  return { blockers: reasons, shortages };
 }
 
 /** Payload PUT /delivery-notifications/{id} đánh dấu đơn đã hoàn thành */
@@ -109,6 +128,7 @@ export function buildOrderStatusPayload(
     vendorName: detail.vendorName,
     contNo: detail.contNo,
     entryDate: detail.entryDate,
+    actualEntryDate: detail.actualEntryDate ?? null,
     numberOfPo: detail.numberOfPo,
     status,
     source: detail.source ?? null,
@@ -134,6 +154,22 @@ export function buildOrderStatusPayload(
     payload.numberOfSapSubmissions = detail.numberOfSapSubmissions;
   }
   return payload;
+}
+
+/** Ngày nhập thực tế hiển thị / gửi SAP: đã chốt → ngày đó, chưa chốt → ngày nhập của TBGH */
+export function effectiveEntryDate(detail: DeliveryNotificationDto): string {
+  return toText(detail.actualEntryDate) || toText(detail.entryDate);
+}
+
+/** Payload PUT đơn với ngày nhập thực tế mới (giữ nguyên trạng thái) */
+export function buildActualEntryDatePayload(
+  detail: DeliveryNotificationDetailDto,
+  actualEntryDate: string,
+): DeliveryNotificationDto {
+  return buildOrderStatusPayload(
+    { ...detail, actualEntryDate },
+    toText(detail.status),
+  );
 }
 
 /** Đơn chưa scan thùng nào (New / rỗng) → scan thùng đầu tiên cần chuyển sang SCANNING */

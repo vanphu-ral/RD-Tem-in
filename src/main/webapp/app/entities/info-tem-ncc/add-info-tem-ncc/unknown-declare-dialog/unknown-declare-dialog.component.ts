@@ -36,12 +36,16 @@ import { buildDefaultUserData4 } from "../../shared/scan-item-columns.util";
 import { locationFields } from "../../shared/box-location.util";
 import { queueReasonCode } from "../../shared/queue-reason.util";
 import { openVendorNccLabelPrint } from "../../shared/split-label-print.util";
+import { markOrderScanning } from "../../shared/complete-order.flow";
 import {
   AllocatedLabel,
   allocateDetailed,
   allocateRepresentative,
   buildAutoLot,
   buildUnknownReelIds,
+  comparePoOrder,
+  isAutoLot,
+  isUnknownLabel,
   describeQtyLines,
   QtyLine,
   SplitBox,
@@ -153,6 +157,8 @@ export class UnknownDeclareDialogComponent implements OnInit {
   private expEdited = false;
   private currentUser = "";
   private partsBySap = new Map<string, string[]>();
+  /** Lot tự sinh đã dùng trong đơn theo mã SAP (lowercase) — khai báo tiếp dùng lại, không sinh mới */
+  private existingLots = new Map<string, string>();
 
   constructor(
     private dialogRef: MatDialogRef<
@@ -176,6 +182,7 @@ export class UnknownDeclareDialogComponent implements OnInit {
         this.currentUser = account?.login ?? "";
       });
     this.materials = this.buildGroups();
+    this.loadExistingLots();
     const preset = toText(this.data.presetSapCode).toLowerCase();
     const presetGroup = preset
       ? this.materials.find((m) => m.key === preset)
@@ -285,11 +292,16 @@ export class UnknownDeclareDialogComponent implements OnInit {
 
   /**
    * Lot tự sinh (tự điền cho cả "Có tem, chưa quét được" và "Không có tem"):
-   * yyyyMMdd + mã vật tư (VD 2026120700012465). Gửi SAP theo lot này;
+   * yyyyMM + đuôi mã TBGH + mã vật tư. Vật tư đã có tem không xác định trong đơn → dùng lại
+   * lot đã sinh (mỗi mã vật tư 1 lot / TBGH). Gửi SAP theo lot này;
    * tem đại diện quét bù thùng thật thì thùng lưu lot trên tem.
    */
   get autoLot(): string {
-    return buildAutoLot(toText(this.selected?.sapCode));
+    const sap = toText(this.selected?.sapCode);
+    return (
+      this.existingLots.get(sap.toLowerCase()) ??
+      buildAutoLot(sap, this.data.deliveryNotice)
+    );
   }
 
   setSource(source: UnknownSource): void {
@@ -351,20 +363,18 @@ export class UnknownDeclareDialogComponent implements OnInit {
       return [];
     }
     const alloc = this.allocation;
-    const rows = [...this.selected.lines]
-      .sort((a, b) => a.id - b.id)
-      .map((l) => {
-        const mine = alloc.filter((a) => a.lineId === l.id);
-        return {
-          key: `po-${l.id}`,
-          label: `PO ${l.poCode || "—"}`,
-          missing:
-            l.orderQty > 0 ? Math.max(0, l.orderQty - l.receivedQty) : null,
-          qty: mine.reduce((sum, a) => sum + a.quantity, 0),
-          boxes: mine.reduce((sum, a) => sum + a.boxes, 0),
-          queued: false,
-        };
-      });
+    const rows = [...this.selected.lines].sort(comparePoOrder).map((l) => {
+      const mine = alloc.filter((a) => a.lineId === l.id);
+      return {
+        key: `po-${l.id}`,
+        label: `PO ${l.poCode || "—"}`,
+        missing:
+          l.orderQty > 0 ? Math.max(0, l.orderQty - l.receivedQty) : null,
+        qty: mine.reduce((sum, a) => sum + a.quantity, 0),
+        boxes: mine.reduce((sum, a) => sum + a.boxes, 0),
+        queued: false,
+      };
+    });
     const queued = alloc.filter((a) => a.lineId === null);
     if (queued.length) {
       rows.push({
@@ -558,6 +568,15 @@ export class UnknownDeclareDialogComponent implements OnInit {
           this.savedCount += saved.length;
           this.data.takenReelIds.push(...saved.map((r) => toText(r.reelId)));
           this.addReceived(material, saved);
+          // Khai báo cũng là thao tác nhận hàng: đơn New → SCANNING, chốt ngày nhập thực tế
+          markOrderScanning(
+            this.infoTemNccService,
+            this.data.deliveryNotificationId,
+          ).subscribe();
+          const savedLot = toText(saved[0]?.lot);
+          if (savedLot && isAutoLot(saved[0])) {
+            this.existingLots.set(material.sapCode.toLowerCase(), savedLot);
+          }
           this.notificationService.success(
             `Đã tạo ${saved.length} tem vật tư không xác định (${material.sapCode}).`,
           );
@@ -804,5 +823,32 @@ export class UnknownDeclareDialogComponent implements OnInit {
 
   private distinct(values: string[]): string[] {
     return [...new Set(values.map((v) => v.trim()).filter(Boolean))];
+  }
+
+  /** Lot tự sinh của các tem không xác định đã có trong đơn */
+  private loadExistingLots(): void {
+    this.infoTemNccService
+      .getVendorLabelInfosByDelivery(this.data.deliveryNotificationId)
+      .subscribe({
+        next: (boxes) => {
+          const before = this.autoLot;
+          for (const b of boxes) {
+            const sap = toText(b.sapCode).toLowerCase();
+            if (
+              sap &&
+              !this.existingLots.has(sap) &&
+              isUnknownLabel(b) &&
+              isAutoLot(b)
+            ) {
+              this.existingLots.set(sap, toText(b.lot));
+            }
+          }
+          // Đã mở bước khai báo với lot sinh mới (chưa sửa tay) → đổi sang lot đã có
+          if (this.selected && this.lot === before) {
+            this.lot = this.autoLot;
+          }
+        },
+        error: () => undefined,
+      });
   }
 }

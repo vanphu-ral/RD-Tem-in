@@ -12,7 +12,7 @@ import { MatSort } from "@angular/material/sort";
 import { MatDialog, MatDialogRef } from "@angular/material/dialog";
 import { ActivatedRoute, Router } from "@angular/router";
 import { forkJoin, Observable, of, take } from "rxjs";
-import { map } from "rxjs/operators";
+import { map, switchMap } from "rxjs/operators";
 import {
   DeliveryNotificationDetailDto,
   DELIVERY_DEFAULT_FACTORY,
@@ -26,12 +26,20 @@ import {
   toText,
 } from "../services/info-tem-ncc.service";
 import {
+  IQC_WHS_CODE,
   isSendFlagOn,
   SAP_ALLOW_RESEND,
   SendBoxEntry,
   VendorLabelSendService,
 } from "../services/vendor-label-send.service";
 import { openSendConfirm } from "../shared/send-confirm-dialog/send-confirm-dialog.component";
+import { SsoUserService } from "../services/sso-user.service";
+import {
+  RejectFilter,
+  RejectReceiveDialogComponent,
+  RejectReceiveDialogData,
+  RejectReceiveDialogResult,
+} from "./reject-receive-dialog/reject-receive-dialog.component";
 import {
   PoImportDialogComponent,
   PoImportDialogData,
@@ -80,7 +88,12 @@ import {
   UnassignedPoLine,
 } from "./material-summary-dialog/material-summary-dialog.component";
 import { completeOrderFlow } from "../shared/complete-order.flow";
-import { isOrderCompleted } from "../shared/order-completion.util";
+import {
+  buildActualEntryDatePayload,
+  effectiveEntryDate,
+  isOrderCompleted,
+  needsPanaToComplete,
+} from "../shared/order-completion.util";
 import { ScanImportDialogComponent } from "./scan-import-dialog/scan-import-dialog.component";
 import { ScanImportDialogData } from "./scan-import-dialog/scan-import.models";
 import { boxLocation } from "../shared/box-location.util";
@@ -94,7 +107,6 @@ import {
   UnknownListDialogData,
   UnknownListDialogResult,
 } from "./unknown-list-dialog/unknown-list-dialog.component";
-import { ConfirmDialogComponent } from "app/entities/pallet-note-management/confirm-dialog/confirm-dialog.component";
 
 /** Cấp 3 – lot */
 export interface AddLotItem {
@@ -150,6 +162,8 @@ export interface AddPoItem {
   invoiceNumber: string;
   contractCode: string;
   importDate: string;
+  /** Ngày nhập thực tế của đơn (ISO): đã chốt, chưa chốt → ngày nhập TBGH */
+  actualImportDate: string;
   importBatch: number | null;
   materialTypeCount: number;
   totalQuantity: number;
@@ -203,6 +217,7 @@ const PO_COLUMN_OPTIONS: ReadonlyArray<{
   { key: "invoiceNumber", label: "Số hóa đơn", canBeEmpty: true },
   { key: "contractCode", label: "Mã hợp đồng", canBeEmpty: true },
   { key: "importDate", label: "Ngày nhập", canBeEmpty: true },
+  { key: "actualImportDate", label: "Ngày nhập thực tế", canBeEmpty: false },
   { key: "importBatch", label: "Đợt nhập", canBeEmpty: true },
   { key: "materialTypeCount", label: "Số mã vật tư", canBeEmpty: false },
   { key: "totalQuantity", label: "Tổng SL", canBeEmpty: false },
@@ -246,6 +261,12 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   /** Cột không có dữ liệu ở mọi PO của đơn */
   emptyPoColumns = new Set<string>();
   displayedColumns: string[] = [];
+  /** Các kho tài khoản được quản lý (claim whsCode trong token) — [] = chưa gán, không lọc */
+  myWarehouses: string[] = [];
+  /** Chỉ hiện vật tư kho của tôi + IQC (mặc định bật khi tài khoản có kho) */
+  onlyMyWarehouse = true;
+  /** Đang lưu ngày nhập thực tế */
+  isSavingActualDate = false;
 
   orderInfo = {
     deliveryNotice: "",
@@ -322,12 +343,6 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
   @ViewChild("poDetailDialog") poDetailDialog!: TemplateRef<unknown>;
-  @ViewChild("rejectDialog") rejectDialog!: TemplateRef<unknown>;
-  rejectDialogRef: MatDialogRef<unknown> | null = null;
-  /** Từ chối nhận: PO đang mở rộng, PO chọn toàn bộ, vật tư được chọn */
-  rejectExpandedPos = new Set<AddPoItem>();
-  rejectSelectedPos = new Set<AddPoItem>();
-  rejectSelectedMaterials = new Set<AddMaterialItem>();
   private partLoadedPoIds = new Set<number>();
   /** ?unknown=1 → mở danh sách vật tư không xác định sau lần tải đầu */
   private openUnknownOnLoad = false;
@@ -367,7 +382,42 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     private router: Router,
     private infoTemNccService: InfoTemNccService,
     private vendorLabelSendService: VendorLabelSendService,
+    private ssoUserService: SsoUserService,
   ) {}
+
+  get warehouseFilterActive(): boolean {
+    return this.onlyMyWarehouse && this.myWarehouses.length > 0;
+  }
+
+  /** Kho của tôi (claim) hoặc kho chung IQC */
+  isMyWarehouse(code: string): boolean {
+    const whs = toText(code);
+    return whs === IQC_WHS_CODE || this.myWarehouses.includes(whs);
+  }
+
+  /** Nhãn nút lọc: kho của tôi + IQC */
+  get myWarehouseLabel(): string {
+    return [...new Set([...this.myWarehouses, IQC_WHS_CODE])].join(", ");
+  }
+
+  /** Số vật tư thuộc kho khác đang bị ẩn */
+  get hiddenOtherWarehouseCount(): number {
+    if (!this.warehouseFilterActive) {
+      return 0;
+    }
+    return this.dataSource.data.reduce(
+      (sum, po) =>
+        sum +
+        po.materials.filter((m) => !this.isMyWarehouse(m.warehouseCode)).length,
+      0,
+    );
+  }
+
+  toggleMyWarehouse(): void {
+    this.onlyMyWarehouse = !this.onlyMyWarehouse;
+    this.materialPageStates.clear();
+    this.applyPoFilter();
+  }
 
   ngOnInit(): void {
     this.refreshPoColumns();
@@ -382,6 +432,18 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     this.loadVendors();
     this.loadScenarios();
     this.dataSource.filterPredicate = this.buildPoFilterPredicate();
+    this.ssoUserService
+      .getCurrentSapProfile()
+      .pipe(take(1))
+      .subscribe({
+        next: (profile) => {
+          this.myWarehouses = profile.whsCodes.filter(
+            (w) => w !== IQC_WHS_CODE,
+          );
+          this.applyPoFilter();
+        },
+        error: () => undefined,
+      });
 
     const idParam = Number(this.route.snapshot.paramMap.get("id"));
     // Mở từ màn Thống kê vật tư không xác định → tự mở danh sách sau khi tải đơn
@@ -442,6 +504,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
           arrival instanceof Date && !isNaN(arrival.getTime())
             ? arrival.toISOString()
             : now,
+        actualEntryDate: null,
         numberOfPo: 0,
         numberOfItem: 0,
         status: "New",
@@ -589,7 +652,11 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
   // ==================== FILTER / EXPAND ====================
 
   applyPoFilter(): void {
-    this.dataSource.filter = JSON.stringify(this.poFilter);
+    // Kèm cờ lọc kho để bảng lọc lại khi bật / tắt
+    this.dataSource.filter = JSON.stringify({
+      ...this.poFilter,
+      onlyMine: this.warehouseFilterActive,
+    });
     this.dataSource.paginator?.firstPage();
   }
 
@@ -618,9 +685,19 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     return f;
   }
 
+  /** Vật tư của PO sau ô lọc; kho của tôi + IQC xếp lên trước, kho khác ẩn khi bật lọc kho */
   getFilteredMaterials(po: AddPoItem): AddMaterialItem[] {
     const f = this.getMaterialFilter(po);
-    return (po.materials ?? []).filter((m) => {
+    const mineFirst = (a: AddMaterialItem, b: AddMaterialItem): number =>
+      Number(this.isMyWarehouse(b.warehouseCode)) -
+      Number(this.isMyWarehouse(a.warehouseCode));
+    const sorted = this.myWarehouses.length
+      ? [...(po.materials ?? [])].sort(mineFirst)
+      : (po.materials ?? []);
+    return sorted.filter((m) => {
+      if (this.warehouseFilterActive && !this.isMyWarehouse(m.warehouseCode)) {
+        return false;
+      }
       const includes = (val: string, q: string): boolean => {
         const term = (q ?? "").trim().toLowerCase();
         return !term || (val ?? "").toLowerCase().includes(term);
@@ -791,105 +868,58 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     return this.poViewMode === "expand" && this.expandedPoCodes.has(row.poCode);
   }
 
-  get rejectSelectedCount(): number {
-    return this.rejectSelectedPos.size + this.rejectSelectedMaterials.size;
-  }
-
-  /** Mở dialog từ chối nhận: chọn PO / vật tư trong đơn */
-  openRejectDialog(): void {
-    if (this.blockIfCompleted()) {
-      return;
-    }
-    this.rejectExpandedPos.clear();
-    this.rejectSelectedPos.clear();
-    this.rejectSelectedMaterials.clear();
-    this.rejectDialogRef = this.dialog.open(this.rejectDialog, {
-      width: "95vw",
-      height: "90vh",
-      maxWidth: "95vw",
-      maxHeight: "90vh",
-      autoFocus: false,
-    });
-    this.rejectDialogRef.afterClosed().subscribe(() => {
-      this.rejectDialogRef = null;
-    });
-  }
-
-  toggleRejectExpand(po: AddPoItem): void {
-    if (!po.materials.length) {
-      return;
-    }
-    if (this.rejectExpandedPos.has(po)) {
-      this.rejectExpandedPos.delete(po);
-    } else {
-      this.rejectExpandedPos.add(po);
-    }
-  }
-
-  isRejectPoSelected(po: AddPoItem): boolean {
-    return this.rejectSelectedPos.has(po);
-  }
-
-  isRejectPoPartial(po: AddPoItem): boolean {
-    return (
-      !this.rejectSelectedPos.has(po) &&
-      po.materials.some((m) => this.rejectSelectedMaterials.has(m))
+  /** Số mã vật tư chưa scan / khai báo thùng nào (thẻ "Chưa check") */
+  get uncheckedMaterialCount(): number {
+    return this.dataSource.data.reduce(
+      (sum, po) =>
+        sum +
+        po.materials.filter((m) => m.id > 0 && m.receivedQuantity <= 0).length,
+      0,
     );
   }
 
-  toggleRejectPo(po: AddPoItem, checked: boolean): void {
-    if (checked) {
-      this.rejectSelectedPos.add(po);
-      po.materials.forEach((m) => this.rejectSelectedMaterials.add(m));
-    } else {
-      this.rejectSelectedPos.delete(po);
-      po.materials.forEach((m) => this.rejectSelectedMaterials.delete(m));
+  /** Tổng số mã vật tư của đơn */
+  get totalMaterialCount(): number {
+    return this.dataSource.data.reduce(
+      (sum, po) => sum + po.materials.filter((m) => m.id > 0).length,
+      0,
+    );
+  }
+
+  /**
+   * Từ chối nhận: chọn vật tư chưa scan → gửi SAP SL = 0.
+   * filter "unchecked": mở từ thẻ Chưa check, lọc sẵn vật tư chưa scan.
+   */
+  openRejectDialog(filter: RejectFilter = "unchecked"): void {
+    if (this.deliveryId === null) {
+      return;
     }
-  }
-
-  toggleRejectMaterial(
-    po: AddPoItem,
-    m: AddMaterialItem,
-    checked: boolean,
-  ): void {
-    if (checked) {
-      this.rejectSelectedMaterials.add(m);
-    } else {
-      this.rejectSelectedMaterials.delete(m);
-    }
-    // PO được chọn khi toàn bộ vật tư của PO được chọn
-    if (po.materials.every((x) => this.rejectSelectedMaterials.has(x))) {
-      this.rejectSelectedPos.add(po);
-    } else {
-      this.rejectSelectedPos.delete(po);
-    }
-  }
-
-  isAllRejectSelected(): boolean {
-    const pos = this.dataSource.data;
-    return pos.length > 0 && pos.every((po) => this.rejectSelectedPos.has(po));
-  }
-
-  toggleAllReject(checked: boolean): void {
-    this.dataSource.data.forEach((po) => this.toggleRejectPo(po, checked));
-  }
-
-  onConfirmReject(): void {
+    const isMobile = typeof window !== "undefined" && window.innerWidth <= 600;
     this.dialog
-      .open(ConfirmDialogComponent, {
-        width: "420px",
+      .open<
+        RejectReceiveDialogComponent,
+        RejectReceiveDialogData,
+        RejectReceiveDialogResult
+      >(RejectReceiveDialogComponent, {
+        width: isMobile ? "100vw" : "1100px",
+        maxWidth: isMobile ? "100vw" : "96vw",
+        height: isMobile ? "100dvh" : "88vh",
+        maxHeight: isMobile ? "100dvh" : "88vh",
+        autoFocus: false,
         data: {
-          title: "Xác nhận từ chối nhận",
-          message: `Bạn có chắc chắn muốn từ chối nhận ${this.rejectSelectedPos.size} PO, ${this.rejectSelectedMaterials.size} vật tư đã chọn không?`,
-          confirmText: "Từ chối",
-          cancelText: "Hủy",
-          type: "danger",
+          deliveryNotificationId: this.deliveryId,
+          filter,
+          readOnly:
+            this.isCompleted ||
+            this.accountService.hasAnyAuthority(Authority.WMS_VIEW_ONLY),
         },
       })
       .afterClosed()
-      .subscribe((confirmed: boolean) => {
-        if (confirmed) {
-          this.notificationService.info("Chức năng này đang phát triển");
+      .subscribe((result) => {
+        if (result?.rejected) {
+          this.notificationService.success(
+            `Đã gửi SAP từ chối nhận ${result.rejected} vật tư (SL = 0).`,
+          );
         }
       });
   }
@@ -1037,6 +1067,83 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     }
     const pad = (n: number): string => String(n).padStart(2, "0");
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  // ---------- Ngày nhập thực tế ----------
+
+  /** Đơn đã chốt ngày nhập thực tế (scan / khai báo đầu tiên hoặc kho sửa tay) */
+  get actualEntryDateLocked(): boolean {
+    return !!toText(this.loadedOrder?.actualEntryDate);
+  }
+
+  /** ISO → yyyy-MM-dd (input date, giờ địa phương) */
+  toInputDate(value: string): string {
+    const d = new Date(toText(value));
+    if (Number.isNaN(d.getTime())) {
+      return "";
+    }
+    const pad = (n: number): string => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  /** ISO → dd/MM/yyyy (giờ địa phương); không đọc được → "" */
+  formatDate(value: string | null | undefined): string {
+    const d = new Date(toText(value));
+    if (!toText(value) || Number.isNaN(d.getTime())) {
+      return "";
+    }
+    const pad = (n: number): string => String(n).padStart(2, "0");
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  }
+
+  /** Mở lịch chọn ngày của input date ẩn */
+  openDatePicker(input: HTMLInputElement): void {
+    try {
+      input.showPicker();
+    } catch {
+      input.focus();
+      input.click();
+    }
+  }
+
+  /** Kho sửa tay ngày nhập thực tế (hàng về hôm nay, mai mới xác nhận) → PUT đơn */
+  onActualDateChange(value: string): void {
+    if (this.blockIfCompleted() || this.deliveryId === null || !value) {
+      return;
+    }
+    const [y, m, d] = value.split("-").map(Number);
+    // 12h trưa giờ địa phương: đổi sang UTC không lệch sang ngày khác
+    const iso = new Date(y, m - 1, d, 12).toISOString();
+    const deliveryId = this.deliveryId;
+    this.isSavingActualDate = true;
+    this.infoTemNccService
+      .getDeliveryNotificationDetail(deliveryId)
+      .pipe(
+        switchMap((detail) =>
+          this.infoTemNccService.updateDeliveryNotification(
+            buildActualEntryDatePayload(detail, iso),
+          ),
+        ),
+      )
+      .subscribe({
+        next: () => {
+          this.isSavingActualDate = false;
+          this.notificationService.success(
+            `Đã cập nhật ngày nhập thực tế: ${d}/${m}/${y}.`,
+          );
+          this.reloadDetail();
+        },
+        error: (err: unknown) => {
+          this.isSavingActualDate = false;
+          this.notificationService.error(
+            resolveHttpErrorMessage(
+              err,
+              "Cập nhật ngày nhập thực tế thất bại.",
+            ),
+          );
+          this.reloadDetail();
+        },
+      });
   }
 
   onImportPo(): void {
@@ -1469,6 +1576,14 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
             .includes(term)
         );
       };
+      // Lọc kho: PO chỉ còn vật tư kho khác → ẩn
+      const onlyMine = (f as PoFilterValues & { onlyMine?: boolean }).onlyMine;
+      if (
+        onlyMine &&
+        !item.materials.some((m) => this.isMyWarehouse(m.warehouseCode))
+      ) {
+        return false;
+      }
       return (
         includes(item.poCode, f.poCode) &&
         includes(item.warehouseKeeper, f.warehouseKeeper) &&
@@ -1498,9 +1613,13 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
     if (this.isSendingPanacim) {
       return;
     }
-    // Vật tư không xác định chưa đủ điều kiện (thiếu lot / tem đại diện có tem bị khuất) → không gửi
+    // Vật tư không xác định chưa đủ điều kiện (thiếu lot / tem đại diện có tem bị khuất) hoặc
+    // chưa in tem (chỉ khai báo SL — chỉ gửi SAP) → không gửi
     const all = pos.flatMap((po) =>
-      this.collectSendEntries(po, (b) => !isHeldFromSend("PanaCIM", b)),
+      this.collectSendEntries(
+        po,
+        (b) => !isHeldFromSend("PanaCIM", b) && needsPanaToComplete(b),
+      ),
     );
     const entries = all.filter((e) => !isSendFlagOn(e.record.panaSendStatus));
     if (!entries.length) {
@@ -1742,6 +1861,8 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
         arrival instanceof Date && !isNaN(arrival.getTime())
           ? arrival.toISOString()
           : (base?.entryDate ?? null),
+      // PUT ghi đè cả đơn → giữ ngày nhập thực tế đã chốt
+      actualEntryDate: base?.actualEntryDate ?? null,
       numberOfPo: base?.numberOfPo ?? null,
       numberOfItem: base?.numberOfItem ?? null,
       ...(detailBase?.sapPor1R1List ? this.orderCounts(detailBase) : {}),
@@ -1942,6 +2063,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
       invoiceNumber: this.orderInfo.invoiceNumber,
       contractCode: this.orderInfo.contractCode,
       importDate: "",
+      actualImportDate: "",
       importBatch: null,
       materialTypeCount: materials.length,
       totalQuantity: 0,
@@ -2108,6 +2230,7 @@ export class AddInfoTemNccComponent implements OnInit, AfterViewInit {
         invoiceNumber: detail.invoiceNumber ?? "",
         contractCode: detail.contractCode ?? "",
         importDate: toText(detail.entryDate),
+        actualImportDate: effectiveEntryDate(detail),
         importBatch: null,
         materialTypeCount: new Set(lines.map((l) => l.itemCode ?? "")).size,
         totalQuantity: total,

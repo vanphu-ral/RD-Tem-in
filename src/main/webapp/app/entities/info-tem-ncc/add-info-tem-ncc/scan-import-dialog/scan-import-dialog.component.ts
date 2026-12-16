@@ -115,6 +115,7 @@ import {
 } from "../unknown-list-dialog/unknown-list-dialog.component";
 import {
   canTakeRescanBox,
+  comparePoOrder,
   isAutoLot,
   isUnknownLabel,
   isUnknownPending,
@@ -3978,8 +3979,8 @@ export class ScanImportDialogComponent
     const all = parents.filter(
       (r) => found.includes(r) || sapCodes.has(norm(r.sapCode)),
     );
-    // Dòng PO thêm vào đơn trước (id nhỏ hơn) đứng trước
-    return [...all].sort((a, b) => a.id - b.id);
+    // Mã PO nhỏ trước, cùng PO thì dòng thêm vào đơn trước (trừ đuổi)
+    return [...all].sort(comparePoOrder);
   }
 
   /**

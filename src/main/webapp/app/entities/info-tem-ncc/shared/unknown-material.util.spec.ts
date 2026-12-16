@@ -114,6 +114,17 @@ describe("unknown-material.util", () => {
       ]);
     });
 
+    it("mã PO nhỏ lấp trước dù dòng thêm vào đơn sau", () => {
+      const res = allocateBoxes(
+        [
+          { id: 1, poCode: "4500012", orderQty: 1000, receivedQty: 0 },
+          { id: 2, poCode: "4400098", orderQty: 1000, receivedQty: 0 },
+        ],
+        [{ qtyPerBox: 500, boxes: 2 }],
+      );
+      expect(res.map((r) => r.poCode)).toEqual(["4400098", "4400098"]);
+    });
+
     describe("trừ đuổi qua nhiều PO", () => {
       // PO1 thiếu 300, PO2 thiếu 500, PO3 thiếu 1.000; khai 5 thùng × 200
       const po3 = [
@@ -286,10 +297,14 @@ describe("unknown-material.util", () => {
     ).toBe(false);
   });
 
-  it("lot tự sinh: ngày + mã vật tư", () => {
-    const lot = buildAutoLot("00012465", new Date(2026, 11, 7));
-    expect(lot).toBe("2026120700012465");
+  it("lot tự sinh: tháng + mã vật tư + đuôi TBGH", () => {
+    const lot = buildAutoLot("00012465", "IPR1226/0249", new Date(2026, 11, 7));
+    expect(lot).toBe("202612024900012465");
     expect(isAutoLot({ lot, sapCode: "00012465" })).toBe(true);
+    // Dạng cũ yyyyMMdd + mã vật tư vẫn nhận là lot tự sinh
+    expect(isAutoLot({ lot: "2026120700012465", sapCode: "00012465" })).toBe(
+      true,
+    );
     expect(isAutoLot({ lot: "LOT-A1", sapCode: "00012465" })).toBe(false);
     expect(isAutoLot({ lot, sapCode: "00099999" })).toBe(false);
   });
