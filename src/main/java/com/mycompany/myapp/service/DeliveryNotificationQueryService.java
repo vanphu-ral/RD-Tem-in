@@ -205,9 +205,21 @@ public class DeliveryNotificationQueryService
                 ) {
                     return cb.conjunction();
                 }
+                String value = filter.getContains().trim();
+                // "INCOMPLETE" = chưa hoàn thành: mọi đơn không phải SCANNING / COMPLETED (kể cả New, rỗng)
+                if ("INCOMPLETE".equalsIgnoreCase(value)) {
+                    return cb.or(
+                        cb.isNull(root.get("status")),
+                        cb.not(
+                            cb
+                                .upper(root.get("status"))
+                                .in("SCANNING", "COMPLETED")
+                        )
+                    );
+                }
                 return cb.like(
                     cb.lower(root.get("status")),
-                    "%" + filter.getContains().trim().toLowerCase() + "%"
+                    "%" + value.toLowerCase() + "%"
                 );
             });
             specification = specification.and((root, query, cb) -> {
@@ -219,9 +231,10 @@ public class DeliveryNotificationQueryService
                 ) {
                     return cb.conjunction();
                 }
-                return cb.like(
+                // Nguồn tạo chọn từ danh sách → khớp đúng (vd "system" không lẫn "SMART-SYSTEM")
+                return cb.equal(
                     cb.lower(root.get("source")),
-                    "%" + filter.getContains().trim().toLowerCase() + "%"
+                    filter.getContains().trim().toLowerCase()
                 );
             });
             specification = specification.and(

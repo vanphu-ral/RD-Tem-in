@@ -454,13 +454,15 @@
         >
           <div class="th-wrap">
             <span mat-sort-header="source">Nguồn tạo</span>
-            <input
-              jhiClearInput
+            <select
               class="col-filter"
               [(ngModel)]="filterValues.source"
               (ngModelChange)="applyFilter()"
-              placeholder="Tìm kiếm..."
-            />
+            >
+              <option value="">Tất cả</option>
+              <option value="SMART-SYSTEM">SMART-SYSTEM</option>
+              <option value="system">Hệ thống</option>
+            </select>
           </div>
         </th>
         <td mat-cell *matCellDef="let row">

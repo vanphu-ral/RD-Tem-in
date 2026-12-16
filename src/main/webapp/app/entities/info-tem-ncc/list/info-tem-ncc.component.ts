@@ -220,6 +220,7 @@ export interface FlatMaterialRow {
 const SOURCE_BADGES: Record<string, { label: string; bg: string; fg: string }> =
   {
     system: { label: "Hệ thống", bg: "#e0e7ff", fg: "#4338ca" },
+    "smart-system": { label: "SMART-SYSTEM", bg: "#fce7f3", fg: "#be185d" },
     appsmart: { label: "AppSmart", bg: "#fce7f3", fg: "#be185d" },
   };
 
