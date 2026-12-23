@@ -50,6 +50,11 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
             com.mycompany.myapp.repository.partner5
                 .RdMaterialAttributesRepository.class,
             com.mycompany.myapp.repository.partner5.PoImportTemRepository.class,
+            com.mycompany.myapp.repository.ApprovalGroupRepository.class,
+            com.mycompany.myapp.repository.ApprovalGroupMemberRepository.class,
+            com.mycompany.myapp.repository.ApprovalScenarioRepository.class,
+            com.mycompany.myapp.repository.ApprovalScenarioAreaRepository.class,
+            com.mycompany.myapp.repository.ApprovalScenarioStepRepository.class,
         }
     )
 )

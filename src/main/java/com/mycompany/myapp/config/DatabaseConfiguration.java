@@ -51,6 +51,11 @@ import tech.jhipster.config.JHipsterConstants;
             com.mycompany.myapp.repository.DeliveryNotificationRepository.class,
             com.mycompany.myapp.repository.SapPor1R1Repository.class,
             com.mycompany.myapp.repository.VendorLabelInfoRepository.class,
+            com.mycompany.myapp.repository.ApprovalGroupRepository.class,
+            com.mycompany.myapp.repository.ApprovalGroupMemberRepository.class,
+            com.mycompany.myapp.repository.ApprovalScenarioRepository.class,
+            com.mycompany.myapp.repository.ApprovalScenarioAreaRepository.class,
+            com.mycompany.myapp.repository.ApprovalScenarioStepRepository.class,
         }
     )
 )

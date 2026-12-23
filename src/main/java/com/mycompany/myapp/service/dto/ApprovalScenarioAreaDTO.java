@@ -1,0 +1,78 @@
+package com.mycompany.myapp.service.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.io.Serializable;
+import java.util.Objects;
+import javax.validation.constraints.*;
+
+/**
+ * A DTO for the {@link com.mycompany.myapp.domain.ApprovalScenarioArea} entity.
+ */
+@Schema(description = "Kho ap dung kich ban, moi kho chi thuoc mot kich ban")
+@SuppressWarnings("common-java:DuplicatedBlocks")
+public class ApprovalScenarioAreaDTO implements Serializable {
+
+    private Long id;
+
+    @NotNull
+    private Long areaId;
+
+    @NotNull
+    private ApprovalScenarioDTO approvalScenario;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getAreaId() {
+        return areaId;
+    }
+
+    public void setAreaId(Long areaId) {
+        this.areaId = areaId;
+    }
+
+    public ApprovalScenarioDTO getApprovalScenario() {
+        return approvalScenario;
+    }
+
+    public void setApprovalScenario(ApprovalScenarioDTO approvalScenario) {
+        this.approvalScenario = approvalScenario;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof ApprovalScenarioAreaDTO)) {
+            return false;
+        }
+
+        ApprovalScenarioAreaDTO approvalScenarioAreaDTO =
+            (ApprovalScenarioAreaDTO) o;
+        if (this.id == null) {
+            return false;
+        }
+        return Objects.equals(this.id, approvalScenarioAreaDTO.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.id);
+    }
+
+    // prettier-ignore
+    @Override
+    public String toString() {
+        return "ApprovalScenarioAreaDTO{" +
+            "id=" + getId() +
+            ", areaId=" + getAreaId() +
+            ", approvalScenario=" + getApprovalScenario() +
+            "}";
+    }
+}

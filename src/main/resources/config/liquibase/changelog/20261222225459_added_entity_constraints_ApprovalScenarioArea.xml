@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:ext="http://www.liquibase.org/xml/ns/dbchangelog-ext"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd
+                        http://www.liquibase.org/xml/ns/dbchangelog-ext http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-ext.xsd">
+    <!--
+        Added the constraints for entity ApprovalScenarioArea.
+    -->
+    <changeSet id="20261222225459-2" author="jhipster">
+
+        <addForeignKeyConstraint baseColumnNames="approval_scenario_id"
+                                 baseTableName="approval_scenario_area"
+                                 constraintName="fk_approval_scenario_area__approval_scenario_id"
+                                 referencedColumnNames="id"
+                                 referencedTableName="approval_scenario"
+                                 />
+    </changeSet>
+</databaseChangeLog>
