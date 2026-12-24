@@ -1,0 +1,225 @@
+{
+  "annotations": {
+    "changelogDate": "20261224034439"
+  },
+  "applications": "*",
+  "documentation": "Yeu cau linh vat tu (header, theo cau truc OWTQ cua SAP B1)",
+  "dto": "mapstruct",
+  "entityTableName": "material_requisition",
+  "fields": [
+    {
+      "fieldName": "requestCode",
+      "fieldType": "String",
+      "fieldValidateRules": ["unique", "maxlength"],
+      "fieldValidateRulesMaxlength": "50"
+    },
+    {
+      "fieldName": "docEntry",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "docNum",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "docType",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "10"
+    },
+    {
+      "documentation": "Y hoac N, mac dinh N",
+      "fieldName": "canceled",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength", "pattern"],
+      "fieldValidateRulesMaxlength": "1",
+      "fieldValidateRulesPattern": "^[YN]$"
+    },
+    {
+      "fieldName": "objType",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "20"
+    },
+    {
+      "fieldName": "docDate",
+      "fieldType": "LocalDate"
+    },
+    {
+      "fieldName": "docDueDate",
+      "fieldType": "LocalDate"
+    },
+    {
+      "fieldName": "taxDate",
+      "fieldType": "LocalDate"
+    },
+    {
+      "fieldName": "docCur",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "3"
+    },
+    {
+      "fieldName": "docTotal",
+      "fieldType": "BigDecimal"
+    },
+    {
+      "fieldName": "docTotalSy",
+      "fieldType": "BigDecimal"
+    },
+    {
+      "fieldName": "max1099",
+      "fieldType": "BigDecimal"
+    },
+    {
+      "fieldName": "ref1",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "100"
+    },
+    {
+      "fieldName": "jrnlMemo",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "255"
+    },
+    {
+      "fieldName": "docTime",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "filler",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "20"
+    },
+    {
+      "fieldName": "fromWhsCode",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "20"
+    },
+    {
+      "fieldName": "toWhsCode",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "20"
+    },
+    {
+      "fieldName": "uPurNvGiao",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "100"
+    },
+    {
+      "fieldName": "uPurNvNhan",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "100"
+    },
+    {
+      "fieldName": "itemCount",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "totalQuantity",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "userSign",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "stationId",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "createDate",
+      "fieldType": "LocalDate"
+    },
+    {
+      "fieldName": "createTs",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "updateDate",
+      "fieldType": "LocalDate"
+    },
+    {
+      "fieldName": "updateTs",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "source",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "50"
+    },
+    {
+      "fieldName": "approverScenarioId",
+      "fieldType": "Integer"
+    },
+    {
+      "fieldName": "approver",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "50"
+    },
+    {
+      "fieldName": "description",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "255"
+    },
+    {
+      "fieldName": "status",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "50"
+    },
+    {
+      "fieldName": "createdBy",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "50"
+    },
+    {
+      "fieldName": "createdAt",
+      "fieldType": "Instant"
+    },
+    {
+      "fieldName": "updatedBy",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "50"
+    },
+    {
+      "fieldName": "updatedAt",
+      "fieldType": "Instant"
+    },
+    {
+      "fieldName": "deletedBy",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "50"
+    },
+    {
+      "fieldName": "deletedAt",
+      "fieldType": "Instant"
+    }
+  ],
+  "jpaMetamodelFiltering": true,
+  "name": "MaterialRequisition",
+  "pagination": "pagination",
+  "relationships": [
+    {
+      "otherEntityName": "materialRequisitionItem",
+      "otherEntityRelationshipName": "materialRequisition",
+      "relationshipName": "items",
+      "relationshipSide": "left",
+      "relationshipType": "one-to-many"
+    }
+  ],
+  "searchEngine": "no",
+  "service": "serviceImpl"
+}

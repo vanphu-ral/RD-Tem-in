@@ -19,6 +19,13 @@ public class ApprovalScenarioStepDTO implements Serializable {
     private Integer stepOrder;
 
     @NotNull
+    @Size(max = 50)
+    private String approverUserId;
+
+    @Size(max = 255)
+    private String approverUserName;
+
+    @NotNull
     private ApprovalGroupDTO approvalGroup;
 
     @NotNull
@@ -38,6 +45,22 @@ public class ApprovalScenarioStepDTO implements Serializable {
 
     public void setStepOrder(Integer stepOrder) {
         this.stepOrder = stepOrder;
+    }
+
+    public String getApproverUserId() {
+        return approverUserId;
+    }
+
+    public void setApproverUserId(String approverUserId) {
+        this.approverUserId = approverUserId;
+    }
+
+    public String getApproverUserName() {
+        return approverUserName;
+    }
+
+    public void setApproverUserName(String approverUserName) {
+        this.approverUserName = approverUserName;
     }
 
     public ApprovalGroupDTO getApprovalGroup() {

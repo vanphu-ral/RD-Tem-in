@@ -1,8 +1,10 @@
 package com.mycompany.myapp.repository;
 
 import com.mycompany.myapp.domain.ApprovalScenarioStep;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import javax.persistence.QueryHint;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
@@ -48,4 +50,37 @@ public interface ApprovalScenarioStepRepository
     Optional<ApprovalScenarioStep> findOneWithToOneRelationships(
         @Param("id") Long id
     );
+
+    boolean existsByApprovalGroupId(Long approvalGroupId);
+
+    boolean existsByApprovalGroupIdAndApproverUserId(
+        Long approvalGroupId,
+        String approverUserId
+    );
+
+    @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
+    boolean existsByApprovalScenarioAreaIdAndApprovalGroupIdAndIdNot(
+        Long approvalScenarioAreaId,
+        Long approvalGroupId,
+        Long id
+    );
+
+    @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
+    boolean existsByApprovalScenarioAreaIdAndStepOrderAndIdNot(
+        Long approvalScenarioAreaId,
+        Integer stepOrder,
+        Long id
+    );
+
+    List<
+        ApprovalScenarioStep
+    > findByApprovalScenarioAreaIdInOrderByStepOrderAsc(
+        Collection<Long> approvalScenarioAreaIds
+    );
+
+    @Modifying(flushAutomatically = true)
+    @Query(
+        "delete from ApprovalScenarioStep s where s.approvalScenarioArea.id = :areaId"
+    )
+    int deleteByAreaId(@Param("areaId") Long areaId);
 }

@@ -20,13 +20,10 @@ public class ApprovalScenarioDTO implements Serializable {
     @Size(max = 255)
     private String name;
 
-    @NotNull
     private ApprovalScenarioStatus status;
 
-    @NotNull
     private Instant createdAt;
 
-    @NotNull
     @Size(max = 50)
     private String createdBy;
 

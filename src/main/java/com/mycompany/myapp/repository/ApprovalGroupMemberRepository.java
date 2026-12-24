@@ -1,8 +1,10 @@
 package com.mycompany.myapp.repository;
 
 import com.mycompany.myapp.domain.ApprovalGroupMember;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import javax.persistence.QueryHint;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
@@ -47,5 +49,23 @@ public interface ApprovalGroupMemberRepository
     )
     Optional<ApprovalGroupMember> findOneWithToOneRelationships(
         @Param("id") Long id
+    );
+
+    @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
+    boolean existsByApprovalGroupIdAndUserId(
+        Long approvalGroupId,
+        String userId
+    );
+
+    @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
+    boolean existsByApprovalGroupIdAndUserIdAndIdNot(
+        Long approvalGroupId,
+        String userId,
+        Long id
+    );
+
+    @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
+    List<ApprovalGroupMember> findByApprovalGroupIdIn(
+        Collection<Long> approvalGroupIds
     );
 }

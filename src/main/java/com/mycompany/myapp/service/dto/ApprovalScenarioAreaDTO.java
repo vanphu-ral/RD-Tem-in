@@ -1,5 +1,6 @@
 package com.mycompany.myapp.service.dto;
 
+import com.mycompany.myapp.domain.enumeration.ApprovalApplyAs;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serializable;
 import java.util.Objects;
@@ -18,6 +19,9 @@ public class ApprovalScenarioAreaDTO implements Serializable {
     private Long areaId;
 
     @NotNull
+    private ApprovalApplyAs applyAs;
+
+    @NotNull
     private ApprovalScenarioDTO approvalScenario;
 
     public Long getId() {
@@ -34,6 +38,14 @@ public class ApprovalScenarioAreaDTO implements Serializable {
 
     public void setAreaId(Long areaId) {
         this.areaId = areaId;
+    }
+
+    public ApprovalApplyAs getApplyAs() {
+        return applyAs;
+    }
+
+    public void setApplyAs(ApprovalApplyAs applyAs) {
+        this.applyAs = applyAs;
     }
 
     public ApprovalScenarioDTO getApprovalScenario() {

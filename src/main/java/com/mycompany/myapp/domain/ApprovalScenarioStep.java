@@ -28,6 +28,17 @@ public class ApprovalScenarioStep implements Serializable {
     @Column(name = "step_order", nullable = false)
     private Integer stepOrder;
 
+    /**
+     * Ma nhan vien duoc duyet o kho nay, phai la thanh vien cua approvalGroup
+     */
+    @Size(max = 50)
+    @Column(name = "approver_user_id", length = 50)
+    private String approverUserId;
+
+    @Size(max = 255)
+    @Column(name = "approver_user_name", length = 255)
+    private String approverUserName;
+
     @ManyToOne(optional = false)
     @NotNull
     @JsonIgnoreProperties(value = { "members" }, allowSetters = true)
@@ -67,6 +78,32 @@ public class ApprovalScenarioStep implements Serializable {
 
     public void setStepOrder(Integer stepOrder) {
         this.stepOrder = stepOrder;
+    }
+
+    public String getApproverUserId() {
+        return this.approverUserId;
+    }
+
+    public ApprovalScenarioStep approverUserId(String approverUserId) {
+        this.setApproverUserId(approverUserId);
+        return this;
+    }
+
+    public void setApproverUserId(String approverUserId) {
+        this.approverUserId = approverUserId;
+    }
+
+    public String getApproverUserName() {
+        return this.approverUserName;
+    }
+
+    public ApprovalScenarioStep approverUserName(String approverUserName) {
+        this.setApproverUserName(approverUserName);
+        return this;
+    }
+
+    public void setApproverUserName(String approverUserName) {
+        this.approverUserName = approverUserName;
     }
 
     public ApprovalGroup getApprovalGroup() {
@@ -127,6 +164,7 @@ public class ApprovalScenarioStep implements Serializable {
         return "ApprovalScenarioStep{" +
             "id=" + getId() +
             ", stepOrder=" + getStepOrder() +
+            ", approverUserId='" + getApproverUserId() + "'" +
             "}";
     }
 }

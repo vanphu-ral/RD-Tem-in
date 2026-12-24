@@ -36,6 +36,7 @@ public interface ApprovalScenarioStepMapper
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "id", source = "id")
     @Mapping(target = "areaId", source = "areaId")
+    @Mapping(target = "applyAs", source = "applyAs")
     ApprovalScenarioAreaDTO toDtoApprovalScenarioAreaAreaId(
         ApprovalScenarioArea approvalScenarioArea
     );

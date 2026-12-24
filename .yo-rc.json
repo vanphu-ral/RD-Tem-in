@@ -55,13 +55,16 @@
       "WarehouseTransferDetail",
       "WarehouseTransferSession",
       "ScanPallet",
-      "SplitInventory"
+      "SplitInventory",
+      "MaterialRequisition",
+      "MaterialRequisitionItem",
+      "MaterialRequisitionDetail"
     ],
     "entitySuffix": "",
     "jhiPrefix": "jhi",
     "jhipsterVersion": "8.2.1",
     "languages": ["en", "fr"],
-    "lastLiquibaseTimestamp": 1793084397000,
+    "lastLiquibaseTimestamp": 1798083881000,
     "messageBroker": false,
     "nativeLanguage": "en",
     "otherModules": [],

@@ -23,10 +23,8 @@ public class ApprovalGroupDTO implements Serializable {
     @Size(max = 50)
     private String printTitle;
 
-    @NotNull
     private Instant createdAt;
 
-    @NotNull
     @Size(max = 50)
     private String createdBy;
 

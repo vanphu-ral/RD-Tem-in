@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:ext="http://www.liquibase.org/xml/ns/dbchangelog-ext"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd
+                        http://www.liquibase.org/xml/ns/dbchangelog-ext http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-ext.xsd">
+
+    <!--
+        Added the entity MaterialRequisition.
+    -->
+    <changeSet id="20261224034439-1" author="jhipster">
+        <createTable tableName="material_requisition" remarks="Yeu cau linh vat tu (header, theo cau truc OWTQ cua SAP B1)">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="request_code" type="varchar(50)">
+                <constraints nullable="true" unique="true" uniqueConstraintName="ux_material_requisition__request_code" />
+            </column>
+            <column name="doc_entry" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="doc_num" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="doc_type" type="varchar(10)">
+                <constraints nullable="true" />
+            </column>
+            <column name="canceled" type="varchar(1)" remarks="Y hoac N, mac dinh N">
+                <constraints nullable="true" />
+            </column>
+            <column name="obj_type" type="varchar(20)">
+                <constraints nullable="true" />
+            </column>
+            <column name="doc_date" type="date">
+                <constraints nullable="true" />
+            </column>
+            <column name="doc_due_date" type="date">
+                <constraints nullable="true" />
+            </column>
+            <column name="tax_date" type="date">
+                <constraints nullable="true" />
+            </column>
+            <column name="doc_cur" type="varchar(3)">
+                <constraints nullable="true" />
+            </column>
+            <column name="doc_total" type="decimal(19,6)">
+                <constraints nullable="true" />
+            </column>
+            <column name="doc_total_sy" type="decimal(19,6)">
+                <constraints nullable="true" />
+            </column>
+            <column name="max_1099" type="decimal(19,6)">
+                <constraints nullable="true" />
+            </column>
+            <column name="ref1" type="varchar(100)">
+                <constraints nullable="true" />
+            </column>
+            <column name="jrnl_memo" type="varchar(255)">
+                <constraints nullable="true" />
+            </column>
+            <column name="doc_time" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="filler" type="varchar(20)">
+                <constraints nullable="true" />
+            </column>
+            <column name="from_whs_code" type="varchar(20)">
+                <constraints nullable="true" />
+            </column>
+            <column name="to_whs_code" type="varchar(20)">
+                <constraints nullable="true" />
+            </column>
+            <column name="u_pur_nv_giao" type="varchar(100)">
+                <constraints nullable="true" />
+            </column>
+            <column name="u_pur_nv_nhan" type="varchar(100)">
+                <constraints nullable="true" />
+            </column>
+            <column name="item_count" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="total_quantity" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="user_sign" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="station_id" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="create_date" type="date">
+                <constraints nullable="true" />
+            </column>
+            <column name="create_ts" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="update_date" type="date">
+                <constraints nullable="true" />
+            </column>
+            <column name="update_ts" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="source" type="varchar(50)">
+                <constraints nullable="true" />
+            </column>
+            <column name="approver_scenario_id" type="integer">
+                <constraints nullable="true" />
+            </column>
+            <column name="approver" type="varchar(50)">
+                <constraints nullable="true" />
+            </column>
+            <column name="description" type="varchar(255)">
+                <constraints nullable="true" />
+            </column>
+            <column name="status" type="varchar(50)">
+                <constraints nullable="true" />
+            </column>
+            <column name="created_by" type="varchar(50)">
+                <constraints nullable="true" />
+            </column>
+            <column name="created_at" type="${datetimeType}">
+                <constraints nullable="true" />
+            </column>
+            <column name="updated_by" type="varchar(50)">
+                <constraints nullable="true" />
+            </column>
+            <column name="updated_at" type="${datetimeType}">
+                <constraints nullable="true" />
+            </column>
+            <column name="deleted_by" type="varchar(50)">
+                <constraints nullable="true" />
+            </column>
+            <column name="deleted_at" type="${datetimeType}">
+                <constraints nullable="true" />
+            </column>
+            <!-- jhipster-needle-liquibase-add-column - JHipster will add columns here -->
+        </createTable>
+        <dropDefaultValue tableName="material_requisition" columnName="created_at" columnDataType="${datetimeType}"/>
+        <dropDefaultValue tableName="material_requisition" columnName="updated_at" columnDataType="${datetimeType}"/>
+        <dropDefaultValue tableName="material_requisition" columnName="deleted_at" columnDataType="${datetimeType}"/>
+    </changeSet>
+
+    <!-- jhipster-needle-liquibase-add-changeset - JHipster will add changesets here -->
+
+    <!--
+        Load sample data generated with Faker.js
+        - This data can be easily edited using a CSV editor (or even MS Excel) and
+          is located in the 'src/main/resources/config/liquibase/fake-data' directory
+        - By default this data is applied when running with the JHipster 'dev' profile.
+          This can be customized by adding or removing 'faker' in the 'spring.liquibase.contexts'
+          Spring Boot configuration key.
+    -->
+    <changeSet id="20261224034439-1-data" author="jhipster" context="faker">
+        <loadData
+                  file="config/liquibase/fake-data/material_requisition.csv"
+                  separator=";"
+                  tableName="material_requisition"
+                  usePreparedStatements="true">
+            <column name="id" type="numeric"/>
+            <column name="request_code" type="string"/>
+            <column name="doc_entry" type="numeric"/>
+            <column name="doc_num" type="numeric"/>
+            <column name="doc_type" type="string"/>
+            <column name="canceled" type="string"/>
+            <column name="obj_type" type="string"/>
+            <column name="doc_date" type="date"/>
+            <column name="doc_due_date" type="date"/>
+            <column name="tax_date" type="date"/>
+            <column name="doc_cur" type="string"/>
+            <column name="doc_total" type="numeric"/>
+            <column name="doc_total_sy" type="numeric"/>
+            <column name="max_1099" type="numeric"/>
+            <column name="ref1" type="string"/>
+            <column name="jrnl_memo" type="string"/>
+            <column name="doc_time" type="numeric"/>
+            <column name="filler" type="string"/>
+            <column name="from_whs_code" type="string"/>
+            <column name="to_whs_code" type="string"/>
+            <column name="u_pur_nv_giao" type="string"/>
+            <column name="u_pur_nv_nhan" type="string"/>
+            <column name="item_count" type="numeric"/>
+            <column name="total_quantity" type="numeric"/>
+            <column name="user_sign" type="numeric"/>
+            <column name="station_id" type="numeric"/>
+            <column name="create_date" type="date"/>
+            <column name="create_ts" type="numeric"/>
+            <column name="update_date" type="date"/>
+            <column name="update_ts" type="numeric"/>
+            <column name="source" type="string"/>
+            <column name="approver_scenario_id" type="numeric"/>
+            <column name="approver" type="string"/>
+            <column name="description" type="string"/>
+            <column name="status" type="string"/>
+            <column name="created_by" type="string"/>
+            <column name="created_at" type="date"/>
+            <column name="updated_by" type="string"/>
+            <column name="updated_at" type="date"/>
+            <column name="deleted_by" type="string"/>
+            <column name="deleted_at" type="date"/>
+            <!-- jhipster-needle-liquibase-add-loadcolumn - JHipster (and/or extensions) can add load columns here -->
+        </loadData>
+    </changeSet>
+</databaseChangeLog>

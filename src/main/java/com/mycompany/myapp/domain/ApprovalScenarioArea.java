@@ -1,6 +1,7 @@
 package com.mycompany.myapp.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.mycompany.myapp.domain.enumeration.ApprovalApplyAs;
 import java.io.Serializable;
 import java.util.HashSet;
 import java.util.Set;
@@ -26,8 +27,16 @@ public class ApprovalScenarioArea implements Serializable {
      * ID kho nhan
      */
     @NotNull
-    @Column(name = "area_id", nullable = false, unique = true)
+    @Column(name = "area_id", nullable = false)
     private Long areaId;
+
+    /**
+     * Ap dung khi kho la kho nhan (IMPORT) hay kho xuat (EXPORT)
+     */
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "apply_as", nullable = false)
+    private ApprovalApplyAs applyAs;
 
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "approvalScenarioArea")
     @JsonIgnoreProperties(
@@ -67,6 +76,19 @@ public class ApprovalScenarioArea implements Serializable {
 
     public void setAreaId(Long areaId) {
         this.areaId = areaId;
+    }
+
+    public ApprovalApplyAs getApplyAs() {
+        return this.applyAs;
+    }
+
+    public ApprovalScenarioArea applyAs(ApprovalApplyAs applyAs) {
+        this.setApplyAs(applyAs);
+        return this;
+    }
+
+    public void setApplyAs(ApprovalApplyAs applyAs) {
+        this.applyAs = applyAs;
     }
 
     public Set<ApprovalScenarioStep> getSteps() {
@@ -149,6 +171,7 @@ public class ApprovalScenarioArea implements Serializable {
         return "ApprovalScenarioArea{" +
             "id=" + getId() +
             ", areaId=" + getAreaId() +
+            ", applyAs='" + getApplyAs() + "'" +
             "}";
     }
 }

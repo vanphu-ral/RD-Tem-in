@@ -55,6 +55,11 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
             com.mycompany.myapp.repository.ApprovalScenarioRepository.class,
             com.mycompany.myapp.repository.ApprovalScenarioAreaRepository.class,
             com.mycompany.myapp.repository.ApprovalScenarioStepRepository.class,
+            com.mycompany.myapp.repository.MaterialRequisitionRepository.class,
+            com.mycompany.myapp.repository
+                .MaterialRequisitionItemRepository.class,
+            com.mycompany.myapp.repository
+                .MaterialRequisitionDetailRepository.class,
         }
     )
 )

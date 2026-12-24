@@ -1,0 +1,61 @@
+{
+  "annotations": {
+    "changelogDate": "20261224034440"
+  },
+  "applications": "*",
+  "documentation": "Dong vat tu cua yeu cau linh",
+  "dto": "mapstruct",
+  "entityTableName": "material_requisition_items",
+  "fields": [
+    {
+      "fieldName": "itemCode",
+      "fieldType": "String",
+      "fieldValidateRules": ["required", "maxlength"],
+      "fieldValidateRulesMaxlength": "64"
+    },
+    {
+      "fieldName": "itemName",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "200"
+    },
+    {
+      "fieldName": "partNumber",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "50"
+    },
+    {
+      "fieldName": "uom",
+      "fieldType": "String",
+      "fieldValidateRules": ["maxlength"],
+      "fieldValidateRulesMaxlength": "24"
+    },
+    {
+      "fieldName": "quantity",
+      "fieldType": "BigDecimal",
+      "fieldValidateRules": ["required"]
+    }
+  ],
+  "name": "MaterialRequisitionItem",
+  "pagination": "pagination",
+  "relationships": [
+    {
+      "otherEntityName": "materialRequisitionDetail",
+      "otherEntityRelationshipName": "materialRequisitionItem",
+      "relationshipName": "details",
+      "relationshipSide": "left",
+      "relationshipType": "one-to-many"
+    },
+    {
+      "otherEntityName": "materialRequisition",
+      "otherEntityRelationshipName": "items",
+      "relationshipName": "materialRequisition",
+      "relationshipSide": "right",
+      "relationshipType": "many-to-one",
+      "relationshipValidateRules": "required"
+    }
+  ],
+  "searchEngine": "no",
+  "service": "serviceImpl"
+}

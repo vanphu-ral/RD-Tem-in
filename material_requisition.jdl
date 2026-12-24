@@ -1,0 +1,108 @@
+/**
+ * Yeu cau linh vat tu (header, theo cau truc OWTQ cua SAP B1)
+ */
+entity MaterialRequisition (material_requisition) {
+requestCode String unique maxlength(50)
+docEntry Integer
+docNum Integer
+docType String maxlength(10)
+/** Y hoac N, mac dinh N */
+canceled String maxlength(1) pattern(/^[YN]$/)
+objType String maxlength(20)
+docDate LocalDate
+docDueDate LocalDate
+taxDate LocalDate
+docCur String maxlength(3)
+docTotal BigDecimal
+docTotalSy BigDecimal
+max1099 BigDecimal
+ref1 String maxlength(100)
+jrnlMemo String maxlength(255)
+docTime Integer
+filler String maxlength(20)
+fromWhsCode String maxlength(20)
+toWhsCode String maxlength(20)
+uPurNvGiao String maxlength(100)
+uPurNvNhan String maxlength(100)
+itemCount Integer
+totalQuantity Integer
+userSign Integer
+stationId Integer
+createDate LocalDate
+createTs Integer
+updateDate LocalDate
+updateTs Integer
+source String maxlength(50)
+approverScenarioId Integer
+approver String maxlength(50)
+description String maxlength(255)
+status String maxlength(50)
+createdBy String maxlength(50)
+createdAt Instant
+updatedBy String maxlength(50)
+updatedAt Instant
+deletedBy String maxlength(50)
+deletedAt Instant
+}
+
+/**
+ * Dong vat tu cua yeu cau linh
+ */
+entity MaterialRequisitionItem (material_requisition_items) {
+itemCode String required maxlength(64)
+itemName String maxlength(200)
+partNumber String maxlength(50)
+uom String maxlength(24)
+quantity BigDecimal required
+}
+
+/**
+ * Chi tiet reel cua tung dong vat tu
+ */
+entity MaterialRequisitionDetail (material_requisition_detail) {
+reelId String maxlength(50)
+partNumber String maxlength(50)
+vendor String maxlength(20)
+lot String maxlength(30)
+userData1 String maxlength(20)
+userData2 String maxlength(255)
+userData3 String maxlength(100)
+userData4 String maxlength(20)
+userData5 String maxlength(20)
+initialQuantity Integer
+msdLevel String maxlength(20)
+msdInitialFloorTime String maxlength(20)
+msdBagSealDate String maxlength(20)
+marketUsage String maxlength(20)
+quantityOverride Integer
+shelfTime String maxlength(20)
+spMaterialName String maxlength(255)
+warningLimit String maxlength(20)
+maximumLimit String maxlength(20)
+comments String maxlength(50)
+warmupTime String maxlength(20)
+storageUnit String maxlength(20)
+subStorageUnit String maxlength(20)
+locationOverride String maxlength(20)
+expirationDate String maxlength(20)
+manufacturingDate String maxlength(20)
+partClass String maxlength(20)
+sapCode String maxlength(20)
+vendorQrCode String maxlength(510)
+status String maxlength(50)
+createdBy String maxlength(20)
+createdAt Instant
+sapSendStatus Boolean
+}
+
+// Relationships
+relationship OneToMany {
+MaterialRequisition{items} to MaterialRequisitionItem{materialRequisition required}
+MaterialRequisitionItem{details} to MaterialRequisitionDetail{materialRequisitionItem}
+}
+
+// Options
+paginate MaterialRequisition, MaterialRequisitionItem, MaterialRequisitionDetail with pagination
+filter MaterialRequisition
+service * with serviceImpl
+dto * with mapstruct

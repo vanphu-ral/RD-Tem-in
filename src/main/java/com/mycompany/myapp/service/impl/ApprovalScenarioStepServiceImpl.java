@@ -1,8 +1,11 @@
 package com.mycompany.myapp.service.impl;
 
+import com.mycompany.myapp.domain.ApprovalGroupMember;
 import com.mycompany.myapp.domain.ApprovalScenarioStep;
+import com.mycompany.myapp.repository.ApprovalGroupMemberRepository;
 import com.mycompany.myapp.repository.ApprovalScenarioStepRepository;
 import com.mycompany.myapp.service.ApprovalScenarioStepService;
+import com.mycompany.myapp.service.ApprovalSupport;
 import com.mycompany.myapp.service.dto.ApprovalScenarioStepDTO;
 import com.mycompany.myapp.service.mapper.ApprovalScenarioStepMapper;
 import java.util.LinkedList;
@@ -24,20 +27,30 @@ import org.springframework.transaction.annotation.Transactional;
 public class ApprovalScenarioStepServiceImpl
     implements ApprovalScenarioStepService {
 
+    private static final String ENTITY_NAME = "approvalScenarioStep";
+
     private final Logger log = LoggerFactory.getLogger(
         ApprovalScenarioStepServiceImpl.class
     );
 
     private final ApprovalScenarioStepRepository approvalScenarioStepRepository;
 
+    private final ApprovalGroupMemberRepository approvalGroupMemberRepository;
+
     private final ApprovalScenarioStepMapper approvalScenarioStepMapper;
+
+    private final ApprovalSupport approvalSupport;
 
     public ApprovalScenarioStepServiceImpl(
         ApprovalScenarioStepRepository approvalScenarioStepRepository,
-        ApprovalScenarioStepMapper approvalScenarioStepMapper
+        ApprovalGroupMemberRepository approvalGroupMemberRepository,
+        ApprovalScenarioStepMapper approvalScenarioStepMapper,
+        ApprovalSupport approvalSupport
     ) {
         this.approvalScenarioStepRepository = approvalScenarioStepRepository;
+        this.approvalGroupMemberRepository = approvalGroupMemberRepository;
         this.approvalScenarioStepMapper = approvalScenarioStepMapper;
+        this.approvalSupport = approvalSupport;
     }
 
     @Override
@@ -50,9 +63,11 @@ public class ApprovalScenarioStepServiceImpl
         );
         ApprovalScenarioStep approvalScenarioStep =
             approvalScenarioStepMapper.toEntity(approvalScenarioStepDTO);
+        validate(approvalScenarioStep);
         approvalScenarioStep = approvalScenarioStepRepository.save(
             approvalScenarioStep
         );
+        approvalSupport.touchScenarioByAreaId(areaId(approvalScenarioStep));
         return approvalScenarioStepMapper.toDto(approvalScenarioStep);
     }
 
@@ -66,9 +81,11 @@ public class ApprovalScenarioStepServiceImpl
         );
         ApprovalScenarioStep approvalScenarioStep =
             approvalScenarioStepMapper.toEntity(approvalScenarioStepDTO);
+        validate(approvalScenarioStep);
         approvalScenarioStep = approvalScenarioStepRepository.save(
             approvalScenarioStep
         );
+        approvalSupport.touchScenarioByAreaId(areaId(approvalScenarioStep));
         return approvalScenarioStepMapper.toDto(approvalScenarioStep);
     }
 
@@ -88,10 +105,14 @@ public class ApprovalScenarioStepServiceImpl
                     existingApprovalScenarioStep,
                     approvalScenarioStepDTO
                 );
-
+                validate(existingApprovalScenarioStep);
                 return existingApprovalScenarioStep;
             })
             .map(approvalScenarioStepRepository::save)
+            .map(step -> {
+                approvalSupport.touchScenarioByAreaId(areaId(step));
+                return step;
+            })
             .map(approvalScenarioStepMapper::toDto);
     }
 
@@ -126,6 +147,100 @@ public class ApprovalScenarioStepServiceImpl
     @Override
     public void delete(Long id) {
         log.debug("Request to delete ApprovalScenarioStep : {}", id);
+        approvalScenarioStepRepository
+            .findById(id)
+            .ifPresent(step ->
+                approvalSupport.touchScenarioByAreaId(areaId(step))
+            );
         approvalScenarioStepRepository.deleteById(id);
+    }
+
+    private void validate(ApprovalScenarioStep step) {
+        Long areaId = areaId(step);
+        Long groupId = step.getApprovalGroup() == null
+            ? null
+            : step.getApprovalGroup().getId();
+        if (areaId == null) {
+            throw ApprovalSupport.badRequest(
+                "Chưa chọn kho áp dụng",
+                ENTITY_NAME,
+                "arearequired"
+            );
+        }
+        if (groupId == null) {
+            throw ApprovalSupport.badRequest(
+                "Chưa chọn nhóm ký duyệt",
+                ENTITY_NAME,
+                "grouprequired"
+            );
+        }
+        if (step.getStepOrder() == null || step.getStepOrder() < 1) {
+            throw ApprovalSupport.badRequest(
+                "Thứ tự ký phải từ 1 trở lên",
+                ENTITY_NAME,
+                "steporderinvalid"
+            );
+        }
+        String approverUserId = step.getApproverUserId();
+        if (approverUserId == null || approverUserId.isBlank()) {
+            throw ApprovalSupport.badRequest(
+                "Chưa chọn người được duyệt ở kho này",
+                ENTITY_NAME,
+                "approverrequired"
+            );
+        }
+        ApprovalGroupMember member = approvalGroupMemberRepository
+            .findByApprovalGroupIdIn(List.of(groupId))
+            .stream()
+            .filter(m -> approverUserId.equals(m.getUserId()))
+            .findFirst()
+            .orElseThrow(() ->
+                ApprovalSupport.badRequest(
+                    "User " +
+                    approverUserId +
+                    " không phải thành viên của nhóm ký duyệt đã chọn",
+                    ENTITY_NAME,
+                    "approvernotmember"
+                )
+            );
+        if (
+            step.getApproverUserName() == null ||
+            step.getApproverUserName().isBlank()
+        ) {
+            step.setApproverUserName(member.getUserName());
+        }
+        Long selfId = ApprovalSupport.idOrNone(step.getId());
+        if (
+            approvalScenarioStepRepository.existsByApprovalScenarioAreaIdAndApprovalGroupIdAndIdNot(
+                areaId,
+                groupId,
+                selfId
+            )
+        ) {
+            throw ApprovalSupport.badRequest(
+                "Nhóm ký duyệt này đã có trong kho",
+                ENTITY_NAME,
+                "groupexists"
+            );
+        }
+        if (
+            approvalScenarioStepRepository.existsByApprovalScenarioAreaIdAndStepOrderAndIdNot(
+                areaId,
+                step.getStepOrder(),
+                selfId
+            )
+        ) {
+            throw ApprovalSupport.badRequest(
+                "Thứ tự ký " + step.getStepOrder() + " đã có trong kho",
+                ENTITY_NAME,
+                "steporderexists"
+            );
+        }
+    }
+
+    private static Long areaId(ApprovalScenarioStep step) {
+        return step.getApprovalScenarioArea() == null
+            ? null
+            : step.getApprovalScenarioArea().getId();
     }
 }
