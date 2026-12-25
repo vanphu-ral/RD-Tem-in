@@ -31,6 +31,7 @@ const chiTietLenhSanXuatRoute: Routes = [
     resolve: {
       chiTietLenhSanXuat: ChiTietLenhSanXuatRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {
@@ -39,6 +40,7 @@ const chiTietLenhSanXuatRoute: Routes = [
     resolve: {
       lenhSanXuat: LenhSanXuatRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
 ];
