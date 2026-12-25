@@ -214,8 +214,12 @@ $card-colors: (
 // ---- Grid ----
 .menu-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(5, 1fr);
   gap: 12px;
+
+  @media (max-width: 900px) {
+    grid-template-columns: repeat(4, 1fr);
+  }
 
   @media (max-width: 480px) {
     grid-template-columns: repeat(3, 1fr);

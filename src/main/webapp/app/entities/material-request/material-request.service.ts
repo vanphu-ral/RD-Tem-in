@@ -1,0 +1,460 @@
+import { Injectable } from "@angular/core";
+import { Observable, forkJoin, from, of, throwError } from "rxjs";
+import { map, mergeMap, toArray } from "rxjs/operators";
+import {
+  MaterialRequestApiService,
+  MaterialRequisitionDto,
+  MaterialRequisitionItemDto,
+  OwtqDto,
+} from "./material-request-api.service";
+import {
+  MaterialInfo,
+  MaterialRequest,
+  MaterialRequestItem,
+  MaterialRequestStatus,
+  PartWarehouseStock,
+  STATUS_LABEL,
+  SourceResult,
+} from "./material-request.models";
+
+/** Tách chuỗi nhiều part number — BOM dùng cả "," và "；" (full-width) */
+export function splitParts(raw: string | null | undefined): string[] {
+  return [
+    ...new Set(
+      (raw ?? "")
+        .split(/[,;\uff0c\uff1b]/)
+        .map((p) => p.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+@Injectable({ providedIn: "root" })
+export class MaterialRequestService {
+  constructor(private api: MaterialRequestApiService) {}
+
+  /**
+   * Danh sách đề nghị — GET /api/material-requisitions (mới nhất trước).
+   * statuses → lọc theo trạng thái (màn Phê duyệt: PENDING + APPROVED). Dòng vật tư chưa tải (items rỗng).
+   */
+  getRequests(
+    statuses?: MaterialRequestStatus[],
+  ): Observable<MaterialRequest[]> {
+    return this.api
+      .getRequisitions(statuses?.map((s) => STATUS_TO_BE[s]))
+      .pipe(map((list) => list.map((dto) => toRequest(dto, []))));
+  }
+
+  /** 1 đề nghị kèm dòng vật tư — GET /material-requisitions/{id} + /{id}/full (items) */
+  getRequest(id: number): Observable<MaterialRequest> {
+    return forkJoin([
+      this.api.getRequisition(id),
+      this.api.getRequisitionItems(id),
+    ]).pipe(map(([dto, items]) => toRequest(dto, items)));
+  }
+
+  /**
+   * Tra thông tin nhiều mã 1 lần (sau khi dán / gõ) qua SAP OITM —
+   * (API /api/sap-oitms — cùng API ô Mã SAP bên Nhập vật tư). Mã không có → không trả về.
+   * Tồn kho chưa có API nên để null.
+   */
+  lookup(codes: string[]): Observable<Record<string, MaterialInfo>> {
+    return from([...new Set(codes.map((c) => c.trim()).filter(Boolean))]).pipe(
+      mergeMap(
+        (code) =>
+          this.api.getSapOitm(code).pipe(map((data) => ({ code, data }))),
+        6,
+      ),
+      toArray(),
+      map((results) => {
+        const out: Record<string, MaterialInfo> = {};
+        for (const { code, data } of results) {
+          if (data) {
+            out[code] = {
+              code,
+              name: (data.itemName ?? "").trim(),
+              partNumber: (data.uPartNumber ?? "").trim(),
+              unit: (data.buyUnitMsr ?? "").trim(),
+              stockTotal: null,
+              stockIssue: null,
+              stockReceive: null,
+            };
+          }
+        }
+        return out;
+      }),
+    );
+  }
+
+  /** Danh sách vật tư theo BOM chính thức (QMS) của mã TP/BTP + version */
+  getByBom(productCode: string, version: string): Observable<SourceResult> {
+    return this.api.getQmsBom(productCode, version).pipe(
+      map((res) => {
+        if (!res.success || !res.data) {
+          throw new Error(res.message ?? "Không lấy được BOM");
+        }
+        const { header, details } = res.data;
+        return {
+          productCode: header.production_no,
+          productName: header.production_name,
+          bomCode: header.production_no,
+          version: header.version,
+          quantity: 1,
+          lines: details.map((d) => ({
+            code: d.item_code,
+            name: d.item_name,
+            partOptions: splitParts(d.part_number),
+            partNumber:
+              splitParts(d.part_number).length === 1
+                ? splitParts(d.part_number)[0]
+                : "",
+            unit: d.unit ?? "",
+            norm: d.quantity,
+            altCodes: d.alter_item
+              ? d.alter_item.split(/[,;\s]+/).filter(Boolean)
+              : [],
+            // SL cần / dự kiến tính ở dialog theo SL sản xuất người dùng nhập
+            needQty: 0,
+            stockIssue: null,
+            stockReceive: null,
+            expectQty: 0,
+          })),
+        };
+      }),
+    );
+  }
+
+  /**
+   * Danh sách vật tư theo Work Order (tem-in-info). WO không có part number
+   * → tra OITM để lấy part (chọn ở preview) và tên sản phẩm. SL cần = planQty − đã cấp.
+   */
+  getByWorkOrder(wo: string): Observable<SourceResult> {
+    return this.api.getWorkOrder(wo).pipe(
+      mergeMap((res) =>
+        // tra OITM cả mã sản phẩm (lấy tên — API WO không trả) lẫn mã vật tư (lấy part)
+        this.lookup([
+          res.productCode,
+          ...res.items.map((i) => i.itemCode),
+        ]).pipe(
+          map((info) => ({
+            productCode: res.productCode,
+            productName: info[res.productCode]?.name ?? "",
+            bomCode: res.workOrderId,
+            version: "",
+            quantity: res.items[0]?.planQty ?? 0,
+            lines: res.items.map((i) => {
+              const parts = splitParts(info[i.itemCode]?.partNumber);
+              const needQty = Math.max(i.planQty - (i.issuedQty || 0), 0);
+              return {
+                code: i.itemCode,
+                name: i.description,
+                partOptions: parts,
+                partNumber: parts.length === 1 ? parts[0] : "",
+                unit: info[i.itemCode]?.unit ?? "",
+                norm: i.baseQty,
+                altCodes: [],
+                needQty,
+                stockIssue: null,
+                stockReceive: null,
+                expectQty: needQty,
+              };
+            }),
+          })),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * Tồn WMS nhiều part tại nhiều kho ERP — 1 lần gọi.
+   * includeTotal → thêm dòng warehouseCode = "ALL": tổng tồn mọi vị trí.
+   */
+  getStock(
+    partNumbers: string[],
+    warehouseCodes: string[],
+    includeTotal = false,
+  ): Observable<PartWarehouseStock[]> {
+    return this.api.getStockByParts(partNumbers, warehouseCodes, includeTotal);
+  }
+
+  /**
+   * Lấy phiếu yêu cầu chuyển kho SAP (GET /owtq/{docEntry}) để tạo đề nghị chỉ xem.
+   * Phiếu SAP này đã có trong bảng → lỗi kèm mã đề nghị / trạng thái; không có trên SAP → lỗi.
+   * Dòng trùng mã vật tư → gộp SL.
+   */
+  getSapRequest(docEntry: string): Observable<SapRequestDraft> {
+    const code = docEntry.trim();
+    return this.api
+      .findRequisitions({ "source.equals": "SAP", "docEntry.equals": code })
+      .pipe(
+        mergeMap(
+          (found): Observable<OwtqDto | null> =>
+            found.length
+              ? throwError(
+                  () =>
+                    new Error(
+                      `Phiếu SAP ${code} đã được lấy vào danh sách đề nghị (${STATUS_LABEL[fromBeStatus(found[0].status)]}).`,
+                    ),
+                )
+              : this.api.getOwtq(code),
+        ),
+        map((dto): SapRequestDraft => {
+          if (!dto) {
+            throw new Error(`Không tìm thấy phiếu SAP ${code}.`);
+          }
+          const items = new Map<string, MaterialRequestItem>();
+          for (const l of dto.lines ?? []) {
+            const itemCode = (l?.itemCode ?? "").trim();
+            if (!l || !itemCode) {
+              continue;
+            }
+            const qty = Number(l.quantity) || 0;
+            const prev = items.get(itemCode);
+            if (prev) {
+              prev.qty += qty;
+              continue;
+            }
+            items.set(itemCode, {
+              code: itemCode,
+              name: l.dscription ?? "",
+              partNumber: (l.uPartNumber ?? "").trim(),
+              unit: (l.uomCode ?? "").trim(),
+              qty,
+              stockTotal: null,
+              stockIssue: null,
+              stockReceive: null,
+            });
+          }
+          const day = (v?: string | null): string =>
+            /^\d{4}-\d{2}-\d{2}/.test(v ?? "") ? (v ?? "").slice(0, 10) : "";
+          return {
+            docEntry: dto.docEntry,
+            docDate: day(dto.docDate),
+            requiredDate: day(dto.docDueDate),
+            fromWarehouse: (dto.filler ?? "").trim(),
+            toWarehouse: (dto.toWhsCode ?? "").trim(),
+            requesterName: (dto.uPurNvGiao ?? "").trim(),
+            unit: (dto.uPurNvNhan ?? "").trim(),
+            description: (dto.remark ?? "").trim(),
+            items: [...items.values()],
+          };
+        }),
+      );
+  }
+
+  /**
+   * Lưu đề nghị: tạo mới → POST phiếu (mã = id BE trả) rồi POST từng dòng;
+   * sửa → PUT phiếu, xoá dòng cũ, POST lại các dòng hiện có.
+   */
+  save(request: MaterialRequest): Observable<MaterialRequest> {
+    const id = request.id ?? null;
+    const header = toRequisitionDto(request);
+    const header$: Observable<MaterialRequisitionDto> =
+      id == null
+        ? this.api.createRequisition(header)
+        : this.api.updateRequisition({ ...request.raw, ...header, id });
+    const oldItemIds = (request.oldItemIds ?? []).filter(
+      (x): x is number => x != null,
+    );
+    return header$.pipe(
+      mergeMap((saved) =>
+        this.deleteItems(oldItemIds).pipe(
+          mergeMap(() =>
+            from(request.items).pipe(
+              mergeMap(
+                (i) =>
+                  this.api.createRequisitionItem({
+                    itemCode: i.code,
+                    itemName: i.name,
+                    partNumber: i.partNumber || null,
+                    uom: i.unit || null,
+                    quantity: i.qty,
+                    materialRequisition: { id: saved.id },
+                  }),
+                ITEM_CONCURRENCY,
+              ),
+              toArray(),
+            ),
+          ),
+          map(() => ({ ...request, id: saved.id, code: String(saved.id) })),
+        ),
+      ),
+    );
+  }
+
+  /** Duyệt: PENDING → APPROVED — PATCH /material-requisitions/{id} */
+  approve(request: MaterialRequest, by: string): Observable<void> {
+    return this.api
+      .patchRequisition({
+        id: request.id!,
+        status: STATUS_TO_BE.approved,
+        approver: by,
+        updatedBy: by,
+        updatedAt: new Date().toISOString(),
+      })
+      .pipe(map(() => undefined));
+  }
+
+  /** Xoá đề nghị: xoá các dòng vật tư trước rồi xoá phiếu */
+  delete(request: MaterialRequest): Observable<void> {
+    const id = request.id!;
+    return this.api.getRequisitionItems(id).pipe(
+      mergeMap((items) =>
+        this.deleteItems(
+          items.map((i) => i.id).filter((x): x is number => x != null),
+        ),
+      ),
+      mergeMap(() => this.api.deleteRequisition(id)),
+    );
+  }
+
+  private deleteItems(ids: number[]): Observable<unknown> {
+    return ids.length
+      ? from(ids).pipe(
+          mergeMap((x) => this.api.deleteRequisitionItem(x), ITEM_CONCURRENCY),
+          toArray(),
+        )
+      : of(null);
+  }
+}
+
+/** Phiếu SAP lấy về để tạo đề nghị (chỉ xem) — ngày dạng yyyy-MM-dd */
+export interface SapRequestDraft {
+  docEntry: number;
+  docDate: string;
+  requiredDate: string;
+  fromWarehouse: string;
+  toWarehouse: string;
+  requesterName: string;
+  unit: string;
+  description: string;
+  items: MaterialRequestItem[];
+}
+
+/** Số request song song khi lưu / xoá dòng vật tư */
+const ITEM_CONCURRENCY = 6;
+
+/** Trạng thái FE ↔ BE (BE: NEW / PENDING / APPROVED) */
+const STATUS_TO_BE: Record<MaterialRequestStatus, string> = {
+  draft: "NEW",
+  pending: "PENDING",
+  approved: "APPROVED",
+  exporting: "EXPORTING",
+  done: "DONE",
+};
+
+function fromBeStatus(s: string | null | undefined): MaterialRequestStatus {
+  switch ((s ?? "").trim().toUpperCase()) {
+    case "PENDING":
+      return "pending";
+    case "APPROVED":
+      return "approved";
+    case "EXPORTING":
+      return "exporting";
+    case "DONE":
+      return "done";
+    default:
+      return "draft";
+  }
+}
+
+/** Phiếu BE → MaterialRequest (map như OWTQ: người đề nghị = uPurNvGiao, đơn vị lĩnh = uPurNvNhan) */
+function toRequest(
+  dto: MaterialRequisitionDto,
+  items: MaterialRequisitionItemDto[],
+): MaterialRequest {
+  const status = fromBeStatus(dto.status);
+  return {
+    id: dto.id,
+    // Mã yêu cầu = request_code (BE: Tem-in mặc định = id, SAP = giá trị FE gửi); chưa có → docEntry / id
+    code:
+      (dto.requestCode ?? "").trim() ||
+      String(dto.source === "SAP" && dto.docEntry ? dto.docEntry : dto.id),
+    docEntry: dto.docEntry ?? null,
+    source:
+      dto.source === "SAP" || dto.source === "PLANNING" ? dto.source : "WMS",
+    requesterCode: dto.createdBy ?? "",
+    requesterName: (dto.uPurNvGiao ?? "").trim() || (dto.createdBy ?? ""),
+    unit: dto.uPurNvNhan ?? "",
+    fromWarehouse: (dto.fromWhsCode ?? "").trim() || (dto.filler ?? ""),
+    toWarehouse: dto.toWhsCode ?? "",
+    createdAt: toDisplay(dto.docDate ?? dto.createdAt),
+    requiredDate: toDisplay(dto.docDueDate),
+    description: dto.description ?? "",
+    status,
+    scenarioId: dto.approverScenarioId ?? null,
+    // Đã qua bước duyệt (APPROVED / EXPORTING / DONE) → có người duyệt
+    approvedBy:
+      status !== "draft" && status !== "pending"
+        ? (dto.approver ?? "")
+        : undefined,
+    // Thời điểm duyệt = updatedAt khi còn APPROVED (sang EXPORTING / DONE updatedAt đổi theo)
+    approvedAt:
+      status === "approved" && dto.updatedAt
+        ? toShort(dto.updatedAt)
+        : undefined,
+    itemCount: dto.itemCount ?? items.length,
+    totalQuantity: Number(dto.totalQuantity) || 0,
+    items: items.map((i) => ({
+      code: i.itemCode ?? "",
+      name: i.itemName ?? "",
+      partNumber: i.partNumber ?? "",
+      unit: i.uom ?? "",
+      qty: Number(i.quantity) || 0,
+      stockTotal: null,
+      stockIssue: null,
+      stockReceive: null,
+    })),
+    oldItemIds: items.map((i) => i.id ?? null),
+    raw: dto,
+  };
+}
+
+/** MaterialRequest → trường phiếu gửi BE */
+function toRequisitionDto(r: MaterialRequest): MaterialRequisitionDto {
+  const now = new Date().toISOString();
+  const isNew = r.id == null;
+  return {
+    // Phiếu SAP: giữ ngày chứng từ của SAP (raw.docDate)
+    docDate: r.raw?.docDate ?? now.slice(0, 10),
+    docEntry: r.docEntry ?? null,
+    // Phiếu SAP: gửi request_code = mã yêu cầu SAP (docEntry); Tem-in để BE tự gán = id
+    ...(r.source === "SAP" && r.docEntry != null
+      ? { requestCode: String(r.docEntry) }
+      : {}),
+    docDueDate: toIso(r.requiredDate),
+    filler: r.fromWarehouse,
+    fromWhsCode: r.fromWarehouse,
+    toWhsCode: r.toWarehouse,
+    uPurNvGiao: r.requesterName,
+    uPurNvNhan: r.unit,
+    itemCount: r.items.length,
+    totalQuantity: r.items.reduce((s, i) => s + i.qty, 0),
+    source: r.source,
+    approverScenarioId: r.scenarioId,
+    description: r.description,
+    status: STATUS_TO_BE[r.status],
+    createdBy: isNew ? r.requesterCode : (r.raw?.createdBy ?? r.requesterCode),
+    createdAt: isNew ? now : (r.raw?.createdAt ?? now),
+    ...(isNew ? {} : { updatedBy: r.requesterCode, updatedAt: now }),
+  };
+}
+
+/** "2026-12-24" / ISO → "24/12/2026" */
+function toDisplay(v: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v ?? "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+/** "24/12/2026" → "2026-12-24" */
+function toIso(v: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v.trim());
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+}
+
+/** ISO → "24/12 09:30" */
+function toShort(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number): string => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}

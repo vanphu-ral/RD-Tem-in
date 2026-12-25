@@ -16,6 +16,8 @@ export const WAREHOUSE_EXPORT_ROUTES: Routes = [
       title: "Xuất chuyển kho",
       codeLabel: "Mã đề nghị",
       searchPlaceholder: "Nhập mã yêu cầu...",
+      // Phiếu Planning (WO) hiện ở Xuất kho khuyến nghị
+      sources: ["SAP", "WMS"],
     } satisfies WarehouseExportListRouteData,
   },
 ];

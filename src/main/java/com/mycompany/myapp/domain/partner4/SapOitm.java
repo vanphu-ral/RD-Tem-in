@@ -42,6 +42,10 @@ public class SapOitm implements Serializable {
     @Column(name = "U_IGroupName", length = 510)
     private String uIGroupName;
 
+    /** ĐVT mua hàng — chỉ đọc (đề nghị lĩnh vật tư hiển thị ĐVT) */
+    @Column(name = "BuyUnitMsr", insertable = false, updatable = false)
+    private String buyUnitMsr;
+
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
     public Long getId() {
@@ -107,6 +111,14 @@ public class SapOitm implements Serializable {
 
     public void setuPartNumber(String uPartNumber) {
         this.uPartNumber = uPartNumber;
+    }
+
+    public String getBuyUnitMsr() {
+        return this.buyUnitMsr;
+    }
+
+    public void setBuyUnitMsr(String buyUnitMsr) {
+        this.buyUnitMsr = buyUnitMsr;
     }
 
     public String getuIGroupName() {

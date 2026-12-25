@@ -64,8 +64,36 @@
   <div class="we-body">
     <!-- Cột trái: nhập / scan -->
     <section class="we-panel we-left">
-      <label class="we-label" for="wePallet">Scan Pallet</label>
-      <div class="we-input">
+      <div class="we-scan-tabs">
+        <button
+          type="button"
+          [class.active]="scanTab === 'pallet'"
+          (click)="scanTab = 'pallet'; focusScanInput()"
+        >
+          Scan pallet
+        </button>
+        <button
+          type="button"
+          [class.active]="scanTab === 'box'"
+          (click)="scanTab = 'box'; focusScanInput()"
+        >
+          Scan thùng
+        </button>
+        <button
+          *ngIf="!isPlanning"
+          type="button"
+          [class.active]="scanTab === 'declare'"
+          (click)="scanTab = 'declare'"
+        >
+          Khai báo SL
+        </button>
+      </div>
+
+      <!-- Ô scan giữ trong DOM (ẩn bằng hidden) để @ViewChild luôn có -->
+      <label class="we-label" for="wePallet" [hidden]="scanTab !== 'pallet'"
+        >Scan Pallet</label
+      >
+      <div class="we-input" [hidden]="scanTab !== 'pallet'">
         <mat-icon>qr_code_scanner</mat-icon>
         <input
           *jhiNotViewOnly
@@ -78,8 +106,10 @@
         />
       </div>
 
-      <label class="we-label" for="weBox">Scan thùng</label>
-      <div class="we-input">
+      <label class="we-label" for="weBox" [hidden]="scanTab !== 'box'"
+        >Scan thùng</label
+      >
+      <div class="we-input" [hidden]="scanTab !== 'box'">
         <mat-icon>qr_code_scanner</mat-icon>
         <input
           *jhiNotViewOnly
@@ -92,11 +122,118 @@
         />
       </div>
 
-      <p class="we-hint">
+      <p class="we-hint" *ngIf="scanTab !== 'declare'">
         <mat-icon>info</mat-icon>
         Scan pallet hoặc thùng của các {{ codeNoun }} đã chọn ở danh sách. Kết
         quả hiển thị ở vùng bên phải.
       </p>
+
+      <!-- Khai báo SL: hàng không có QR (vd hàng chưa có tem) -->
+      <div class="we-declare" *ngIf="scanTab === 'declare'">
+        <label class="we-label" for="weDeclareItem">Vật tư</label>
+        <select id="weDeclareItem" class="we-field" [(ngModel)]="declareKey">
+          <option value="">— Chọn vật tư —</option>
+          <option
+            *ngFor="let o of declareOptions; trackBy: trackDeclareOption"
+            [value]="o.key"
+          >
+            {{ o.item.materialCode }} · {{ o.item.materialName }} ({{
+              o.requestCode
+            }}{{ o.source ? " · " + o.source : "" }})
+          </option>
+        </select>
+        <small class="we-muted" *ngIf="declareRemain !== null"
+          >Còn thiếu
+          <b class="we-orange">{{ declareRemain | number }}</b></small
+        >
+
+        <!-- Tạm ẩn (chưa chốt có cần nhập Lô / Ngày SX) — bật lại khi cần:
+        <div class="we-declare-lot">
+          <div>
+            <label class="we-label" for="weDeclareLot"
+              >Lô <b class="we-orange">*</b></label
+            >
+            <input
+              id="weDeclareLot"
+              class="we-field"
+              [(ngModel)]="declareLot"
+              maxlength="50"
+              placeholder="Số lô..."
+              autocomplete="off"
+            />
+          </div>
+          <div>
+            <label class="we-label" for="weDeclareMfg"
+              >Ngày sản xuất <b class="we-orange">*</b></label
+            >
+            <input
+              id="weDeclareMfg"
+              class="we-field"
+              type="date"
+              [(ngModel)]="declareMfgDate"
+            />
+          </div>
+        </div>
+        -->
+
+        <div class="we-declare-head">
+          <span class="we-label">Khai báo số lượng xuất</span>
+          <button type="button" class="we-mini-btn" (click)="addDeclareRow()">
+            + Thêm dòng
+          </button>
+        </div>
+        <div
+          class="we-declare-row"
+          *ngFor="let r of declareRows; let i = index"
+        >
+          <input
+            class="we-field"
+            type="number"
+            min="0"
+            [(ngModel)]="r.perBox"
+            aria-label="SL mỗi thùng"
+          />
+          <span>/thùng ×</span>
+          <input
+            class="we-field"
+            type="number"
+            min="0"
+            [(ngModel)]="r.boxes"
+            aria-label="Số thùng"
+          />
+          <span>thùng</span>
+          <button type="button" class="we-x" (click)="removeDeclareRow(i)">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <small class="we-orange" *ngIf="declareInvalid"
+          >Số lượng không hợp lệ: SL mỗi thùng và số thùng phải lớn hơn 0, số
+          thùng là số nguyên.</small
+        >
+        <div class="we-declare-total">
+          <span>Tổng khai báo · {{ declareBoxCount | number }} thùng</span>
+          <b>{{ declareTotal | number }}</b>
+        </div>
+        <label class="we-label" for="weDeclareNote">Ghi chú</label>
+        <input
+          id="weDeclareNote"
+          class="we-field"
+          [(ngModel)]="declareNote"
+          maxlength="50"
+          [placeholder]="declareAutoNote || 'Hàng chưa có tem...'"
+        />
+        <button
+          *jhiNotViewOnly
+          type="button"
+          class="we-btn complete we-declare-save"
+          [disabled]="
+            !declareKey || !declareTotal || declareInvalid || savingDeclare
+          "
+          (click)="saveDeclare()"
+        >
+          {{ savingDeclare ? "Đang lưu..." : "Thêm khai báo" }}
+        </button>
+      </div>
 
       <!-- Tổng quan phiên: nhìn nhanh các phiếu, kho chuyển, tiến độ -->
       <div class="we-ov" *ngIf="showOverview">
@@ -143,6 +280,9 @@
           >
             <div class="we-ov-req-top">
               <span class="we-ov-code">{{ r.code }}</span>
+              <span class="we-ov-chip" *ngIf="sourceLabel(r)">{{
+                sourceLabel(r)
+              }}</span>
               <span class="we-ov-chip">{{ r.items.length }} vật tư</span>
               <span class="we-ov-state">{{
                 isEnough(r) ? "Đủ SL" : "Chưa đủ"
@@ -175,90 +315,96 @@
       <section class="we-panel we-requests">
         <div class="we-panel-head">
           <h3>Danh sách yêu cầu</h3>
+          <span class="we-spacer"></span>
+          <ng-container *jhiNotViewOnly>
+            <button
+              *ngIf="!isPlanning && ws.requests.length"
+              type="button"
+              class="we-extra-btn"
+              (click)="openExtra()"
+            >
+              + Thêm vật tư phát sinh
+            </button>
+          </ng-container>
           <span class="we-muted">{{ ws.requests.length }} yêu cầu</span>
         </div>
         <div class="we-scroll">
           <div class="we-empty" *ngIf="!ws.requests.length">
             Chưa có yêu cầu. Nhập mã {{ codeNoun }} ở bên trái.
           </div>
-          <div
-            class="we-req"
-            *ngFor="let r of ws.requests"
-            [id]="'we-req-' + r.code"
-            [class.enough]="isEnough(r)"
+          <!-- Xuất chuyển kho: 1 bảng phẳng, mỗi dòng = 1 vật tư của 1 phiếu -->
+          <table
+            class="we-table pl-table we-flat"
+            *ngIf="!isPlanning && ws.requests.length"
           >
-            <div class="we-req-head" (click)="toggleRequest(r)">
-              <span class="we-req-code">{{ r.code }}</span>
-              <span class="we-chip" *ngIf="r.sapCode">SAP {{ r.sapCode }}</span>
-              <span class="we-chip">{{ r.items.length }} vật tư</span>
-              <span class="we-chip"
-                >Tiến độ {{ progressScanned(r) | number }}/{{
-                  requiredTotal(r) | number
-                }}<ng-container *ngIf="summaryBoxCount(r) !== null">
-                  · {{ summaryBoxCount(r) | number }} thùng</ng-container
-                ></span
-              >
-              <span class="we-spacer"></span>
-              <button
-                *ngIf="isPlanning"
-                type="button"
-                class="we-pick-btn"
-                (click)="openPickSuggestion(r, $event)"
-              >
-                <mat-icon>place</mat-icon>
-                Gợi ý lấy hàng
-              </button>
-              <button
-                *ngIf="!isPlanning"
-                type="button"
-                class="we-pick-btn"
-                (click)="openItemLocations(r, $event)"
-              >
-                <mat-icon>place</mat-icon>
-                Vị trí có vật tư
-              </button>
-              <span class="we-status" [class.ok]="isEnough(r)">{{
-                isEnough(r) ? "Đủ số lượng" : "Chưa đủ số lượng"
-              }}</span>
-              <button type="button" class="we-toggle" tabindex="-1">
-                <mat-icon>{{
-                  isExpanded(r) ? "expand_less" : "expand_more"
-                }}</mat-icon>
-              </button>
-            </div>
-            <!-- Yêu cầu lĩnh vật tư: theo vật tư -->
-            <div class="we-req-body" *ngIf="isExpanded(r) && !isPlanning">
-              <table class="we-table pl-table">
-                <thead>
-                  <tr>
-                    <th class="pl-check"></th>
-                    <th>Mã vật tư</th>
-                    <th>Tên vật tư</th>
-                    <th class="num">SL yêu cầu</th>
-                    <th class="num">Số thùng</th>
-                    <th class="num">SL đã scan</th>
-                    <th class="num">Còn thiếu</th>
-                    <th>Kho xuất</th>
-                    <th class="num">
-                      Tồn kho xuất
-                      <button
-                        type="button"
-                        class="pl-refresh"
-                        matTooltip="Tra lại tồn tất cả vật tư"
-                        (click)="refreshItemStocks(r, $event)"
-                      >
-                        <mat-icon>refresh</mat-icon>
-                      </button>
-                    </th>
-                    <th>Kho nhận</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <ng-container *ngFor="let i of r.items">
+            <thead>
+              <tr>
+                <th class="pl-check"></th>
+                <th>
+                  Mã yêu cầu
+                  <input
+                    class="we-th-filter"
+                    [(ngModel)]="itemFilters.request"
+                    placeholder="Lọc..."
+                  />
+                </th>
+                <th>
+                  Mã vật tư
+                  <input
+                    class="we-th-filter"
+                    [(ngModel)]="itemFilters.item"
+                    placeholder="Lọc..."
+                  />
+                </th>
+                <th>Tên vật tư</th>
+                <th class="num">SL yêu cầu</th>
+                <th class="num">Số thùng</th>
+                <th class="num">SL đã scan</th>
+                <th class="num">Còn thiếu</th>
+                <th>Tiến độ</th>
+                <th>
+                  Kho xuất
+                  <input
+                    class="we-th-filter"
+                    [(ngModel)]="itemFilters.from"
+                    placeholder="Lọc..."
+                  />
+                </th>
+                <th class="num">
+                  Tồn kho xuất
+                  <button
+                    type="button"
+                    class="pl-refresh"
+                    matTooltip="Tra lại tồn tất cả vật tư"
+                    (click)="refreshAllItemStocks($event)"
+                  >
+                    <mat-icon>refresh</mat-icon>
+                  </button>
+                </th>
+                <th>
+                  Kho nhận
+                  <input
+                    class="we-th-filter"
+                    [(ngModel)]="itemFilters.to"
+                    placeholder="Lọc..."
+                  />
+                </th>
+                <th>Vị trí</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="!itemRows.length">
+                <td colspan="13" class="pl-none">Không có vật tư phù hợp.</td>
+              </tr>
+              <ng-container *ngFor="let row of itemRows; trackBy: trackItemRow">
+                <ng-container *ngIf="row.r as r">
+                  <ng-container *ngIf="row.i as i">
                     <tr
                       class="pl-group"
+                      [attr.id]="row.first ? 'we-req-' + reqKey(r) : null"
                       [class.open]="isNodeOpen(r, itemKey(i))"
-                      (click)="toggleItem(r, i)"
+                      [class.picked]="declareKey === row.key"
+                      (click)="onItemRowClick(r, i)"
                     >
                       <td class="pl-check">
                         <mat-icon>{{
@@ -266,6 +412,12 @@
                             ? "expand_more"
                             : "chevron_right"
                         }}</mat-icon>
+                      </td>
+                      <td class="mono">
+                        {{ r.code }}
+                        <small class="we-muted" *ngIf="sourceLabel(r)">{{
+                          sourceLabel(r)
+                        }}</small>
                       </td>
                       <td class="mono">{{ i.materialCode }}</td>
                       <td>
@@ -295,6 +447,17 @@
                             : 0
                           ) | number
                         }}
+                      </td>
+                      <td>
+                        <div class="we-item-progress">
+                          <div
+                            class="we-ov-bar sm"
+                            [class.ok]="itemPercent(i) >= 100"
+                          >
+                            <span [style.width.%]="itemPercent(i)"></span>
+                          </div>
+                          <span>{{ itemPercent(i) }}%</span>
+                        </div>
                       </td>
                       <td>
                         <span
@@ -352,9 +515,19 @@
                         >
                         <ng-template #noValueItem>—</ng-template>
                       </td>
+                      <td>
+                        <button
+                          type="button"
+                          class="pl-lookup"
+                          matTooltip="Vị trí có vật tư của phiếu"
+                          (click)="openItemLocations(r, $event)"
+                        >
+                          <mat-icon>place</mat-icon>
+                        </button>
+                      </td>
                     </tr>
                     <tr *ngIf="isNodeOpen(r, itemKey(i))" class="pl-detail-row">
-                      <td colspan="10">
+                      <td colspan="13">
                         <!-- Vị trí đang có mã vật tư -->
                         <div class="pl-caption">
                           Vị trí đang có hàng tại kho xuất
@@ -485,276 +658,323 @@
                       </td>
                     </tr>
                   </ng-container>
-                </tbody>
-              </table>
-            </div>
+                </ng-container>
+              </ng-container>
+            </tbody>
+          </table>
 
-            <!-- Khuyến nghị Planning: đối chiếu Planning ↔ Kho, nhóm theo part -->
-            <div class="we-req-body" *ngIf="isExpanded(r) && isPlanning">
-              <!-- Tổng hợp WO (BE): SL cần / thùng-cuộn đã scan / SL đã scan -->
-              <div class="pl-wo-stats" *ngIf="r.planningSummary as ps">
-                <div class="pl-wo-stat">
-                  <span>Số lượng cần</span>
-                  <strong>{{ ps.requiredQty | number }}</strong>
-                </div>
-                <div class="pl-wo-stat">
-                  <span>Thùng/cuộn đã scan</span>
-                  <strong
-                    >{{ ps.scannedCount | number
-                    }}<small
-                      class="pl-pending-text"
-                      *ngIf="planningPending(r).count"
-                      >+{{ planningPending(r).count }} chưa gửi</small
-                    ></strong
-                  >
-                </div>
-                <div class="pl-wo-stat">
-                  <span>Số lượng đã scan</span>
-                  <strong [class.ok]="ps.scannedQty >= ps.requiredQty"
-                    >{{ ps.scannedQty | number
-                    }}<small
-                      class="pl-pending-text"
-                      *ngIf="planningPending(r).qty"
-                      >+{{ planningPending(r).qty | number }} chưa gửi</small
-                    ></strong
-                  >
-                </div>
-                <div class="pl-wo-stat grow">
-                  <span
-                    >Tiến độ
-                    {{
-                      ps.requiredQty
-                        ? (ps.scannedQty / ps.requiredQty | percent: "1.0-0")
-                        : "—"
-                    }}<ng-container *ngIf="planningPendingPercent(r) > 0">
-                      ·
-                      <span class="pl-pending-text"
-                        >+{{
-                          planningPendingPercent(r) / 100 | percent: "1.0-0"
-                        }}
-                        chưa gửi</span
-                      ></ng-container
-                    ></span
-                  >
-                  <div
-                    class="pl-progress split"
-                    [matTooltip]="
-                      'Đã ghi nhận (BE): ' +
-                      (ps.scannedQty | number) +
-                      (planningPending(r).qty
-                        ? ' · Scan chưa gửi: ' +
-                          (planningPending(r).qty | number)
-                        : '')
-                    "
-                  >
+          <ng-container *ngIf="isPlanning">
+            <div
+              class="we-req"
+              *ngFor="let r of ws.requests"
+              [id]="'we-req-' + reqKey(r)"
+              [class.enough]="isEnough(r)"
+            >
+              <div class="we-req-head" (click)="toggleRequest(r)">
+                <span class="we-req-code">{{ r.code }}</span>
+                <span class="we-chip" *ngIf="r.sapCode"
+                  >SAP {{ r.sapCode }}</span
+                >
+                <span class="we-chip">{{ r.items.length }} vật tư</span>
+                <span class="we-chip"
+                  >Tiến độ {{ progressScanned(r) | number }}/{{
+                    requiredTotal(r) | number
+                  }}<ng-container *ngIf="summaryBoxCount(r) !== null">
+                    · {{ summaryBoxCount(r) | number }} thùng</ng-container
+                  ></span
+                >
+                <span class="we-spacer"></span>
+                <button
+                  *ngIf="isPlanning"
+                  type="button"
+                  class="we-pick-btn"
+                  (click)="openPickSuggestion(r, $event)"
+                >
+                  <mat-icon>place</mat-icon>
+                  Gợi ý lấy hàng
+                </button>
+                <span class="we-status" [class.ok]="isEnough(r)">{{
+                  isEnough(r) ? "Đủ số lượng" : "Chưa đủ số lượng"
+                }}</span>
+                <button type="button" class="we-toggle" tabindex="-1">
+                  <mat-icon>{{
+                    isExpanded(r) ? "expand_less" : "expand_more"
+                  }}</mat-icon>
+                </button>
+              </div>
+              <!-- Khuyến nghị Planning: đối chiếu Planning ↔ Kho, nhóm theo part -->
+              <div class="we-req-body" *ngIf="isExpanded(r) && isPlanning">
+                <!-- Tổng hợp WO (BE): SL cần / thùng-cuộn đã scan / SL đã scan -->
+                <div class="pl-wo-stats" *ngIf="r.planningSummary as ps">
+                  <div class="pl-wo-stat">
+                    <span>Số lượng cần</span>
+                    <strong>{{ ps.requiredQty | number }}</strong>
+                  </div>
+                  <div class="pl-wo-stat">
+                    <span>Thùng/cuộn đã scan</span>
+                    <strong
+                      >{{ ps.scannedCount | number
+                      }}<small
+                        class="pl-pending-text"
+                        *ngIf="planningPending(r).count"
+                        >+{{ planningPending(r).count }} chưa gửi</small
+                      ></strong
+                    >
+                  </div>
+                  <div class="pl-wo-stat">
+                    <span>Số lượng đã scan</span>
+                    <strong [class.ok]="ps.scannedQty >= ps.requiredQty"
+                      >{{ ps.scannedQty | number
+                      }}<small
+                        class="pl-pending-text"
+                        *ngIf="planningPending(r).qty"
+                        >+{{ planningPending(r).qty | number }} chưa gửi</small
+                      ></strong
+                    >
+                  </div>
+                  <div class="pl-wo-stat grow">
                     <span
-                      class="be"
-                      [style.width.%]="planningBePercent(r)"
-                    ></span>
-                    <span
-                      class="pending"
-                      [style.width.%]="planningPendingPercent(r)"
-                    ></span>
+                      >Tiến độ
+                      {{
+                        ps.requiredQty
+                          ? (ps.scannedQty / ps.requiredQty | percent: "1.0-0")
+                          : "—"
+                      }}<ng-container *ngIf="planningPendingPercent(r) > 0">
+                        ·
+                        <span class="pl-pending-text"
+                          >+{{
+                            planningPendingPercent(r) / 100 | percent: "1.0-0"
+                          }}
+                          chưa gửi</span
+                        ></ng-container
+                      ></span
+                    >
+                    <div
+                      class="pl-progress split"
+                      [matTooltip]="
+                        'Đã ghi nhận (BE): ' +
+                        (ps.scannedQty | number) +
+                        (planningPending(r).qty
+                          ? ' · Scan chưa gửi: ' +
+                            (planningPending(r).qty | number)
+                          : '')
+                      "
+                    >
+                      <span
+                        class="be"
+                        [style.width.%]="planningBePercent(r)"
+                      ></span>
+                      <span
+                        class="pending"
+                        [style.width.%]="planningPendingPercent(r)"
+                      ></span>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <ng-container>
-                <div class="pl-summary" *ngIf="reelStats(r) as st">
-                  <span
-                    >Thùng khuyến nghị <strong>{{ st.total }}</strong> · đã scan
-                    / tra kho <strong>{{ st.checked }}</strong></span
-                  >
-                  <span class="pl-ok"
-                    >Sẵn sàng: <strong>{{ st.ready }}</strong></span
-                  >
-                  <span class="pl-done" *ngIf="st.exported"
-                    >Đã xuất: <strong>{{ st.exported }}</strong></span
-                  >
-                  <span
-                    class="pl-bad"
-                    *ngIf="st.checked - st.ready - st.exported > 0"
-                    >Không sẵn sàng:
-                    <strong>{{
-                      st.checked - st.ready - st.exported
-                    }}</strong></span
-                  >
-                  <span class="pl-hint">Bấm part để xem từng thùng</span>
-                </div>
-                <!-- Mỗi part của WO 1 dòng → mở ra các thùng khuyến nghị -->
-                <table class="we-table pl-table pl-parts">
-                  <thead>
-                    <tr>
-                      <th class="pl-check"></th>
-                      <th>Mã part</th>
-                      <th
-                        class="num"
-                        matTooltip="Tổng estReqdQty của part trên cả WO (− SL đã xuất)"
-                      >
-                        SL cần (WO)
-                      </th>
-                      <th
-                        class="num"
-                        matTooltip="Tổng SL các thùng khuyến nghị của part"
-                      >
-                        SL khuyến nghị
-                      </th>
-                      <th
-                        class="num"
-                        matTooltip="SL đã scan của các thùng khuyến nghị của part"
-                      >
-                        Đã scan
-                      </th>
-                      <th
-                        class="num"
-                        matTooltip="SL cần − SL đã scan của part trên cả WO"
-                      >
-                        Còn thiếu (WO)
-                      </th>
-                      <th class="num">Số thùng</th>
-                      <th
-                        class="num"
-                        matTooltip="Thùng chưa scan: theo SL Planning; đã scan: theo tồn kho"
-                      >
-                        Tồn kho
-                      </th>
-                      <th>Kho</th>
-                      <th>Đối chiếu</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <ng-container
-                      *ngFor="let p of planningParts(r); trackBy: trackNode"
+                <ng-container>
+                  <div class="pl-summary" *ngIf="reelStats(r) as st">
+                    <span
+                      >Thùng khuyến nghị <strong>{{ st.total }}</strong> · đã
+                      scan / tra kho <strong>{{ st.checked }}</strong></span
                     >
-                      <tr
-                        class="pl-group"
-                        [class.open]="isNodeOpen(r, p.key)"
-                        (click)="toggleNode(r, p.key)"
-                      >
-                        <td class="pl-check">
-                          <mat-icon>{{
-                            isNodeOpen(r, p.key)
-                              ? "expand_more"
-                              : "chevron_right"
-                          }}</mat-icon>
-                        </td>
-                        <td class="mono">
-                          {{ p.item.materialCode }}
-                          <span
-                            class="pl-sub"
-                            *ngIf="p.item.altPartCodes?.length"
-                            >Thay thế:
-                            {{ p.item.altPartCodes?.join(", ") }}</span
-                          >
-                        </td>
-                        <td class="num strong">
-                          {{ partRequired(p) | number }}
-                        </td>
-                        <td class="num">{{ partPlanned(p) | number }}</td>
-                        <td
-                          class="num scanned"
-                          [attr.data-state]="partState(p)"
-                        >
-                          {{ partScanned(p) | number }}
-                        </td>
-                        <td class="num strong" [class.short]="partNeed(p) > 0">
-                          {{ partNeed(p) | number }}
-                        </td>
-                        <td class="num">{{ partReelProgress(p) }}</td>
-                        <td
+                    <span class="pl-ok"
+                      >Sẵn sàng: <strong>{{ st.ready }}</strong></span
+                    >
+                    <span class="pl-done" *ngIf="st.exported"
+                      >Đã xuất: <strong>{{ st.exported }}</strong></span
+                    >
+                    <span
+                      class="pl-bad"
+                      *ngIf="st.checked - st.ready - st.exported > 0"
+                      >Không sẵn sàng:
+                      <strong>{{
+                        st.checked - st.ready - st.exported
+                      }}</strong></span
+                    >
+                    <span class="pl-hint">Bấm part để xem từng thùng</span>
+                  </div>
+                  <!-- Mỗi part của WO 1 dòng → mở ra các thùng khuyến nghị -->
+                  <table class="we-table pl-table pl-parts">
+                    <thead>
+                      <tr>
+                        <th class="pl-check"></th>
+                        <th>Mã part</th>
+                        <th
                           class="num"
-                          [class.short]="partStockQty(p) < partNeed(p)"
+                          matTooltip="Tổng estReqdQty của part trên cả WO (− SL đã xuất)"
                         >
-                          {{ partStockQty(p) | number }}
-                        </td>
-                        <td>
-                          <span
-                            class="pl-wh-chip"
-                            *ngFor="let a of partAreas(p)"
-                            >{{ a }}</span
-                          >
-                          <span class="pl-muted" *ngIf="!partAreas(p).length"
-                            >—</span
-                          >
-                        </td>
-                        <td>
-                          <span
-                            class="pl-badge"
-                            *ngFor="let s of partReadiness(p)"
-                            [attr.data-state]="s.state"
-                            >{{ s.label }} · {{ s.count }}</span
-                          >
-                          <span class="pl-muted" *ngIf="!p.reels.length"
-                            >Chưa có thùng khuyến nghị</span
-                          >
-                        </td>
+                          SL cần (WO)
+                        </th>
+                        <th
+                          class="num"
+                          matTooltip="Tổng SL các thùng khuyến nghị của part"
+                        >
+                          SL khuyến nghị
+                        </th>
+                        <th
+                          class="num"
+                          matTooltip="SL đã scan của các thùng khuyến nghị của part"
+                        >
+                          Đã scan
+                        </th>
+                        <th
+                          class="num"
+                          matTooltip="SL cần − SL đã scan của part trên cả WO"
+                        >
+                          Còn thiếu (WO)
+                        </th>
+                        <th class="num">Số thùng</th>
+                        <th
+                          class="num"
+                          matTooltip="Thùng chưa scan: theo SL Planning; đã scan: theo tồn kho"
+                        >
+                          Tồn kho
+                        </th>
+                        <th>Kho</th>
+                        <th>Đối chiếu</th>
                       </tr>
+                    </thead>
+                    <tbody>
+                      <ng-container
+                        *ngFor="let p of planningParts(r); trackBy: trackNode"
+                      >
+                        <tr
+                          class="pl-group"
+                          [class.open]="isNodeOpen(r, p.key)"
+                          (click)="toggleNode(r, p.key)"
+                        >
+                          <td class="pl-check">
+                            <mat-icon>{{
+                              isNodeOpen(r, p.key)
+                                ? "expand_more"
+                                : "chevron_right"
+                            }}</mat-icon>
+                          </td>
+                          <td class="mono">
+                            {{ p.item.materialCode }}
+                            <span
+                              class="pl-sub"
+                              *ngIf="p.item.altPartCodes?.length"
+                              >Thay thế:
+                              {{ p.item.altPartCodes?.join(", ") }}</span
+                            >
+                          </td>
+                          <td class="num strong">
+                            {{ partRequired(p) | number }}
+                          </td>
+                          <td class="num">{{ partPlanned(p) | number }}</td>
+                          <td
+                            class="num scanned"
+                            [attr.data-state]="partState(p)"
+                          >
+                            {{ partScanned(p) | number }}
+                          </td>
+                          <td
+                            class="num strong"
+                            [class.short]="partNeed(p) > 0"
+                          >
+                            {{ partNeed(p) | number }}
+                          </td>
+                          <td class="num">{{ partReelProgress(p) }}</td>
+                          <td
+                            class="num"
+                            [class.short]="partStockQty(p) < partNeed(p)"
+                          >
+                            {{ partStockQty(p) | number }}
+                          </td>
+                          <td>
+                            <span
+                              class="pl-wh-chip"
+                              *ngFor="let a of partAreas(p)"
+                              >{{ a }}</span
+                            >
+                            <span class="pl-muted" *ngIf="!partAreas(p).length"
+                              >—</span
+                            >
+                          </td>
+                          <td>
+                            <span
+                              class="pl-badge"
+                              *ngFor="let s of partReadiness(p)"
+                              [attr.data-state]="s.state"
+                              >{{ s.label }} · {{ s.count }}</span
+                            >
+                            <span class="pl-muted" *ngIf="!p.reels.length"
+                              >Chưa có thùng khuyến nghị</span
+                            >
+                          </td>
+                        </tr>
 
-                      <!-- Từng thùng khuyến nghị (Đối chiếu: Đã scan theo scanCheck / kết quả tra kho khi scan) -->
-                      <tr *ngIf="isNodeOpen(r, p.key)" class="pl-detail-row">
-                        <td colspan="10">
-                          <table class="we-table pl-reels">
-                            <thead>
-                              <tr>
-                                <th class="pl-check"></th>
-                                <th>ReelID</th>
-                                <th>Mã part</th>
-                                <th class="num">Số lượng</th>
-                                <th>Đối chiếu</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr *ngIf="!p.reels.length">
-                                <td colspan="5" class="pl-none">
-                                  Planning chưa chỉ định thùng nào cho part này.
-                                </td>
-                              </tr>
-                              <tr
-                                *ngFor="let x of p.reels"
-                                class="pl-reel"
-                                [class.scanned]="x.scanned"
-                              >
-                                <td class="pl-check">
-                                  <mat-icon [class.on]="x.scanned">{{
-                                    x.scanned
-                                      ? "check_box"
-                                      : "check_box_outline_blank"
-                                  }}</mat-icon>
-                                </td>
-                                <td class="mono">{{ x.reelId }}</td>
-                                <td class="mono">
-                                  {{ x.partCode || p.item.materialCode }}
-                                  <span
-                                    class="pl-sub"
-                                    *ngIf="
-                                      x.partCode &&
-                                      x.partCode !== p.item.partCode
-                                    "
-                                    >Part thay thế</span
-                                  >
-                                </td>
-                                <td class="num">
-                                  {{ x.quantity | number }}
-                                </td>
-                                <td>
-                                  <span
-                                    class="pl-badge"
-                                    [attr.data-state]="reelReadiness(p.item, x)"
-                                    >{{
-                                      readinessLabel(reelReadiness(p.item, x))
-                                    }}</span
-                                  >
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </td>
-                      </tr>
-                    </ng-container>
-                  </tbody>
-                </table>
-              </ng-container>
+                        <!-- Từng thùng khuyến nghị (Đối chiếu: Đã scan theo scanCheck / kết quả tra kho khi scan) -->
+                        <tr *ngIf="isNodeOpen(r, p.key)" class="pl-detail-row">
+                          <td colspan="10">
+                            <table class="we-table pl-reels">
+                              <thead>
+                                <tr>
+                                  <th class="pl-check"></th>
+                                  <th>ReelID</th>
+                                  <th>Mã part</th>
+                                  <th class="num">Số lượng</th>
+                                  <th>Đối chiếu</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr *ngIf="!p.reels.length">
+                                  <td colspan="5" class="pl-none">
+                                    Planning chưa chỉ định thùng nào cho part
+                                    này.
+                                  </td>
+                                </tr>
+                                <tr
+                                  *ngFor="let x of p.reels"
+                                  class="pl-reel"
+                                  [class.scanned]="x.scanned"
+                                >
+                                  <td class="pl-check">
+                                    <mat-icon [class.on]="x.scanned">{{
+                                      x.scanned
+                                        ? "check_box"
+                                        : "check_box_outline_blank"
+                                    }}</mat-icon>
+                                  </td>
+                                  <td class="mono">{{ x.reelId }}</td>
+                                  <td class="mono">
+                                    {{ x.partCode || p.item.materialCode }}
+                                    <span
+                                      class="pl-sub"
+                                      *ngIf="
+                                        x.partCode &&
+                                        x.partCode !== p.item.partCode
+                                      "
+                                      >Part thay thế</span
+                                    >
+                                  </td>
+                                  <td class="num">
+                                    {{ x.quantity | number }}
+                                  </td>
+                                  <td>
+                                    <span
+                                      class="pl-badge"
+                                      [attr.data-state]="
+                                        reelReadiness(p.item, x)
+                                      "
+                                      >{{
+                                        readinessLabel(reelReadiness(p.item, x))
+                                      }}</span
+                                    >
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </td>
+                        </tr>
+                      </ng-container>
+                    </tbody>
+                  </table>
+                </ng-container>
+              </div>
             </div>
-          </div>
+          </ng-container>
         </div>
       </section>
 
@@ -789,6 +1009,22 @@
             (click)="scannedTab = 'pallet'"
           >
             Pallet ({{ ws.pallets.length }})
+          </button>
+          <button
+            *ngIf="!isPlanning"
+            type="button"
+            [class.active]="scannedTab === 'declare'"
+            (click)="scannedTab = 'declare'"
+          >
+            Khai báo ({{ declarations.length }})
+          </button>
+          <button
+            *ngIf="!isPlanning"
+            type="button"
+            [class.active]="scannedTab === 'extra'"
+            (click)="scannedTab = 'extra'"
+          >
+            Phát sinh ({{ extras.length }})
           </button>
         </div>
         <div class="we-scroll">
@@ -1099,6 +1335,110 @@
 
           <ng-template #noValue>—</ng-template>
 
+          <!-- Khai báo SL: lưu vào phiên (warehouse-transfer-details, reelId trống) -->
+          <ng-container *ngIf="scannedTab === 'declare'">
+            <div class="we-empty" *ngIf="!declarations.length">
+              Chưa có khai báo. Dùng tab "Khai báo SL" ở bên trái.
+            </div>
+            <table class="we-table" *ngIf="declarations.length">
+              <thead>
+                <tr>
+                  <th class="col-no">#</th>
+                  <th>Mã vật tư</th>
+                  <th>Tên vật tư</th>
+                  <th>Mã đề nghị</th>
+                  <th>Quy cách</th>
+                  <!-- <th>Lô</th> <th>Ngày SX</th> -->
+                  <th class="num">SL</th>
+                  <th>Ghi chú</th>
+                  <th>Người khai báo</th>
+                  <th>Thời gian</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let d of declarations; let i = index">
+                  <td class="col-no">{{ i + 1 }}</td>
+                  <td class="mono">{{ d.materialCode }}</td>
+                  <td>{{ d.materialName }}</td>
+                  <td>{{ d.requestCode }}</td>
+                  <td>{{ declareSpec(d) }}</td>
+                  <!-- Tạm ẩn Lô / Ngày SX:
+                  <td class="mono">{{ d.lot || "—" }}</td>
+                  <td>{{ d.mfgDate ? (d.mfgDate | date: "dd/MM/yyyy") : "—" }}</td>
+                  -->
+                  <td class="num strong">{{ d.quantity | number }}</td>
+                  <td>{{ d.note }}</td>
+                  <td>{{ d.by }}</td>
+                  <td>{{ d.at | date: "dd/MM HH:mm" }}</td>
+                  <td class="col-del">
+                    <ng-container *jhiNotViewOnly>
+                      <button
+                        type="button"
+                        class="we-del"
+                        matTooltip="Sửa"
+                        (click)="editDeclare(d)"
+                      >
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        type="button"
+                        class="we-del"
+                        matTooltip="Xoá"
+                        (click)="removeDeclare(d)"
+                      >
+                        <mat-icon>delete_outline</mat-icon>
+                      </button>
+                    </ng-container>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </ng-container>
+
+          <!-- Vật tư phát sinh ngoài đề nghị (chỉ giữ trên màn hình, chưa có API) -->
+          <ng-container *ngIf="scannedTab === 'extra'">
+            <div class="we-empty" *ngIf="!extras.length">
+              Chưa có vật tư phát sinh.
+            </div>
+            <table class="we-table" *ngIf="extras.length">
+              <thead>
+                <tr>
+                  <th class="col-no">#</th>
+                  <th>Mã vật tư</th>
+                  <th>Tên vật tư</th>
+                  <th>Part number</th>
+                  <th>Mã đề nghị</th>
+                  <th class="num">SL</th>
+                  <th>Ghi chú</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let m of extras; let i = index">
+                  <td class="col-no">{{ i + 1 }}</td>
+                  <td class="mono">{{ m.code }}</td>
+                  <td>{{ m.name }}</td>
+                  <td class="mono">{{ m.partNumber }}</td>
+                  <td>{{ m.requestCode }}</td>
+                  <td class="num strong">{{ m.qty | number }}</td>
+                  <td>{{ m.note }}</td>
+                  <td class="col-del">
+                    <button
+                      *jhiNotViewOnly
+                      type="button"
+                      class="we-del"
+                      matTooltip="Xoá"
+                      (click)="removeExtra(m)"
+                    >
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </ng-container>
+
           <table class="we-table" *ngIf="scannedTab === 'pallet'">
             <thead>
               <tr>
@@ -1311,6 +1651,18 @@
     >
       {{ isCompleting ? "Đang lưu..." : "Xác nhận xuất" }}
     </button>
+    <!-- Xuất xong + hoàn thành đề nghị (đề nghị không tự hoàn thành khi đủ SL) -->
+    <ng-container *jhiNotViewOnly>
+      <button
+        *ngIf="hasSession"
+        type="button"
+        class="we-btn send"
+        [disabled]="isCompleting"
+        (click)="onComplete(true)"
+      >
+        Hoàn thành
+      </button>
+    </ng-container>
   </div>
 </div>
 
@@ -1992,6 +2344,17 @@
             (click)="onCancel()"
           >
             {{ isCancelling ? "Đang hủy..." : "Hủy" }}
+          </button>
+        </ng-container>
+        <ng-container *jhiNotViewOnly>
+          <button
+            *ngIf="hasSession && !canCancelSession"
+            type="button"
+            class="mx-submit send"
+            [disabled]="isCompleting || isCancelling || !ws.boxes.length"
+            (click)="onMobileComplete(true)"
+          >
+            Hoàn thành
           </button>
         </ng-container>
         <button

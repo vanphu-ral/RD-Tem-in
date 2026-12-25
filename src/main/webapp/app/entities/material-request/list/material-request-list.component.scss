@@ -1,0 +1,88 @@
+@import "../mr-ui";
+
+// Cột cố định theo % để ô lọc trong header không tràn sang nhau
+.ml-table {
+  table-layout: fixed;
+  min-width: 1200px;
+
+  th {
+    white-space: normal;
+  }
+
+  td {
+    overflow-wrap: anywhere;
+  }
+
+  .c-code {
+    width: 9%;
+  }
+  .c-src {
+    width: 6%;
+  }
+  .c-req {
+    width: 12%;
+  }
+  .c-wh {
+    width: 10%;
+  }
+  .c-qty {
+    width: 7%;
+  }
+  .c-date {
+    width: 8%;
+  }
+  .c-appr {
+    width: 12%;
+  }
+  .c-st {
+    width: 8%;
+  }
+  .c-desc {
+    width: 9%;
+  }
+  .c-act {
+    width: 9%;
+  }
+}
+
+.ml-tabs {
+  margin-bottom: 14px;
+}
+
+.ml-code-muted {
+  color: #4b5563;
+}
+
+.ml-red {
+  color: $red !important;
+}
+
+.ml-desc {
+  max-width: 220px;
+}
+
+.ml-actions {
+  white-space: nowrap;
+
+  > * + * {
+    margin-left: 6px;
+  }
+}
+
+.ml-pager {
+  .mr-icon-btn {
+    color: #374151;
+    font-weight: 600;
+
+    &.on {
+      background: $blue;
+      border-color: $blue;
+      color: #fff;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+}

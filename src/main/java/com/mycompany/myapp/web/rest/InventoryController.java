@@ -7,8 +7,11 @@ import com.mycompany.myapp.domain.WarehouseAreaMaterialGroupsResponse;
 import com.mycompany.myapp.domain.WarehouseLocationMaterialsResponse;
 import com.mycompany.myapp.domain.WarehouseSummaryResponse;
 import com.mycompany.myapp.service.InventoryService;
+import com.mycompany.myapp.service.WarehouseStockService;
 import com.mycompany.myapp.service.dto.InventoryDTO;
 import com.mycompany.myapp.service.dto.InventoryRequestDTO;
+import com.mycompany.myapp.service.dto.PartWarehouseStockDTO;
+import com.mycompany.myapp.service.dto.StockByPartsRequestDTO;
 import com.mycompany.myapp.service.dto.WarehouseSummaryRequestDTO;
 import com.mycompany.panacimmc.domain.Inventory;
 import com.mycompany.panacimmc.domain.InventoryResponse;
@@ -24,6 +27,17 @@ public class InventoryController {
 
     @Autowired
     InventoryService inventoryService;
+
+    @Autowired
+    WarehouseStockService warehouseStockService;
+
+    /** Tồn WMS nhiều part number tại nhiều kho ERP trong 1 lần gọi (đề nghị lĩnh vật tư). */
+    @PostMapping("/stock-by-parts")
+    public List<PartWarehouseStockDTO> getStockByParts(
+        @RequestBody StockByPartsRequestDTO request
+    ) {
+        return this.warehouseStockService.getStockByParts(request);
+    }
 
     @PostMapping("")
     public InventoriesResponse getInventoriesResponse(

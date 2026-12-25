@@ -201,6 +201,16 @@ partner7:
         prepStmtCacheSqlLimit: 2048
         useServerPrepStmts: true
 
+partner8:
+  enabled: true
+  # ScadaMappingInfo — Kiểm tra Barcode (ProductionOrderInfo / ScanHistory / UpdateHistory)
+  datasource:
+    type: com.zaxxer.hikari.HikariDataSource
+    url: jdbc:sqlserver://172.168.6.99:1433;database=ScadaMappingInfo;encrypt=true;trustServerCertificate=true;
+    username: SA
+    password: Led@R@ngDong
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+
 # ===================================================================
 # To enable TLS in production, generate a certificate using:
 # keytool -genkey -alias jhipster -storetype PKCS12 -keyalg RSA -keysize 2048 -keystore keystore.p12 -validity 3650
@@ -257,6 +267,8 @@ jhipster:
 application:
   sap:
     goods-receipt-po-url: http://192.168.68.3:8082/api/PostGoodsReceiptPO
+    # Đóng phiếu yêu cầu chuyển kho khi hoàn thành đề nghị: POST {url}/{docEntry}
+    transfer-request-close-url: http://192.168.68.6:5500/api/inventory-transfer-request-close
     # Gửi SAP qua gateway (GRPO) — trống: từ chối gửi
     gateway-goods-receipt-url: https://ral-imes-gateway.rangdong.com.vn:59008/po-sap/api/grpo
     # Đăng nhập gateway lấy access_token (Bearer, hết hạn 30 phút — BE tự lấy lại)

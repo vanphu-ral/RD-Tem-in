@@ -1,0 +1,317 @@
+<div class="mr-dlg">
+  <div class="mr-dlg-head">
+    <h3>{{ title }}</h3>
+    <span class="spacer"></span>
+    <button
+      type="button"
+      class="mr-icon-btn plain"
+      (click)="close()"
+      title="Đóng"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <div class="mr-dlg-body">
+    <div class="mr-field se-name">
+      <label><span class="req">*</span> Tên kịch bản</label>
+      <input
+        class="mr-input"
+        [class.err]="nameError"
+        [(ngModel)]="model.name"
+        (ngModelChange)="revalidate()"
+        placeholder="VD: KB-LED"
+      />
+      <div class="mr-err-text" *ngIf="nameError">{{ nameError }}</div>
+    </div>
+    <label class="se-active">
+      <input type="checkbox" [(ngModel)]="model.active" /> Đang dùng
+    </label>
+
+    <div class="se-split">
+      <!-- Danh sách kho -->
+      <div class="se-left">
+        <div class="se-bar">
+          <b>Danh sách kho ({{ model.warehouses.length }})</b>
+          <span class="spacer"></span>
+          <button type="button" class="mr-btn dash sm" (click)="addWarehouse()">
+            <mat-icon>add</mat-icon> Thêm kho
+          </button>
+        </div>
+        <table class="mr-form-table">
+          <thead>
+            <tr>
+              <th>Kho</th>
+              <th class="se-w-role">Áp dụng khi là</th>
+              <th class="se-w-cnt">Nhóm</th>
+              <th class="se-w-act"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let w of model.warehouses; let i = index"
+              class="se-wrow"
+              [class.on]="i === selected"
+              [class.has-err]="submitted && rowHasError(i)"
+              (click)="selected = i"
+            >
+              <td>
+                <select
+                  class="mr-select"
+                  [class.err]="errors[i]?.warehouse"
+                  [(ngModel)]="w.warehouseCode"
+                  (ngModelChange)="revalidate()"
+                >
+                  <option [ngValue]="null" disabled>-- Chọn kho --</option>
+                  <option
+                    *ngFor="let k of service.warehouses"
+                    [ngValue]="k.code"
+                  >
+                    {{ k.code }} - {{ k.name }}
+                  </option>
+                </select>
+                <div class="mr-err-text" *ngIf="errors[i]?.warehouse">
+                  {{ errors[i]?.warehouse }}
+                </div>
+              </td>
+              <td>
+                <select
+                  class="mr-select"
+                  [(ngModel)]="w.role"
+                  (ngModelChange)="revalidate()"
+                >
+                  <option value="receive">Kho nhận</option>
+                  <option value="issue">Kho xuất</option>
+                </select>
+              </td>
+              <td>
+                <span class="se-cnt" [class.zero]="!w.groups.length"
+                  >{{ w.groups.length }} nhóm</span
+                >
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="mr-icon-btn danger"
+                  title="Xoá kho"
+                  (click)="$event.stopPropagation(); removeWarehouse(i)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="!model.warehouses.length">
+              <td colspan="4" class="mr-empty">Chưa có kho, bấm Thêm kho.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Nhóm ký của kho đang chọn -->
+      <div class="se-right" *ngIf="current as w">
+        <div class="se-bar">
+          <b>
+            Nhóm ký duyệt –
+            {{
+              w.warehouseCode
+                ? service.warehouseLabel(w.warehouseCode)
+                : "kho chưa chọn"
+            }}
+          </b>
+          <span class="spacer"></span>
+          <button type="button" class="mr-btn dash sm" (click)="addGroup()">
+            <mat-icon>add</mat-icon> Thêm nhóm
+          </button>
+        </div>
+        <table class="mr-form-table">
+          <thead>
+            <tr>
+              <th class="se-w-order">Ô ký</th>
+              <th class="se-w-group">Nhóm</th>
+              <th>Người được duyệt ở kho này</th>
+              <th class="se-w-act"></th>
+            </tr>
+          </thead>
+          <tbody cdkDropList (cdkDropListDropped)="dropGroup($event)">
+            <tr
+              *ngFor="let g of w.groups; let gi = index"
+              cdkDrag
+              cdkDragLockAxis="y"
+            >
+              <td>
+                <span
+                  class="se-order"
+                  cdkDragHandle
+                  title="Kéo để đổi thứ tự ô ký"
+                >
+                  <mat-icon>drag_indicator</mat-icon><i>{{ gi + 1 }}</i>
+                </span>
+              </td>
+              <td>
+                <div class="as-ac" [class.picked]="g.groupId">
+                  <mat-icon class="as-ac-ico">{{
+                    g.groupId ? "groups" : "search"
+                  }}</mat-icon>
+                  <input
+                    class="mr-input"
+                    [class.err]="errors[selected]?.group?.[gi] && !g.groupId"
+                    [ngModel]="groupText(g)"
+                    (ngModelChange)="onGroupType(g, $event)"
+                    (focus)="selectAll($event)"
+                    [matAutocomplete]="grpAuto"
+                    placeholder="Gõ để tìm nhóm..."
+                  />
+                </div>
+                <mat-autocomplete
+                  #grpAuto="matAutocomplete"
+                  [displayWith]="groupLabel"
+                  panelWidth="380px"
+                  class="as-ac-panel"
+                  (optionSelected)="onGroupPicked(g, $event)"
+                  (closed)="onGroupClosed(g)"
+                >
+                  <mat-option
+                    *ngFor="let o of groupOptions(g)"
+                    [value]="o.id"
+                    class="as-opt"
+                  >
+                    <span class="as-avatar grp"
+                      ><mat-icon>groups</mat-icon></span
+                    >
+                    <span class="as-opt-text">
+                      <b>{{ o.name }}</b>
+                      <small>Ô ký in: {{ o.printTitle || o.name }}</small>
+                    </span>
+                    <span class="as-opt-tag"
+                      >{{ o.memberCodes.length }} người</span
+                    >
+                  </mat-option>
+                  <mat-option
+                    disabled
+                    class="as-opt-state"
+                    *ngIf="!groupOptions(g).length"
+                  >
+                    <mat-icon>search_off</mat-icon>
+                    {{
+                      groups.length
+                        ? "Không có nhóm phù hợp (hoặc đã dùng ở kho này)"
+                        : "Chưa có nhóm ký, tạo ở màn Nhóm ký duyệt"
+                    }}
+                  </mat-option>
+                </mat-autocomplete>
+              </td>
+              <td>
+                <div
+                  class="se-user"
+                  *ngFor="
+                    let c of g.userCodes;
+                    let j = index;
+                    trackBy: trackIndex
+                  "
+                >
+                  <div class="as-ac se-user-ac" [class.picked]="c">
+                    <mat-icon class="as-ac-ico">{{
+                      c ? "person" : "search"
+                    }}</mat-icon>
+                    <input
+                      class="mr-input"
+                      [class.err]="
+                        errors[selected]?.group?.[gi] && g.groupId && !c
+                      "
+                      [disabled]="!g.groupId"
+                      [ngModel]="userText(g, j)"
+                      (ngModelChange)="onUserType(g, j, $event)"
+                      (focus)="selectAll($event)"
+                      [matAutocomplete]="userAuto"
+                      [placeholder]="
+                        g.groupId
+                          ? 'Tìm trong ' +
+                            groupSize(g) +
+                            ' người của nhóm ' +
+                            groupName(g) +
+                            '...'
+                          : 'Chọn nhóm trước'
+                      "
+                    />
+                  </div>
+                  <mat-autocomplete
+                    #userAuto="matAutocomplete"
+                    [displayWith]="userLabel"
+                    panelWidth="360px"
+                    class="as-ac-panel"
+                    (optionSelected)="onUserPicked(g, j, $event)"
+                    (closed)="onUserClosed(g)"
+                  >
+                    <mat-option
+                      *ngFor="let u of userOptions(g, j)"
+                      [value]="u.code"
+                      class="as-opt"
+                    >
+                      <span class="as-avatar">{{ userInitials(u) }}</span>
+                      <span class="as-opt-text">
+                        <b>{{ u.name }}</b>
+                        <small>{{ u.code }}</small>
+                      </span>
+                    </mat-option>
+                    <mat-option
+                      disabled
+                      class="as-opt-state"
+                      *ngIf="!userOptions(g, j).length"
+                    >
+                      <mat-icon>person_off</mat-icon> Không có người phù hợp
+                    </mat-option>
+                  </mat-autocomplete>
+                  <button
+                    type="button"
+                    class="mr-icon-btn plain"
+                    title="Bỏ người này"
+                    *ngIf="g.userCodes.length > 1"
+                    (click)="removeUser(g, j)"
+                  >
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  class="mr-link se-add-user"
+                  *ngIf="g.groupId && g.userCodes.length < groupSize(g)"
+                  (click)="addUser(g)"
+                >
+                  + Thêm người
+                </button>
+                <div class="mr-err-text" *ngIf="errors[selected]?.group?.[gi]">
+                  {{ errors[selected]?.group?.[gi] }}
+                </div>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="mr-icon-btn danger"
+                  title="Bỏ nhóm"
+                  (click)="removeGroup(gi)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="!w.groups.length">
+              <td colspan="4" class="mr-empty">
+                Chưa có nhóm ký. Bấm Thêm nhóm — mỗi nhóm là 1 ô ký trên bản in.
+                <div class="mr-err-text" *ngIf="errors[selected]?.groups">
+                  {{ errors[selected]?.groups }}
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="mr-dlg-foot">
+    <button type="button" class="mr-btn" (click)="close()">Hủy bỏ</button>
+    <button type="button" class="mr-btn primary" (click)="save()">
+      <mat-icon>save</mat-icon> Lưu lại
+    </button>
+  </div>
+</div>

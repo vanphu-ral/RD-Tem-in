@@ -1,0 +1,245 @@
+<div class="mr-dlg">
+  <div class="mr-dlg-head sd-head">
+    <span class="sd-logo"><mat-icon>layers</mat-icon></span>
+    <h3>
+      Lấy thông tin vật tư cần theo {{ isWo ? "Work Order" : "BOM TP/BTP" }}
+    </h3>
+    <span class="spacer"></span>
+    <button
+      type="button"
+      class="mr-icon-btn plain"
+      (click)="close()"
+      title="Đóng"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <div class="mr-dlg-body sd-body">
+    <!-- 1. Thông tin -->
+    <div class="sd-box green">
+      <div class="sd-step">
+        <i>1</i> Thông tin {{ isWo ? "Work Order" : "BOM vật tư" }}
+      </div>
+      <div class="sd-form">
+        <div class="mr-field sd-code">
+          <label
+            >{{ isWo ? "Mã Work Order" : "Mã TP / BTP" }}
+            <span class="req">*</span></label
+          >
+          <input
+            class="mr-input cd-mono"
+            [(ngModel)]="code"
+            (keydown.enter)="fetch()"
+            [placeholder]="isWo ? 'VD: WO-227188-1' : 'VD: 00039374'"
+          />
+        </div>
+        <div class="mr-field" *ngIf="!isWo">
+          <label>Số lượng sản xuất</label>
+          <input
+            class="mr-input"
+            type="number"
+            min="1"
+            [(ngModel)]="quantity"
+            (ngModelChange)="recalc()"
+            (keydown.enter)="fetch()"
+            placeholder="Cái"
+          />
+        </div>
+        <div class="mr-field" *ngIf="!isWo">
+          <label>Version <span class="req">*</span></label>
+          <input
+            class="mr-input"
+            [(ngModel)]="version"
+            (keydown.enter)="fetch()"
+            placeholder="VD: 1.1"
+          />
+        </div>
+        <button
+          type="button"
+          class="mr-btn success sd-fetch"
+          (click)="fetch()"
+          [disabled]="loading"
+        >
+          <mat-icon>refresh</mat-icon>
+          {{ loading ? "Đang lấy..." : "Lấy thông tin" }}
+        </button>
+      </div>
+      <div class="mr-err-text" *ngIf="error">{{ error }}</div>
+      <div class="mr-err-text" *ngIf="result && missingWarehouse">
+        Chưa chọn kho xuất / kho nhận ở đề nghị — chưa lấy được tồn kho.
+      </div>
+      <div class="mr-err-text" *ngIf="stockError">{{ stockError }}</div>
+      <div class="sd-product" *ngIf="result">
+        <span class="sd-pcode">{{ result.productCode }}</span>
+        <b>Tên sản phẩm:</b> {{ result.productName }}
+        <span class="spacer"></span>
+        <span class="mr-muted">Kho xuất:</span>
+        <b>{{ scenarios.warehouseLabel(data.fromWarehouse) || "—" }}</b>
+        <span class="mr-muted">→ Kho nhận:</span>
+        <b>{{ scenarios.warehouseLabel(data.toWarehouse) || "—" }}</b>
+      </div>
+    </div>
+
+    <!-- 2. Danh sách -->
+    <div class="sd-box" *ngIf="result">
+      <div class="sd-step blue">
+        <i>2</i> Danh sách vật tư theo {{ kindLabel }} ({{
+          result.lines.length
+        }}
+        mã vật tư)
+        <span class="sd-part-warn" *ngIf="unpickedParts"
+          >· {{ unpickedParts }} dòng nhiều part chưa chọn</span
+        >
+        <span class="mr-muted" *ngIf="stockLoading">· đang lấy tồn...</span>
+      </div>
+      <div class="mr-table-wrap">
+        <table class="mr-table">
+          <thead>
+            <tr>
+              <th>STT</th>
+              <th>
+                Mã SAP<input
+                  class="mr-input"
+                  [(ngModel)]="filters.code"
+                  placeholder="Lọc mã..."
+                />
+              </th>
+              <th>
+                Tên vật tư<input
+                  class="mr-input"
+                  [(ngModel)]="filters.name"
+                  placeholder="Tìm tên vật tư..."
+                />
+              </th>
+              <th>
+                Partnumber<input
+                  class="mr-input"
+                  [(ngModel)]="filters.pn"
+                  placeholder="Lọc Partno..."
+                />
+              </th>
+              <th class="num">
+                Định mức<input
+                  class="mr-input"
+                  [(ngModel)]="filters.norm"
+                  placeholder="Lọc..."
+                />
+              </th>
+              <th *ngIf="!isWo">ĐVT</th>
+              <th>Vật tư thay thế</th>
+              <th class="num">Số lượng cần cho SX</th>
+              <th class="num">SL tồn kho xuất</th>
+              <th class="num">SL tồn kho nhận</th>
+              <th class="num">Dự kiến SL cần nhận</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let l of lines; let i = index">
+              <td>{{ i + 1 }}</td>
+              <td class="sd-sap">{{ l.code }}</td>
+              <td>{{ l.name }}</td>
+              <td>
+                <span
+                  class="cd-mono mr-muted"
+                  *ngIf="l.partOptions.length <= 1"
+                  >{{ l.partNumber || "—" }}</span
+                >
+                <select
+                  *ngIf="l.partOptions.length > 1"
+                  class="mr-select sd-part"
+                  [class.err]="!l.partNumber"
+                  [(ngModel)]="l.partNumber"
+                  (ngModelChange)="onPartChange(l)"
+                  [title]="
+                    l.partNumber ? '' : 'Có nhiều part — chọn 1 để lấy tồn'
+                  "
+                >
+                  <option value="">
+                    -- Chọn part ({{ l.partOptions.length }}) --
+                  </option>
+                  <option *ngFor="let p of l.partOptions" [value]="p">
+                    {{ p }}
+                  </option>
+                </select>
+              </td>
+              <td class="num">
+                <b>{{ l.norm }}</b>
+              </td>
+              <td *ngIf="!isWo">{{ l.unit }}</td>
+              <td>
+                <span class="sd-alt" *ngFor="let a of l.altCodes">{{ a }}</span>
+                <span class="mr-muted" *ngIf="!l.altCodes.length">—</span>
+              </td>
+              <td class="num">
+                <b>{{ l.needQty | number: "1.0-4" }}</b>
+              </td>
+              <td class="num" [ngClass]="stockClass(l)">
+                {{ l.stockIssue == null ? "—" : (l.stockIssue | number) }}
+              </td>
+              <td class="num">
+                {{ l.stockReceive == null ? "—" : (l.stockReceive | number) }}
+              </td>
+              <td class="num">
+                <input
+                  class="mr-input sd-expect"
+                  type="number"
+                  min="0"
+                  step="any"
+                  [(ngModel)]="l.expectQty"
+                  [class.zero]="!l.expectQty"
+                />
+              </td>
+            </tr>
+            <tr *ngIf="!lines.length">
+              <td [attr.colspan]="isWo ? 10 : 11" class="mr-empty">
+                Không có dòng khớp bộ lọc.
+              </td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td [attr.colspan]="isWo ? 6 : 7" class="num">
+                <b>Tổng cộng ({{ result.lines.length }} mã vật tư):</b>
+              </td>
+              <td class="num">
+                <b>{{ totalNeed | number: "1.0-4" }}</b>
+              </td>
+              <td colspan="2"></td>
+              <td class="num sd-blue">
+                <b>{{ totalExpect | number: "1.0-4" }}</b>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="sd-warn" *ngIf="lowStock.length">
+        <mat-icon>warning_amber</mat-icon>
+        {{ lowStock.length }} mã có tồn kho xuất thấp hơn dự kiến cần nhận (<b
+          >{{ lowStock.join(", ") }}</b
+        >)
+      </div>
+    </div>
+  </div>
+
+  <div class="mr-dlg-foot">
+    <span class="sd-sum" *ngIf="result">
+      {{ isWo ? "WO" : "BOM" }}: <b>{{ result.bomCode }}</b
+      ><b *ngIf="result.version"> (V{{ result.version }})</b> <i>|</i> SL sản
+      xuất: <b>{{ result.quantity | number }}</b> <i>|</i> Tổng SL cần cho SX:
+      <b>{{ totalNeed | number: "1.0-4" }}</b> <i>|</i> Tổng dự kiến cần nhận:
+      <b class="sd-blue">{{ totalExpect | number: "1.0-4" }}</b>
+    </span>
+    <span class="spacer"></span>
+    <button type="button" class="mr-btn" (click)="close()">Hủy</button>
+    <button
+      type="button"
+      class="mr-btn primary"
+      (click)="confirm()"
+      [disabled]="!result || !pickCount || blockedByPart"
+      [title]="blockedByPart ? 'Còn dòng chưa chọn part number' : ''"
+    >
+      <mat-icon>check</mat-icon> Chuyển vào đề nghị xuất ({{ pickCount }} mã)
+    </button>
+  </div>
+</div>

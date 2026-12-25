@@ -13,6 +13,7 @@
       </button>
 
       <button
+        *jhiNotViewOnly
         id="jh-create-entity"
         data-cy="entityCreateButton"
         class="btn btn-primary jh-create-entity create-san-xuat-hang-ngay"
@@ -281,6 +282,7 @@
                 </button>
 
                 <button
+                  *jhiNotViewOnly
                   type="submit"
                   [routerLink]="[
                     '/san-xuat-hang-ngay',
@@ -297,6 +299,7 @@
                 </button>
 
                 <button
+                  *jhiNotViewOnly
                   type="submit"
                   (click)="delete(sanXuatHangNgay)"
                   class="btn btn-danger btn-sm"

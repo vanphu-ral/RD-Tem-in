@@ -8,6 +8,30 @@ import {
   faInfoCircle,
   faNoteSticky,
   faQrcode,
+  faSliders,
+  faMicrochip,
+  faDiagramProject,
+  faIndustry,
+  faBarcode,
+  faClipboardCheck,
+  faWarehouse,
+  faPrint,
+  faFileImport,
+  faGears,
+  faPallet,
+  faDesktop,
+  faListCheck,
+  faCodeCompare,
+  faBoxesStacked,
+  faFileSignature,
+  faStamp,
+  faTruckRampBox,
+  faWandMagicSparkles,
+  faChartPie,
+  faCircleQuestion,
+  faSitemap,
+  faUserCheck,
+  faClockRotateLeft,
   IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 
@@ -24,6 +48,7 @@ import {
 export interface MenuGroupItem {
   title: string;
   link: string;
+  icon: IconDefinition;
 }
 
 export interface MenuGroup {
@@ -47,19 +72,39 @@ export class HomeComponent implements OnInit {
       title: "Profile Info",
       icon: faInfoCircle,
       submenus: [
-        { title: "Quản lý thông số", link: "/quan-ly-thong-so" },
-        { title: "Quản lý thiết bị", link: "/thiet-bi" },
-        { title: "Quản lý kịch bản", link: "/kich-ban" },
-        { title: "Sản xuất hàng ngày", link: "/san-xuat-hang-ngay" },
+        {
+          title: "Quản lý thông số",
+          link: "/quan-ly-thong-so",
+          icon: faSliders,
+        },
+        { title: "Quản lý thiết bị", link: "/thiet-bi", icon: faMicrochip },
+        {
+          title: "Quản lý kịch bản",
+          link: "/kich-ban",
+          icon: faDiagramProject,
+        },
+        {
+          title: "Sản xuất hàng ngày",
+          link: "/san-xuat-hang-ngay",
+          icon: faIndustry,
+        },
       ],
     },
     {
       title: "Quản lý Mã vạch - Đóng gói",
       icon: faNoteSticky,
       submenus: [
-        { title: "Quản lý mã vạch - đóng gói", link: "/warehouse-note-infos" },
-        { title: "Quản lý phê duyệt", link: "/warehouse-inbound-approvals" },
-        { title: "Scan nhập WMS", link: "/scan-to-wms" },
+        {
+          title: "Quản lý mã vạch - đóng gói",
+          link: "/warehouse-note-infos",
+          icon: faBarcode,
+        },
+        {
+          title: "Quản lý phê duyệt",
+          link: "/warehouse-inbound-approvals",
+          icon: faClipboardCheck,
+        },
+        { title: "Scan nhập WMS", link: "/scan-to-wms", icon: faWarehouse },
       ],
     },
     {
@@ -68,33 +113,100 @@ export class HomeComponent implements OnInit {
       submenus: [
         // { title: "Thông tin tem sản xuất", link: "/lenh-san-xuat" },
         // { title: "Quản lý phê duyệt", link: "/chi-tiet-lenh-san-xuat" },
-        { title: "Quản lý TEM vật tư", link: "/generate-tem-in" },
-        { title: "Nhập thông tin TEM NCC", link: "/info-tem-ncc" },
-        { title: "Cấu hình TEM NCC", link: "/info-tem-ncc/config-tem-ncc" },
+        {
+          title: "Quản lý TEM vật tư",
+          link: "/generate-tem-in",
+          icon: faPrint,
+        },
+        {
+          title: "Nhập thông tin TEM NCC",
+          link: "/info-tem-ncc",
+          icon: faFileImport,
+        },
+        {
+          title: "Cấu hình TEM NCC",
+          link: "/info-tem-ncc/config-tem-ncc",
+          icon: faGears,
+        },
         // { title: "Phê duyệt TEM NCC", link: "/approve-tem-ncc" },
-        { title: "Quản lý pallet", link: "/pallet-management" },
+        { title: "Quản lý pallet", link: "/pallet-management", icon: faPallet },
       ],
     },
     {
       title: "Kiểm tra Barcode",
       icon: faCalendarDay,
       submenus: [
-        { title: "Danh sách thiết bị", link: "/quan-ly-thiet-bi" },
-        { title: "Quy trình đối chiếu", link: "/profile-check" },
-        { title: "Đối chiếu lệnh SX", link: "/doi-chieu-lenh-san-xuat" },
+        {
+          title: "Danh sách thiết bị",
+          link: "/quan-ly-thiet-bi",
+          icon: faDesktop,
+        },
+        {
+          title: "Quy trình đối chiếu",
+          link: "/profile-check",
+          icon: faListCheck,
+        },
+        {
+          title: "Đối chiếu lệnh SX",
+          link: "/doi-chieu-lenh-san-xuat",
+          icon: faCodeCompare,
+        },
       ],
     },
     {
       title: "Quản lý Vật tư",
       icon: faTable,
       submenus: [
-        { title: "Danh sách vật tư", link: "/list-material" },
-        { title: "Xuất chuyển kho", link: "/warehouse-export" },
-        { title: "Xuất kho khuyến nghị", link: "/warehouse-export-planning" },
-        { title: "Dashboard vật tư", link: "/list-material/warehouse-summary" },
-        { title: "Vật tư không xác định", link: "/unknown-stock" },
-        { title: "Quản lý phê duyệt", link: "/approve-material-update" },
-        { title: "Lịch sử phê duyệt", link: "/approve-material-history" },
+        {
+          title: "Danh sách vật tư",
+          link: "/list-material",
+          icon: faBoxesStacked,
+        },
+        {
+          title: "Đề nghị lĩnh vật tư",
+          link: "/material-request",
+          icon: faFileSignature,
+        },
+        {
+          title: "Phê duyệt đề nghị lĩnh",
+          link: "/material-request/approval",
+          icon: faStamp,
+        },
+        {
+          title: "Xuất chuyển kho",
+          link: "/warehouse-export",
+          icon: faTruckRampBox,
+        },
+        {
+          title: "Xuất kho khuyến nghị",
+          link: "/warehouse-export-planning",
+          icon: faWandMagicSparkles,
+        },
+        {
+          title: "Dashboard vật tư",
+          link: "/list-material/warehouse-summary",
+          icon: faChartPie,
+        },
+        {
+          title: "Vật tư không xác định",
+          link: "/unknown-stock",
+          icon: faCircleQuestion,
+        },
+        {
+          title: "Kịch bản người duyệt",
+          link: "/approval-scenario",
+          icon: faSitemap,
+        },
+        {
+          title: "Quản lý phê duyệt vật tư",
+          link: "/approve-material-update",
+          icon: faUserCheck,
+        },
+        {
+          title: "Lịch sử phê duyệt vật tư",
+          link: "/approve-material-history",
+          icon: faClockRotateLeft,
+        },
       ],
     },
   ];

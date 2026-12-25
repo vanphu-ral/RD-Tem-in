@@ -3453,3 +3453,191 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     font-family: monospace;
   }
 }
+
+/* ===== Cột trái: tab Scan pallet / Scan thùng / Khai báo SL ===== */
+.we-scan-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  background: #f1f5f9;
+
+  button {
+    flex: 1;
+    padding: 8px 6px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: #374151;
+    font-size: 14px;
+    cursor: pointer;
+
+    &.active {
+      background: #fff;
+      color: $blue;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+  }
+}
+
+.we-declare {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+}
+
+.we-field {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+    border-color: $blue;
+  }
+}
+
+.we-orange {
+  color: $orange;
+}
+
+.we-declare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.we-mini-btn,
+.we-extra-btn {
+  padding: 6px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.we-extra-btn {
+  margin-right: 10px;
+  border-color: #fdba74;
+  background: #fff7ed;
+  color: #c2410c;
+  font-weight: 600;
+}
+
+/* Khai báo SL: Lô + Ngày sản xuất trên 1 hàng */
+.we-declare-lot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+}
+
+.we-declare-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: $muted;
+
+  .we-field {
+    flex: 1;
+    text-align: right;
+  }
+}
+
+.we-x {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #dc2626;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.we-declare-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #eff6ff;
+
+  b {
+    color: $blue;
+    font-size: 16px;
+  }
+}
+
+.we-declare-save {
+  margin-top: 10px;
+}
+
+/* ===== Bảng vật tư phẳng (Xuất chuyển kho) ===== */
+.we-flat {
+  th {
+    vertical-align: top;
+  }
+
+  tr.picked > td {
+    background: #eff6ff;
+  }
+
+  tr.picked > td:first-child {
+    box-shadow: inset 3px 0 0 $blue;
+  }
+}
+
+.we-th-filter {
+  display: block;
+  width: 100%;
+  min-width: 70px;
+  height: 28px;
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 400;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+    border-color: $blue;
+  }
+}
+
+.we-item-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 90px;
+  font-size: 12px;
+
+  .we-ov-bar {
+    flex: 1;
+  }
+}

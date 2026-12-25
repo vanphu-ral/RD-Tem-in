@@ -1,0 +1,201 @@
+<div class="mr-page">
+  <div class="mr-head">
+    <button type="button" class="mr-back" (click)="back()" title="Quay lại">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <h2>Nhóm ký duyệt</h2>
+    <span class="spacer"></span>
+    <input
+      class="mr-input sg-search"
+      [(ngModel)]="search"
+      placeholder="Tên nhóm, mã NV..."
+    />
+    <button type="button" class="mr-btn primary" (click)="add()">
+      <mat-icon>add</mat-icon> Thêm nhóm
+    </button>
+  </div>
+
+  <div class="sg-split">
+    <div class="sg-list">
+      <div
+        class="sg-item"
+        *ngFor="let g of filtered"
+        [class.on]="form?.id === g.id"
+        (click)="select(g)"
+      >
+        <div class="sg-item-text">
+          <b>{{ g.name }}</b>
+          <span class="mr-muted"
+            >{{ g.memberCodes.length }} người · dùng ở {{ usedIn(g) }} kho</span
+          >
+        </div>
+        <button
+          type="button"
+          class="mr-icon-btn"
+          title="Sửa"
+          (click)="$event.stopPropagation(); select(g)"
+        >
+          <mat-icon>edit</mat-icon>
+        </button>
+        <button
+          type="button"
+          class="mr-icon-btn danger"
+          title="Xoá"
+          (click)="$event.stopPropagation(); remove(g)"
+        >
+          <mat-icon>delete</mat-icon>
+        </button>
+      </div>
+      <div class="mr-empty" *ngIf="!filtered.length">Không có nhóm.</div>
+    </div>
+
+    <div class="mr-card sg-panel" *ngIf="form as f">
+      <div class="sg-panel-head">
+        <h4>
+          {{
+            f.id ? "Chỉnh sửa nhóm ký duyệt: " + f.name : "Thêm nhóm ký duyệt"
+          }}
+        </h4>
+        <span class="spacer"></span>
+        <button
+          type="button"
+          class="mr-icon-btn plain"
+          title="Đóng"
+          (click)="cancel()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <div class="sg-fields">
+        <div class="mr-field">
+          <label><span class="req">*</span> Tên nhóm</label>
+          <input
+            class="mr-input"
+            [class.err]="nameError"
+            [ngModel]="f.name"
+            (ngModelChange)="onNameChange(f.name, $event); f.name = $event"
+            placeholder="VD: Thủ kho xưởng"
+          />
+          <div class="mr-err-text" *ngIf="nameError">{{ nameError }}</div>
+        </div>
+        <div class="mr-field">
+          <label><span class="req">*</span> Tiêu đề ô ký trên bản in</label>
+          <input
+            class="mr-input"
+            [(ngModel)]="f.printTitle"
+            placeholder="Mặc định bằng tên nhóm"
+          />
+        </div>
+      </div>
+
+      <div class="sg-bar">
+        <b>Danh sách người giữ chức danh ({{ f.members.length }})</b>
+        <span class="mr-muted">· gán vào từng kho ở Kịch bản người duyệt</span>
+        <span class="spacer"></span>
+        <button type="button" class="mr-btn dash sm" (click)="addMember()">
+          <mat-icon>add</mat-icon> Thêm user
+        </button>
+      </div>
+      <table class="mr-form-table">
+        <thead>
+          <tr>
+            <th class="sg-w-idx">#</th>
+            <th>User</th>
+            <th class="sg-w-act"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let m of f.members; let i = index; trackBy: trackIndex">
+            <td class="sg-idx">{{ i + 1 }}</td>
+            <td>
+              <div class="as-ac" [class.picked]="m.code">
+                <mat-icon class="as-ac-ico">{{
+                  m.code ? "person" : "search"
+                }}</mat-icon>
+                <input
+                  class="mr-input"
+                  [class.err]="memberError(i)"
+                  [ngModel]="m.text"
+                  (ngModelChange)="onMemberInput(i, $event)"
+                  (focus)="onMemberFocus(i)"
+                  [matAutocomplete]="auto"
+                  placeholder="Gõ mã NV, họ tên hoặc email để tìm..."
+                />
+              </div>
+              <mat-autocomplete
+                #auto="matAutocomplete"
+                [displayWith]="userLabel"
+                class="as-ac-panel"
+                (optionSelected)="onMemberSelected(i, $event)"
+              >
+                <ng-container *ngIf="suggestRow === i">
+                  <mat-option disabled class="as-opt-state" *ngIf="searching">
+                    <mat-icon>hourglass_empty</mat-icon> Đang tìm user...
+                  </mat-option>
+                  <mat-option
+                    disabled
+                    class="as-opt-state err"
+                    *ngIf="!searching && searchError"
+                  >
+                    <mat-icon>error_outline</mat-icon> {{ searchError }}
+                  </mat-option>
+                  <mat-option
+                    disabled
+                    class="as-opt-state"
+                    *ngIf="!searching && !searchError && !options(i).length"
+                  >
+                    <mat-icon>person_off</mat-icon> Không tìm thấy user phù hợp
+                  </mat-option>
+                  <ng-container *ngIf="!searching">
+                    <mat-option
+                      *ngFor="let u of options(i); trackBy: trackUser"
+                      [value]="u"
+                      class="as-opt"
+                    >
+                      <span class="as-avatar">{{ userInitials(u) }}</span>
+                      <span class="as-opt-text">
+                        <b>{{ u.name }}</b>
+                        <small
+                          >{{ u.code
+                          }}<ng-container *ngIf="u.email">
+                            · {{ u.email }}</ng-container
+                          ></small
+                        >
+                      </span>
+                    </mat-option>
+                  </ng-container>
+                </ng-container>
+              </mat-autocomplete>
+              <div class="mr-err-text" *ngIf="memberError(i)">
+                {{ memberError(i) }}
+              </div>
+            </td>
+            <td>
+              <button
+                type="button"
+                class="mr-icon-btn danger"
+                title="Xoá dòng"
+                (click)="removeMember(i)"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="!f.members.length">
+            <td colspan="3" class="mr-empty">
+              Chưa có người nào, bấm Thêm user.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="sg-foot">
+        <button type="button" class="mr-btn" (click)="cancel()">Hủy bỏ</button>
+        <button type="button" class="mr-btn primary" (click)="save()">
+          <mat-icon>save</mat-icon> Lưu lại
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

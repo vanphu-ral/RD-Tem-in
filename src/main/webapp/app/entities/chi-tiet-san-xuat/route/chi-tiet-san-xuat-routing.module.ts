@@ -1,23 +1,23 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { NgModule } from "@angular/core";
+import { RouterModule, Routes } from "@angular/router";
 
-import { UserRouteAccessService } from 'app/core/auth/user-route-access.service';
-import { ChiTietSanXuatComponent } from '../list/chi-tiet-san-xuat.component';
-import { ChiTietSanXuatDetailComponent } from '../detail/chi-tiet-san-xuat-detail.component';
-import { ChiTietSanXuatUpdateComponent } from '../update/chi-tiet-san-xuat-update.component';
-import { ChiTietSanXuatRoutingResolveService } from './chi-tiet-san-xuat-routing-resolve.service';
+import { UserRouteAccessService } from "app/core/auth/user-route-access.service";
+import { ChiTietSanXuatComponent } from "../list/chi-tiet-san-xuat.component";
+import { ChiTietSanXuatDetailComponent } from "../detail/chi-tiet-san-xuat-detail.component";
+import { ChiTietSanXuatUpdateComponent } from "../update/chi-tiet-san-xuat-update.component";
+import { ChiTietSanXuatRoutingResolveService } from "./chi-tiet-san-xuat-routing-resolve.service";
 
 const chiTietSanXuatRoute: Routes = [
   {
-    path: '',
+    path: "",
     component: ChiTietSanXuatComponent,
     data: {
-      defaultSort: 'id,asc',
+      defaultSort: "id,asc",
     },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/view',
+    path: ":id/view",
     component: ChiTietSanXuatDetailComponent,
     resolve: {
       chiTietSanXuat: ChiTietSanXuatRoutingResolveService,
@@ -25,19 +25,21 @@ const chiTietSanXuatRoute: Routes = [
     canActivate: [UserRouteAccessService],
   },
   {
-    path: 'new',
+    path: "new",
     component: ChiTietSanXuatUpdateComponent,
     resolve: {
       chiTietSanXuat: ChiTietSanXuatRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/edit',
+    path: ":id/edit",
     component: ChiTietSanXuatUpdateComponent,
     resolve: {
       chiTietSanXuat: ChiTietSanXuatRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
 ];

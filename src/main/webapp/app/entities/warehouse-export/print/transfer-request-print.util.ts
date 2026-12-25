@@ -35,11 +35,28 @@ export interface TransferPrintBatch {
   qty: number;
 }
 
+/** 1 ô ký cuối phiếu */
+export interface TransferPrintSigner {
+  title: string;
+  /** Người được ký (theo kịch bản), để trống nếu không có */
+  name?: string;
+}
+
+/** Ô ký mặc định khi phiếu không có kịch bản người duyệt */
+const DEFAULT_SIGNERS: TransferPrintSigner[] = [
+  { title: "Trưởng ngành" },
+  { title: "Thủ kho ngành" },
+  { title: "Vật tư ngành" },
+  { title: "Thủ kho xưởng" },
+];
+
 /** Phiếu in (chung mọi yêu cầu) */
 export interface TransferPrintDoc {
   /** Ngày giao hàng (nhiều yêu cầu khác ngày → nối bằng ", ") */
   deliveryDate: string;
   lines: TransferPrintLine[];
+  /** Ô ký theo kịch bản người duyệt (thứ tự = thứ tự ô); không có → ô mặc định */
+  signers?: TransferPrintSigner[];
 }
 
 const esc = (v: unknown): string =>
@@ -146,10 +163,10 @@ tbody.item tr.sub td { border-top-style: dashed; }
 }
 .sign {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
   margin-top: 4mm;
   text-align: center;
 }
+.sign .who { margin-top: 18mm; font-style: italic; }
 `;
 
 function renderDoc(d: TransferPrintDoc): string {
@@ -195,6 +212,13 @@ function renderDoc(d: TransferPrintDoc): string {
     .join("");
   const requested = d.lines.reduce((s, l) => s + l.requestedQty, 0);
   const issued = d.lines.reduce((s, l) => s + l.issuedQty, 0);
+  const signers = d.signers?.length ? d.signers : DEFAULT_SIGNERS;
+  const signCells = signers
+    .map(
+      (g) =>
+        `<div><div>${esc(g.title)}</div><div class="who">${esc(g.name)}</div></div>`,
+    )
+    .join("");
   return `
   <section class="page">
     <h1 class="title">ĐỀ NGHỊ LĨNH VẬT TƯ</h1>
@@ -218,9 +242,7 @@ function renderDoc(d: TransferPrintDoc): string {
       <div class="box"><span>Tổng cộng:</span><span>${num(requested)}</span></div>
       <div class="box"><span>Tổng thực xuất:</span><span>${num(issued)}</span></div>
     </div>
-    <div class="sign">
-      <div>Trưởng ngành</div><div>Thủ kho ngành</div><div>Vật tư ngành</div><div>Thủ kho xưởng</div>
-    </div>
+    <div class="sign" style="grid-template-columns: repeat(${signers.length}, 1fr)">${signCells}</div>
   </section>`;
 }
 

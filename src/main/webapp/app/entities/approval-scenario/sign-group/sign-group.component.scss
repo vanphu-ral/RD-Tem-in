@@ -1,0 +1,110 @@
+@import "../../material-request/mr-ui";
+
+.sg-search {
+  width: 260px;
+}
+
+.sg-split {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.sg-list {
+  width: 320px;
+  flex: none;
+  border: 1px solid $border;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.sg-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid #f1f5f9;
+  cursor: pointer;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &:hover {
+    background: #f9fafb;
+  }
+
+  &.on {
+    background: #eff6ff;
+    box-shadow: inset 3px 0 0 $blue;
+  }
+}
+
+.sg-item-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  span {
+    font-size: 12px;
+  }
+}
+
+.sg-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+.sg-panel-head {
+  display: flex;
+  align-items: center;
+
+  h4 {
+    margin: 0;
+  }
+}
+
+.sg-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 12px 0 16px;
+}
+
+.sg-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+
+  .mr-muted {
+    font-size: 12px;
+  }
+}
+
+.sg-w-idx {
+  width: 44px;
+}
+
+.sg-w-act {
+  width: 50px;
+}
+
+.sg-idx {
+  text-align: center;
+  color: $muted;
+  padding-top: 14px !important;
+}
+
+.sg-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid $border;
+}
+
+@import "../ac-panel";

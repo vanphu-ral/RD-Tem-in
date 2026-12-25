@@ -15,8 +15,11 @@ import {
   concatMap,
   map,
   mergeMap,
+  shareReplay,
   switchMap,
   take,
+  tap,
+  timeout,
   toArray,
 } from "rxjs/operators";
 import { CommonModule } from "@angular/common";
@@ -50,10 +53,14 @@ import {
   TRANSFER_SESSION_STATUS_LABELS,
   splitFromComment,
   TransferSessionBox,
+  TransferPriorTotals,
+  TransferSessionDeclare,
   TransferSessionPallet,
   WarehouseExportService,
   sapWhsAreaCode,
   sapWhsLabel,
+  REQUISITION_STATUS,
+  SAP_CLOSE_NOTE,
 } from "./warehouse-export.service";
 import {
   printTransferRequests,
@@ -79,6 +86,10 @@ import {
   PickSuggestionDialogData,
 } from "./pick-suggestion-dialog/pick-suggestion-dialog.component";
 import { openExportCancel } from "./export-confirm-dialog/export-confirm-dialog.component";
+import {
+  ExtraMaterial,
+  openExtraMaterialDialog,
+} from "./transfer/extra-material-dialog/extra-material-dialog.component";
 import { UnknownRegisterService } from "app/entities/info-tem-ncc/shared/unknown-register.service";
 import {
   ExportPlannedReel,
@@ -126,6 +137,8 @@ interface TransferSessionRecord {
 /** Mở màn Xuất kho từ danh sách: nạp sẵn các mã yêu cầu đã chọn */
 export interface WarehouseExportDialogData {
   requestCodes?: string[];
+  /** Xuất chuyển kho: id phiếu ở bảng chung (cùng thứ tự requestCodes) — nạp phiếu theo id */
+  requisitionIds?: number[];
   /**
    * Xuất chuyển kho: id phiên (POST /warehouse-transfer-sessions) — có thì nạp phiếu + thùng
    * đã scan theo chi tiết phiên thay cho requestCodes
@@ -152,7 +165,63 @@ const MOBILE_SCAN_MODE_KEY = "warehouse-export.mobile-scan-mode";
 type MobileView = "main" | "detail";
 
 const MOBILE_BREAKPOINT = 768;
-type ScannedTab = "box" | "pallet";
+type ScannedTab = "box" | "pallet" | "declare" | "extra";
+
+/** Cột trái: ô đang dùng (scan pallet / scan thùng / khai báo SL cho hàng không có QR) */
+type ScanTab = "pallet" | "box" | "declare";
+
+/** 1 dòng quy cách khai báo: SL/thùng × số thùng */
+interface DeclareRow {
+  perBox: number;
+  boxes: number;
+}
+
+/**
+ * Khai báo SL xuất (hàng không có QR). Xuất chuyển kho theo phiên: mỗi thùng khai báo lưu 1 bản ghi
+ * warehouse-transfer-details (reelId trống, user_data_1-3 = "NO", chung createdAt) → tính vào tiến độ phiếu.
+ * Không có phiên → chỉ giữ trên màn hình.
+ */
+/** yyyy-MM-dd (ô date) → epoch giây 00:00 UTC, cùng dạng manufacturingDate của bản ghi tồn kho */
+function dateToEpochSeconds(date: string): string | null {
+  const ms = Date.parse(`${date}T00:00:00Z`);
+  return date && !Number.isNaN(ms) ? String(Math.floor(ms / 1000)) : null;
+}
+
+/** manufacturingDate đã lưu (epoch giây / ms hoặc yyyy-MM-dd) → yyyy-MM-dd cho ô date */
+function epochSecondsToDate(value: string): string {
+  const v = (value ?? "").trim();
+  if (!v) {
+    return "";
+  }
+  if (/^\d{4}-\d{2}-\d{2}/.test(v)) {
+    return v.slice(0, 10);
+  }
+  const n = Number(v);
+  if (!Number.isFinite(n)) {
+    return "";
+  }
+  const d = new Date(v.length > 11 ? n : n * 1000);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+}
+
+interface DeclareEntry {
+  /** id các bản ghi đã lưu (1 bản ghi / thùng); rỗng = chưa lưu BE */
+  ids: number[];
+  requestCode: string;
+  /** id phiếu ở bảng chung (phân biệt phiếu SAP / Tem-in trùng mã) */
+  requisitionId?: number;
+  materialCode: string;
+  materialName: string;
+  rows: DeclareRow[];
+  quantity: number;
+  note: string;
+  /** Lô */
+  lot: string;
+  /** Ngày sản xuất yyyy-MM-dd (ô date); lưu BE dạng epoch giây */
+  mfgDate: string;
+  by: string;
+  at: Date;
+}
 
 /** Đối chiếu 1 thùng khuyến nghị (Planning) với tồn kho (Inventory) */
 type ReelReadiness =
@@ -263,6 +332,9 @@ class LocationError extends Error {}
 /** Khuyến nghị Planning — Gửi: số request PATCH chạy song song */
 const SEND_CONCURRENCY = 4;
 
+/** Thời gian chờ tối đa khi gửi kết quả scan 1 thùng sang Planning */
+const PLANNING_REPORT_TIMEOUT_MS = 15000;
+
 /** Xuất chuyển kho: số mã tra vị trí song song (đều tra trong 1 bảng chung, không gọi thêm API) */
 const ITEM_STOCK_CONCURRENCY = 20;
 
@@ -296,6 +368,20 @@ export class WarehouseExportDialogComponent
 
   mainTab: MainTab = "request";
   scannedTab: ScannedTab = "box";
+  scanTab: ScanTab = "box";
+  /** Khai báo SL: vật tư đang chọn (requestCode|materialCode) + quy cách + ghi chú */
+  declareKey = "";
+  /** Lọc ở header bảng vật tư (Xuất chuyển kho) */
+  itemFilters = { request: "", item: "", from: "", to: "" };
+  declareRows: DeclareRow[] = [{ perBox: 0, boxes: 1 }];
+  declareNote = "";
+  /** Khai báo SL: lô + ngày sản xuất (yyyy-MM-dd) — áp cho mọi thùng của lần khai báo */
+  declareLot = "";
+  declareMfgDate = "";
+  declarations: DeclareEntry[] = [];
+  savingDeclare = false;
+  /** Vật tư phát sinh ngoài đề nghị (chưa có API → chỉ giữ trên màn hình) */
+  extras: ExtraMaterial[] = [];
   /** Tab Pallet: mã pallet (viết thường) đang mở rộng xem thùng */
   expandedPallets = new Set<string>();
 
@@ -381,14 +467,32 @@ export class WarehouseExportDialogComponent
   /**
    * Xuất chuyển kho: SL / số thùng đã scan của phiếu ở CÁC PHIÊN KHÁC (không có trên màn hình) =
    * summary BE (gộp mọi phiên) − thùng đã lưu của phiên đang mở, chốt lúc tải summary.
-   * GET /warehouse-transfer-details/summary/{owtqDocEntry}. Key = mã phiếu.
+   * GET /warehouse-transfer-details/summary/{requestCode}. Key = mã phiếu.
    */
-  private priorScans = new Map<string, { qty: number; boxes: number }>();
+  private priorScans = new Map<
+    string,
+    {
+      qty: number;
+      boxes: number;
+      /** Có khi tự tính từ các phiên trước: SL / số thùng theo từng mã vật tư */
+      items?: Map<string, { qty: number; boxes: number }>;
+    }
+  >();
+  /** SL đã xuất ở các phiên trước (tự tính khi summary BE chưa có) — tính 1 lần / phiếu khi mở màn */
+  private priorFromSessions = new Map<string, TransferPriorTotals>();
 
   private readonly workspaces: Record<MainTab, ExportWorkspace> = {
     request: this.emptyWorkspace(),
     planning: this.emptyWorkspace(),
   };
+
+  /** Thùng đã xử lý gửi kết quả scan sang Planning (đã gửi / ngoài khuyến nghị) */
+  private readonly planningReported = new Set<string>();
+  /** Cuộn khuyến nghị theo WO — lấy id để gửi kết quả scan */
+  private readonly planningReels = new Map<
+    string,
+    Observable<Map<string, ExportPlannedReel>>
+  >();
 
   constructor(
     private dialogRef: MatDialogRef<WarehouseExportDialogComponent, boolean>,
@@ -405,6 +509,299 @@ export class WarehouseExportDialogComponent
     @Inject(MAT_DIALOG_DATA)
     private dialogData: WarehouseExportDialogData | null,
   ) {}
+
+  /** Bảng vật tư (Xuất chuyển kho): mỗi dòng = 1 vật tư của 1 phiếu, lọc theo header */
+  get itemRows(): {
+    key: string;
+    r: ExportRequest;
+    i: ExportRequestItem;
+    first: boolean;
+  }[] {
+    const f = this.itemFilters;
+    const has = (v: string, q: string): boolean =>
+      !q.trim() || v.toLowerCase().includes(q.trim().toLowerCase());
+    return this.ws.requests.flatMap((r) =>
+      r.items
+        .map((i, idx) => ({
+          key: `${this.reqKey(r)}|${i.materialCode}`,
+          r,
+          i,
+          first: idx === 0,
+        }))
+        .filter(
+          ({ i }) =>
+            has(r.code, f.request) &&
+            has(`${i.materialCode} ${i.materialName}`, f.item) &&
+            has(
+              `${i.warehouseCode} ${this.whsLabel(i.warehouseCode)}`,
+              f.from,
+            ) &&
+            has(`${i.toWhsCode ?? ""} ${this.whsLabel(i.toWhsCode)}`, f.to),
+        ),
+    );
+  }
+
+  trackItemRow(_: number, row: { key: string }): string {
+    return row.key;
+  }
+
+  trackDeclareOption(_: number, o: { key: string }): string {
+    return o.key;
+  }
+
+  /** Bấm 1 dòng vật tư: mở / đóng chi tiết + chọn sẵn vật tư ở tab Khai báo SL */
+  onItemRowClick(r: ExportRequest, i: ExportRequestItem): void {
+    this.declareKey = `${this.reqKey(r)}|${i.materialCode}`;
+    this.toggleItem(r, i);
+  }
+
+  /** % đã scan của 1 vật tư (tối đa 100) */
+  itemPercent(i: ExportRequestItem): number {
+    return i.requiredQty
+      ? Math.min(100, Math.round((i.scannedQty / i.requiredQty) * 100))
+      : 0;
+  }
+
+  /** Tra lại tồn mọi vật tư của các phiếu đang xuất */
+  refreshAllItemStocks(event?: Event): void {
+    event?.stopPropagation();
+    this.loadItemStocks(
+      this.ws.requests.flatMap((r) => r.items.map((i) => i.materialCode)),
+      true,
+    );
+  }
+
+  /** Đổi tab scan ở cột trái → focus vào ô của tab đó */
+  focusScanInput(): void {
+    this.focus(this.boxInput);
+  }
+
+  /** Vật tư của các phiếu đang xuất → lựa chọn ở tab Khai báo SL */
+  get declareOptions(): {
+    key: string;
+    requestCode: string;
+    requisitionId?: number;
+    /** Nhãn nguồn (SAP / Tem-in) */
+    source: string;
+    item: ExportRequestItem;
+  }[] {
+    return this.ws.requests.flatMap((r) =>
+      r.items.map((item) => ({
+        key: `${this.reqKey(r)}|${item.materialCode}`,
+        requestCode: r.code,
+        requisitionId: r.requisitionId,
+        source: this.sourceLabel(r),
+        item,
+      })),
+    );
+  }
+
+  /** Có dòng nhập số âm hoặc số thùng lẻ → không cho khai báo (ô trống / 0 thì bỏ qua dòng đó) */
+  get declareInvalid(): boolean {
+    return this.declareRows.some((r) => {
+      const boxes = Number(r.boxes) || 0;
+      return Number(r.perBox) < 0 || boxes < 0 || !Number.isInteger(boxes);
+    });
+  }
+
+  get declareTotal(): number {
+    return this.declareRows.reduce(
+      (s, r) => s + (Number(r.perBox) || 0) * (Number(r.boxes) || 0),
+      0,
+    );
+  }
+
+  get declareBoxCount(): number {
+    return this.declareRows.reduce((s, r) => s + (Number(r.boxes) || 0), 0);
+  }
+
+  /** Còn thiếu của vật tư đang chọn = yêu cầu − đã xuất (scannedQty đã gồm SL khai báo) */
+  /** Quy cách của các dòng đang nhập: "8 × 150 + 1 × 43" — ghi chú mặc định khi khai báo */
+  get declareAutoNote(): string {
+    return this.declareRows
+      .filter((r) => r.perBox > 0 && r.boxes > 0)
+      .map((r) => `${r.boxes} × ${r.perBox}`)
+      .join(" + ");
+  }
+
+  get declareRemain(): number | null {
+    const o = this.declareOptions.find((x) => x.key === this.declareKey);
+    if (!o) {
+      return null;
+    }
+    return Math.max(o.item.requiredQty - o.item.scannedQty, 0);
+  }
+
+  addDeclareRow(): void {
+    this.declareRows.push({ perBox: 0, boxes: 1 });
+  }
+
+  removeDeclareRow(i: number): void {
+    this.declareRows.splice(i, 1);
+    if (!this.declareRows.length) {
+      this.addDeclareRow();
+    }
+  }
+
+  saveDeclare(): void {
+    if (this.declareInvalid) {
+      return;
+    }
+    const o = this.declareOptions.find((x) => x.key === this.declareKey);
+    const rows = this.declareRows.filter((r) => r.perBox > 0 && r.boxes > 0);
+    if (!o || !rows.length) {
+      this.notificationService.warning(
+        "Chọn vật tư và nhập ít nhất 1 dòng SL/thùng × số thùng.",
+      );
+      return;
+    }
+    // Tạm bỏ bắt buộc Lô / Ngày SX (chưa chốt có cần nhập):
+    // if (!this.declareLot.trim() || !this.declareMfgDate) {
+    //   this.notificationService.warning(
+    //     "Nhập lô và ngày sản xuất của hàng khai báo.",
+    //   );
+    //   return;
+    // }
+    if (this.savingDeclare) {
+      return;
+    }
+    // Không nhập ghi chú → tự điền quy cách "8 × 150 + 1 × 43"
+    const note = this.declareNote.trim() || this.declareAutoNote;
+    const quantity = this.declareTotal;
+    this.accountService
+      .identity()
+      .pipe(take(1))
+      .subscribe((account) => {
+        const user = account?.login ?? "";
+        const entry: DeclareEntry = {
+          ids: [],
+          requestCode: o.requestCode,
+          requisitionId: o.requisitionId,
+          materialCode: o.item.materialCode,
+          materialName: o.item.materialName,
+          rows: rows.map((r) => ({ ...r })),
+          quantity,
+          note,
+          lot: this.declareLot.trim(),
+          mfgDate: this.declareMfgDate,
+          by: user,
+          at: new Date(),
+        };
+        const sessionId = this.dialogData?.sessionId;
+        if (!this.hasSession || sessionId == null) {
+          this.addDeclareEntry(entry);
+          return;
+        }
+        // 1 bản ghi / thùng: "8 × 150 + 1 × 43" → 9 bản ghi, chung createdAt
+        const at = entry.at.toISOString();
+        const perBox = rows.flatMap((r) =>
+          Array.from({ length: r.boxes }, () => r.perBox),
+        );
+        this.savingDeclare = true;
+        from(perBox)
+          .pipe(
+            mergeMap(
+              (qty) =>
+                this.exportService
+                  .saveTransferDeclare(
+                    sessionId,
+                    {
+                      materialRequisitionId: o.requisitionId ?? null,
+                      materialRequisitionItemId:
+                        o.item.requisitionItemId ?? null,
+                      lineNum: o.item.lineNum ?? null,
+                      materialCode: o.item.materialCode,
+                      materialName: o.item.materialName,
+                      quantity: qty,
+                      at,
+                      note,
+                      lot: entry.lot,
+                      manufacturingDate: dateToEpochSeconds(entry.mfgDate),
+                    },
+                    user,
+                  )
+                  .pipe(
+                    map((id) => ({ ok: true, id })),
+                    catchError(() => of({ ok: false, id: null })),
+                  ),
+              SESSION_BOX_CONCURRENCY,
+            ),
+            toArray(),
+          )
+          .subscribe((results) => {
+            this.savingDeclare = false;
+            const ids = results
+              .map((r) => r.id)
+              .filter((id): id is number => id != null);
+            if (results.some((r) => !r.ok)) {
+              // Lưu dở → xoá phần đã lưu để không lệch SL, giữ form để thử lại
+              this.deleteDeclareRecords(ids).subscribe();
+              this.notificationService.error(
+                "Không lưu được khai báo — thử lại.",
+              );
+              this.cdr.markForCheck();
+              return;
+            }
+            entry.ids = ids;
+            this.addDeclareEntry(entry);
+            this.markSessionExporting();
+            this.loadRequestSummaries(this.ws.requests);
+          });
+      });
+  }
+
+  /** Sửa khai báo: xoá bản ghi cũ, đưa lại lên form bên trái */
+  editDeclare(d: DeclareEntry): void {
+    this.removeDeclare(d);
+    this.scanTab = "declare";
+    const request = this.ws.requests.find((r) => this.isDeclareOf(d, r));
+    this.declareKey = request
+      ? `${this.reqKey(request)}|${d.materialCode}`
+      : "";
+    this.declareRows = d.rows.map((r) => ({ ...r }));
+    this.declareNote = d.note;
+    this.declareLot = d.lot;
+    this.declareMfgDate = d.mfgDate;
+  }
+
+  removeDeclare(d: DeclareEntry): void {
+    if (!d.ids.length) {
+      this.declarations = this.declarations.filter((x) => x !== d);
+      this.recalcScanned();
+      return;
+    }
+    this.deleteDeclareRecords(d.ids).subscribe({
+      next: () => {
+        this.declarations = this.declarations.filter((x) => x !== d);
+        this.loadRequestSummaries(this.ws.requests);
+        this.recalcScanned();
+      },
+      error: () =>
+        this.notificationService.error("Không xoá được khai báo — thử lại."),
+    });
+  }
+
+  /** Quy cách hiển thị: "8 × 150 + 1 × 43" */
+  declareSpec(d: DeclareEntry): string {
+    return d.rows.map((r) => `${r.boxes} × ${r.perBox}`).join(" + ");
+  }
+
+  openExtra(): void {
+    openExtraMaterialDialog(
+      this.dialog,
+      this.ws.requests.map((r) => r.code),
+    ).subscribe((m) => {
+      if (m) {
+        this.extras = [...this.extras, m];
+        this.scannedTab = "extra";
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  removeExtra(m: ExtraMaterial): void {
+    this.extras = this.extras.filter((x) => x !== m);
+  }
 
   /** Tiêu đề màn theo menu mở */
   get dialogTitle(): string {
@@ -470,9 +867,12 @@ export class WarehouseExportDialogComponent
     const codes = (this.dialogData?.requestCodes ?? [])
       .map((x) => x.trim())
       .filter(Boolean);
+    const ids = this.dialogData?.requisitionIds ?? [];
     const sessionId = this.dialogData?.sessionId;
     if (sessionId != null) {
-      setTimeout(() => this.loadSession(sessionId, codes));
+      setTimeout(() => this.loadSession(sessionId, codes, ids));
+    } else if (ids.length) {
+      setTimeout(() => this.preloadRequisitions(ids));
     } else if (codes.length) {
       setTimeout(() => this.preloadRequests(codes));
     }
@@ -674,7 +1074,7 @@ export class WarehouseExportDialogComponent
 
   /** Mở / đóng 1 vị trí hoặc 1 part trong bảng đối chiếu */
   toggleNode(r: ExportRequest, key: string): void {
-    const id = `${r.code}|${key}`;
+    const id = `${this.reqKey(r)}|${key}`;
     if (this.openNodes.has(id)) {
       this.openNodes.delete(id);
     } else {
@@ -683,7 +1083,7 @@ export class WarehouseExportDialogComponent
   }
 
   isNodeOpen(r: ExportRequest, key: string): boolean {
-    return this.openNodes.has(`${r.code}|${key}`);
+    return this.openNodes.has(`${this.reqKey(r)}|${key}`);
   }
 
   /** Xuất chuyển kho: key mở rộng 1 dòng vật tư (bảng thùng đã scan của vật tư) */
@@ -1067,7 +1467,7 @@ export class WarehouseExportDialogComponent
   }
 
   /** Mobile — Hoàn thành: đủ SL → popup "Xác nhận Xuất hàng" → lưu */
-  onMobileComplete(): void {
+  onMobileComplete(closeAll = false): void {
     if (this.isCompleting) {
       return;
     }
@@ -1080,7 +1480,7 @@ export class WarehouseExportDialogComponent
     if (!this.ensureAllSent()) {
       return;
     }
-    this.confirmAndSubmit();
+    this.confirmAndSubmit(closeAll);
   }
 
   // ==================== MOBILE (ô scan có chế độ + 3 tab) ====================
@@ -1209,15 +1609,35 @@ export class WarehouseExportDialogComponent
   // ==================== YÊU CẦU ====================
 
   toggleRequest(r: ExportRequest): void {
-    if (this.ws.expanded.has(r.code)) {
-      this.ws.expanded.delete(r.code);
+    const key = this.reqKey(r);
+    if (this.ws.expanded.has(key)) {
+      this.ws.expanded.delete(key);
     } else {
-      this.ws.expanded.add(r.code);
+      this.ws.expanded.add(key);
     }
   }
 
   isExpanded(r: ExportRequest): boolean {
-    return this.ws.expanded.has(r.code);
+    return this.ws.expanded.has(this.reqKey(r));
+  }
+
+  /**
+   * Khoá phân biệt phiếu trên màn hình: phiếu bảng chung theo id (phiếu SAP và Tem-in có thể trùng mã),
+   * còn lại theo mã.
+   */
+  reqKey(r: ExportRequest): string {
+    return r.requisitionId != null ? `req-${r.requisitionId}` : r.code;
+  }
+
+  /** Nhãn nguồn phiếu Xuất chuyển kho */
+  sourceLabel(r: ExportRequest): string {
+    return r.source === "SAP"
+      ? "SAP"
+      : r.source === "TEMIN"
+        ? "Tem-in"
+        : r.source === "PLANNING"
+          ? "Planning"
+          : "";
   }
 
   // ==================== TỔNG QUAN (cột trái, Xuất chuyển kho) ====================
@@ -1285,10 +1705,10 @@ export class WarehouseExportDialogComponent
 
   /** Bấm 1 phiếu ở Tổng quan → mở phiếu đó ở Danh sách yêu cầu và cuộn tới */
   revealRequest(r: ExportRequest): void {
-    this.ws.expanded.add(r.code);
+    this.ws.expanded.add(this.reqKey(r));
     setTimeout(() =>
       document
-        .getElementById(`we-req-${r.code}`)
+        .getElementById(`we-req-${this.reqKey(r)}`)
         ?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
     );
   }
@@ -1327,15 +1747,16 @@ export class WarehouseExportDialogComponent
    * chưa có summary / Khuyến nghị Planning → tính theo thùng đang có trên màn hình.
    */
   progressScanned(r: ExportRequest): number {
-    // Phiếu 1 vật tư: phần phiên khác đã cộng vào SL đã scan của vật tư (recalcScanned)
-    const prior =
-      r.items.length > 1 ? (this.priorScans.get(r.code)?.qty ?? 0) : 0;
+    // Phần phiên khác đã cộng vào SL đã scan của vật tư (recalcScanned) khi: phiếu 1 vật tư,
+    // hoặc đã có SL theo từng mã (tự tính từ các phiên trước)
+    const p = this.priorScans.get(this.reqKey(r));
+    const prior = r.items.length > 1 && !p?.items ? (p?.qty ?? 0) : 0;
     return this.scannedTotal(r) + prior;
   }
 
   /** Tổng số thùng đã scan của phiếu (phiên này + phiên khác) — chưa có summary → null */
   summaryBoxCount(r: ExportRequest): number | null {
-    const prior = this.priorScans.get(r.code);
+    const prior = this.priorScans.get(this.reqKey(r));
     if (!prior) {
       return null;
     }
@@ -1345,14 +1766,19 @@ export class WarehouseExportDialogComponent
 
   /** Số thùng của vật tư: thùng trên màn hình + thùng phiên khác (phiếu 1 vật tư) */
   itemBoxCount(r: ExportRequest, i: ExportRequestItem): number {
-    const prior =
-      r.items.length === 1 ? (this.priorScans.get(r.code)?.boxes ?? 0) : 0;
+    const p = this.priorScans.get(this.reqKey(r));
+    const prior = p?.items
+      ? (p.items.get(i.materialCode)?.boxes ?? 0)
+      : r.items.length === 1
+        ? (p?.boxes ?? 0)
+        : 0;
     return this.boxesOf(i).length + prior;
   }
 
   /** Số thùng / SL đã scan ở phiên khác của phiếu 1 vật tư (hiện chú thích) */
   priorScanOf(r: ExportRequest): { qty: number; boxes: number } | null {
-    const prior = r.items.length === 1 ? this.priorScans.get(r.code) : null;
+    const prior =
+      r.items.length === 1 ? this.priorScans.get(this.reqKey(r)) : null;
     return prior && (prior.qty > 0 || prior.boxes > 0) ? prior : null;
   }
 
@@ -2076,7 +2502,8 @@ export class WarehouseExportDialogComponent
         });
         if (results.some((r) => r.ok)) {
           this.markSessionExporting();
-          this.loadRequestSummaries(this.ws.requests.map((r) => r.code));
+          this.reportPlanningScans().subscribe();
+          this.loadRequestSummaries(this.ws.requests);
         }
         const failed = results.filter((r) => !r.ok).map((r) => r.box.reelId);
         if (failed.length) {
@@ -2091,13 +2518,17 @@ export class WarehouseExportDialogComponent
       });
   }
 
-  onComplete(): void {
+  /** Xác nhận xuất; closeAll = nút Hoàn thành: xuất xong thì hoàn thành luôn các đề nghị */
+  onComplete(closeAll = false): void {
     if (this.isCompleting) {
       return;
     }
-    if (!this.ws.requests.length || !this.ws.boxes.length) {
+    if (
+      !this.ws.requests.length ||
+      (!this.ws.boxes.length && !this.savedDeclareCount)
+    ) {
       this.notificationService.warning(
-        "Cần nhập mã yêu cầu và scan ít nhất 1 thùng trước khi hoàn thành.",
+        "Cần nhập mã yêu cầu và scan (hoặc khai báo) ít nhất 1 thùng trước khi hoàn thành.",
       );
       return;
     }
@@ -2118,7 +2549,7 @@ export class WarehouseExportDialogComponent
       return;
     }
     // Không bắt buộc scan đủ SL — thùng đã scan đúng mã thì xuất (cập nhật vị trí) bấy nhiêu thùng
-    this.confirmAndSubmit();
+    this.confirmAndSubmit(closeAll);
   }
 
   trackBox(_: number, b: ExportScannedBox): string {
@@ -2126,6 +2557,51 @@ export class WarehouseExportDialogComponent
   }
 
   // ==================== NỘI BỘ ====================
+
+  private addDeclareEntry(entry: DeclareEntry): void {
+    this.declarations = [...this.declarations, entry];
+    this.declareRows = [{ perBox: 0, boxes: 1 }];
+    this.declareNote = "";
+    this.declareLot = "";
+    this.declareMfgDate = "";
+    this.scannedTab = "declare";
+    this.recalcScanned();
+  }
+
+  private deleteDeclareRecords(ids: number[]): Observable<unknown> {
+    return ids.length
+      ? forkJoin(ids.map((id) => this.exportService.deleteTransferDetail(id)))
+      : of(null);
+  }
+
+  /** Thùng khai báo đã lưu của phiên → gom lại theo mã nhóm thành từng lần khai báo */
+  private toDeclareEntries(list: TransferSessionDeclare[]): DeclareEntry[] {
+    const groups = new Map<string, TransferSessionDeclare[]>();
+    for (const d of list) {
+      groups.set(d.group, [...(groups.get(d.group) ?? []), d]);
+    }
+    return [...groups.values()].map((items) => {
+      const first = items[0];
+      const counts = new Map<number, number>();
+      for (const d of items) {
+        counts.set(d.quantity, (counts.get(d.quantity) ?? 0) + 1);
+      }
+      return {
+        ids: items.map((d) => d.id).filter((id): id is number => id != null),
+        requestCode: first.requestCode,
+        requisitionId: first.materialRequisitionId ?? undefined,
+        materialCode: first.materialCode,
+        materialName: first.materialName,
+        rows: [...counts].map(([perBox, boxes]) => ({ perBox, boxes })),
+        quantity: items.reduce((s, d) => s + d.quantity, 0),
+        note: first.note,
+        lot: first.lot,
+        mfgDate: epochSecondsToDate(first.manufacturingDate),
+        by: first.by,
+        at: first.at ? new Date(first.at) : new Date(),
+      };
+    });
+  }
 
   /** Chưa có yêu cầu → nhắc nhập mã yêu cầu trước */
   /** Thiếu thông tin gửi (kho duyệt / người duyệt / người quản lý kho) → báo + false */
@@ -2289,21 +2765,37 @@ export class WarehouseExportDialogComponent
   }
 
   /** Đã nhập vị trí cho mọi thùng → popup "Xác nhận xuất" → cập nhật vị trí */
-  private confirmAndSubmit(): void {
+  private confirmAndSubmit(closeAll: boolean): void {
     if (!this.ensureBoxLocations()) {
       return;
     }
+    const short = closeAll
+      ? this.ws.requests.filter((r) => !this.isEnough(r))
+      : [];
+    const hasSap = this.ws.requests.some((r) => r.source === "SAP");
     openChoiceDialog(this.dialog, {
-      title: "Xác nhận Xuất hàng",
+      title: closeAll ? "Xuất hàng và hoàn thành" : "Xác nhận Xuất hàng",
       message:
-        `Xuất ${this.ws.boxes.length} thùng cho ${this.ws.requests.length} ${this.codeNoun} ` +
-        `và cập nhật vị trí các thùng theo ô Vị trí đã nhập.`,
-      confirmText: "Xác nhận",
+        `Xuất ${this.exportSummaryText} cho ${this.ws.requests.length} ${this.codeNoun}` +
+        (this.ws.boxes.length
+          ? ` và cập nhật vị trí các thùng đã scan theo ô Vị trí đã nhập.`
+          : ".") +
+        (closeAll
+          ? ` Sau đó hoàn thành ${this.ws.requests.length} đề nghị, không xuất tiếp được nữa.` +
+            (hasSap ? ` ${SAP_CLOSE_NOTE}` : "")
+          : ""),
+      items: short.map((r) => {
+        const missing = r.items.filter(
+          (i) => i.scannedQty < this.targetQty(i),
+        ).length;
+        return `${r.code}: còn thiếu SL ${missing} mã vật tư`;
+      }),
+      confirmText: closeAll ? "Hoàn thành" : "Xác nhận",
       cancelText: "Hủy",
-      tone: "info",
+      tone: short.length ? "warning" : "info",
     }).subscribe((ok) => {
       if (ok) {
-        this.submitComplete();
+        this.submitComplete(closeAll);
       }
     });
   }
@@ -2341,6 +2833,25 @@ export class WarehouseExportDialogComponent
   }
 
   /** Thùng còn phải xuất (bỏ thùng đã xuất ở lần trước — tránh chuyển kho 2 lần) */
+  /** "2 thùng đã scan và SL khai báo 150 (3 thùng)" — phần nào không có thì bỏ */
+  private get exportSummaryText(): string {
+    const declared = this.declarations.filter((d) => d.ids.length);
+    const qty = declared.reduce((s, d) => s + d.quantity, 0);
+    return [
+      this.ws.boxes.length ? `${this.ws.boxes.length} thùng đã scan` : "",
+      declared.length
+        ? `SL khai báo ${qty.toLocaleString("en-US")} (${this.savedDeclareCount} thùng)`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" và ");
+  }
+
+  /** Số thùng khai báo SL đã lưu vào phiên */
+  private get savedDeclareCount(): number {
+    return this.declarations.reduce((s, d) => s + d.ids.length, 0);
+  }
+
   private get pendingExportBoxes(): ExportScannedBox[] {
     return this.ws.boxes.filter((b) => !this.isBoxExported(b));
   }
@@ -2353,32 +2864,89 @@ export class WarehouseExportDialogComponent
   }
 
   /** Tải summary SL đã scan của các phiếu (Xuất chuyển kho) — lỗi thì giữ cách tính cũ */
-  private loadRequestSummaries(codes: string[]): void {
+  private loadRequestSummaries(requests: ExportRequest[]): void {
     if (this.isPlanning) {
       return;
     }
-    for (const code of codes) {
-      this.exportService.getTransferDetailSummary(code).subscribe((s) => {
-        if (!s) {
-          this.priorScans.delete(code);
-        } else {
-          // Thùng đã lưu của phiên đang mở (đã nằm trong summary) → trừ ra để không tính 2 lần
-          const docEntry = Number(code);
-          const mine = this.ws.boxes.filter(
-            (b) => b.sent && this.transferLinkOf(b).owtqDocEntry === docEntry,
-          );
-          this.priorScans.set(code, {
-            qty: Math.max(
-              0,
-              (Number(s.totalQuantity) || 0) -
-                mine.reduce((sum, b) => sum + b.quantity, 0),
-            ),
-            boxes: Math.max(0, (Number(s.numberOfRecord) || 0) - mine.length),
-          });
-        }
-        this.recalcScanned();
-      });
+    for (const request of requests) {
+      const key = this.reqKey(request);
+      this.exportService
+        .getTransferDetailSummary(request.code, request.source)
+        .subscribe((s) => {
+          if (!s) {
+            this.loadPriorFromSessions(request);
+          } else {
+            // Thùng đã lưu của phiên đang mở (đã nằm trong summary) → trừ ra để không tính 2 lần
+            const mine = this.ws.boxes.filter(
+              (b) =>
+                b.sent &&
+                this.transferLinkOf(b).materialRequisitionId ===
+                  request.requisitionId,
+            );
+            // Khai báo SL đã lưu của phiên đang mở cũng nằm trong summary (cộng riêng ở recalcScanned)
+            const myDeclares = this.declarations.filter(
+              (d) => d.ids.length && this.isDeclareOf(d, request),
+            );
+            this.priorScans.set(key, {
+              qty: Math.max(
+                0,
+                (Number(s.totalQuantity) || 0) -
+                  mine.reduce((sum, b) => sum + b.quantity, 0) -
+                  myDeclares.reduce((sum, d) => sum + d.quantity, 0),
+              ),
+              boxes: Math.max(
+                0,
+                (Number(s.numberOfRecord) || 0) -
+                  mine.length -
+                  myDeclares.reduce((sum, d) => sum + d.ids.length, 0),
+              ),
+            });
+          }
+          this.recalcScanned();
+        });
     }
+  }
+
+  /**
+   * Summary BE chưa có dữ liệu → tự cộng SL đã xuất của phiếu ở các phiên khác (theo id phiếu),
+   * chia theo mã vật tư. Phiên đang mở không tính (SL của nó đã có trên màn hình).
+   */
+  private loadPriorFromSessions(request: ExportRequest): void {
+    const key = this.reqKey(request);
+    const apply = (totals: TransferPriorTotals): void => {
+      this.priorScans.set(key, totals);
+      this.recalcScanned();
+      this.cdr.markForCheck();
+    };
+    const cached = this.priorFromSessions.get(key);
+    if (cached) {
+      apply(cached);
+      return;
+    }
+    if (request.requisitionId == null) {
+      this.priorScans.delete(key);
+      this.recalcScanned();
+      return;
+    }
+    this.exportService
+      .getPriorTransferTotals(request.requisitionId, this.dialogData?.sessionId)
+      .subscribe({
+        next: (totals) => {
+          this.priorFromSessions.set(key, totals);
+          apply(totals);
+        },
+        error: () => {
+          this.priorScans.delete(key);
+          this.recalcScanned();
+        },
+      });
+  }
+
+  /** Khai báo SL thuộc phiếu: theo id phiếu (có) hoặc theo mã */
+  private isDeclareOf(d: DeclareEntry, r: ExportRequest): boolean {
+    return d.requisitionId != null && r.requisitionId != null
+      ? d.requisitionId === r.requisitionId
+      : d.requestCode === r.code;
   }
 
   private reelKey(reelId: string): string {
@@ -2513,7 +3081,7 @@ export class WarehouseExportDialogComponent
           }
           this.resetSessionIfEmpty();
           if (deleted.length) {
-            this.loadRequestSummaries(this.ws.requests.map((r) => r.code));
+            this.loadRequestSummaries(this.ws.requests);
           }
           this.cdr.markForCheck();
         },
@@ -2547,10 +3115,14 @@ export class WarehouseExportDialogComponent
   }
 
   /**
-   * Xuất chuyển kho theo phiên: GET chi tiết phiên → các phiếu (owtqSessions → /owtq/{docEntry})
-   * + các thùng đã scan (details). Lỗi → nạp theo mã đã chọn ở danh sách.
+   * Xuất chuyển kho theo phiên: GET chi tiết phiên → các phiếu (materialRequisitions kèm dòng vật tư)
+   * + các thùng đã scan (details). Lỗi / phiên chưa có phiếu → nạp theo phiếu đã chọn ở danh sách.
    */
-  private loadSession(sessionId: number, fallbackCodes: string[]): void {
+  private loadSession(
+    sessionId: number,
+    fallbackCodes: string[],
+    fallbackIds: number[] = [],
+  ): void {
     this.mainTab = this.lockedTab ?? "request";
     this.isBusy = true;
     this.exportService.getTransferSessionDetail(sessionId).subscribe({
@@ -2562,11 +3134,14 @@ export class WarehouseExportDialogComponent
           detail.boxes.map((b) => [this.reelKey(b.reelId), b]),
         );
         this.sessionPallets = detail.pallets;
-        const codes = detail.requestCodes.length
-          ? detail.requestCodes
-          : fallbackCodes;
-        if (codes.length) {
-          this.preloadRequests(codes, detail.reelIds);
+        this.declarations = this.toDeclareEntries(detail.declares);
+        if (detail.requests.length) {
+          this.mainTab = this.lockedTab ?? "request";
+          this.addRequests(detail.requests, [], detail.reelIds);
+        } else if (fallbackIds.length) {
+          this.preloadRequisitions(fallbackIds, detail.reelIds);
+        } else if (fallbackCodes.length) {
+          this.preloadRequests(fallbackCodes, detail.reelIds);
         }
       },
       error: () => {
@@ -2574,7 +3149,9 @@ export class WarehouseExportDialogComponent
         this.notificationService.error(
           `Không tải được chi tiết phiên xuất chuyển kho #${sessionId}.`,
         );
-        if (fallbackCodes.length) {
+        if (fallbackIds.length) {
+          this.preloadRequisitions(fallbackIds);
+        } else if (fallbackCodes.length) {
           this.preloadRequests(fallbackCodes);
         }
       },
@@ -2630,30 +3207,143 @@ export class WarehouseExportDialogComponent
   }
 
   /**
-   * Xác nhận xuất xong: đủ SL mọi phiếu → phiên "hoàn thành", chưa đủ → "đang xuất".
-   * Không có phiên → bỏ qua.
+   * Xác nhận xuất xong. Đề nghị KHÔNG tự hoàn thành khi đủ SL: chỉ khi người dùng bấm Hoàn thành
+   * (closeAll) → đề nghị DONE + phiên "hoàn thành"; còn lại phiên "đang xuất". Chờ đổi xong trạng
+   * thái để danh sách tải lại thấy trạng thái mới. Lỗi chỉ cảnh báo (hàng đã xuất).
    */
-  private finishSessionStatus(): Observable<unknown> {
-    if (!this.hasSession || !this.session) {
+  private finishSessionStatus(closeAll: boolean): Observable<unknown> {
+    if (!this.hasSession) {
       return of(null);
     }
-    const full =
-      this.ws.requests.length > 0 &&
-      this.ws.requests.every((r) => this.isEnough(r));
-    const status = full
+    const status = closeAll
       ? TRANSFER_SESSION_STATUS.COMPLETED
       : TRANSFER_SESSION_STATUS.EXPORTING;
-    if (this.session.status === status) {
-      return of(null);
-    }
-    return this.updateSession({ status }).pipe(
-      catchError(() => {
-        this.notificationService.warning(
-          "Đã xuất kho nhưng chưa cập nhật được trạng thái phiên.",
-        );
-        return of(null);
+    const session$: Observable<unknown> =
+      !this.session || this.session.status === status
+        ? of(null)
+        : this.updateSession({ status }).pipe(
+            catchError(() => {
+              this.notificationService.warning(
+                "Đã xuất kho nhưng chưa cập nhật được trạng thái phiên.",
+              );
+              return of(null);
+            }),
+          );
+    return forkJoin([
+      session$,
+      this.reportPlanningScans(true),
+      closeAll ? this.markRequisitionsDone() : of(null),
+    ]);
+  }
+
+  /** Người dùng bấm Hoàn thành → đóng SAP (phiếu SAP) + DONE mọi phiếu của phiên */
+  private markRequisitionsDone(): Observable<unknown> {
+    return this.accountService.identity().pipe(
+      take(1),
+      switchMap(
+        (account): Observable<string[]> =>
+          this.exportService.completeRequisitions(
+            this.ws.requests,
+            account?.login ?? "unknown",
+          ),
+      ),
+      tap((errors) => {
+        if (errors.length) {
+          this.notificationService.error(
+            `Đã xuất kho nhưng chưa hoàn thành được đề nghị — ${errors.join("; ")}. Bấm Hoàn thành lại ở danh sách.`,
+          );
+        }
       }),
     );
+  }
+
+  /**
+   * Phiếu nguồn PLANNING: báo thùng đã scan (đã lưu vào phiên) sang Planning. Id cuộn lấy từ
+   * khuyến nghị của WO (/dnlnvl/full); thùng ngoài khuyến nghị không có id → không gửi.
+   * Lỗi không chặn xuất: lần scan sau / lúc Xác nhận xuất (final) gửi lại.
+   */
+  private reportPlanningScans(final = false): Observable<unknown> {
+    const targets = this.ws.boxes.flatMap((box) => {
+      const key = this.reelKey(box.reelId);
+      if (!box.sent || this.planningReported.has(key)) {
+        return [];
+      }
+      const id = this.transferLinkOf(box).materialRequisitionId;
+      const request = this.ws.requests.find(
+        (r) => r.source === "PLANNING" && r.requisitionId === id,
+      );
+      return request ? [{ key, reelId: box.reelId, wo: request.code }] : [];
+    });
+    if (!targets.length) {
+      return of(null);
+    }
+    targets.forEach((t) => this.planningReported.add(t.key));
+    return from(targets).pipe(
+      mergeMap(
+        (t) =>
+          this.plannedReelsOf(t.wo).pipe(
+            switchMap((reels): Observable<"ok" | "skip"> => {
+              const reel = reels.get(t.key);
+              if (!reel?.detailDetailId) {
+                return of("skip");
+              }
+              return reel.scannedBefore
+                ? of("ok")
+                : this.exportService
+                    .markPlanningReelScanned(reel.detailDetailId)
+                    .pipe(map(() => "ok" as const));
+            }),
+            // Gateway treo không được giữ màn xuất
+            timeout(PLANNING_REPORT_TIMEOUT_MS),
+            catchError(() => of("fail" as const)),
+            map((result) => ({ t, result })),
+          ),
+        SEND_CONCURRENCY,
+      ),
+      toArray(),
+      tap((results) => {
+        const reelsOf = (kind: string): string[] =>
+          results.filter((x) => x.result === kind).map((x) => x.t.reelId);
+        const brief = (ids: string[]): string =>
+          `${ids.slice(0, 5).join(", ")}${ids.length > 5 ? "…" : ""}`;
+        const skipped = reelsOf("skip");
+        const failed = reelsOf("fail");
+        failed.forEach((id) => this.planningReported.delete(this.reelKey(id)));
+        if (skipped.length) {
+          this.notificationService.info(
+            `${skipped.length} thùng không thuộc khuyến nghị của Planning, không gửi kết quả scan: ${brief(skipped)}.`,
+          );
+        }
+        if (failed.length) {
+          this.notificationService.warning(
+            `Chưa gửi được kết quả scan ${failed.length} thùng sang Planning: ${brief(failed)}` +
+              (final ? "." : " — sẽ gửi lại khi Xác nhận xuất."),
+          );
+        }
+      }),
+    );
+  }
+
+  /** Cuộn khuyến nghị của WO theo ReelID (tải 1 lần / WO) */
+  private plannedReelsOf(
+    wo: string,
+  ): Observable<Map<string, ExportPlannedReel>> {
+    let reels$ = this.planningReels.get(wo);
+    if (!reels$) {
+      reels$ = this.exportService.getPlanningRequest(wo).pipe(
+        map(
+          (r) =>
+            new Map(
+              (r?.items ?? [])
+                .flatMap((i) => i.reels ?? [])
+                .map((x) => [this.reelKey(x.reelId), x]),
+            ),
+        ),
+        shareReplay(1),
+      );
+      this.planningReels.set(wo, reels$);
+    }
+    return reels$;
   }
 
   /** Hủy phiên: xoá mềm (deletedAt / deletedBy) rồi đóng màn hình */
@@ -2874,37 +3564,65 @@ export class WarehouseExportDialogComponent
       ),
     ).subscribe((list: Array<ExportRequest | null>) => {
       this.isBusy = false;
-      const missing: string[] = [];
-      list.forEach((req, idx) => {
-        if (!req) {
-          missing.push(codes[idx]);
-          return;
-        }
-        if (!this.ws.requests.some((r) => r.code === req.code)) {
-          this.addLoadedRequest(req);
-        }
-      });
-      if (missing.length) {
-        this.notificationService.warning(
-          `Không tìm thấy ${this.codeNoun}: ${missing.join(", ")}.`,
-        );
-      }
-      this.restoreBoxes(reelIds);
-      this.focus(this.boxInput);
+      this.addRequests(
+        list.filter((req): req is ExportRequest => !!req),
+        codes.filter((_, idx) => !list[idx]),
+        reelIds,
+      );
     });
+  }
+
+  /** Xuất chuyển kho: nạp các phiếu theo id ở bảng chung (GET /material-requisitions/{id}/full) */
+  private preloadRequisitions(ids: number[], reelIds: string[] = []): void {
+    this.mainTab = this.lockedTab ?? "request";
+    this.isBusy = true;
+    forkJoin(
+      ids.map((id) =>
+        this.exportService
+          .getRequisitionRequest(id)
+          .pipe(catchError(() => of(null as ExportRequest | null))),
+      ),
+    ).subscribe((list: Array<ExportRequest | null>) => {
+      this.isBusy = false;
+      this.addRequests(
+        list.filter((req): req is ExportRequest => !!req),
+        ids.filter((_, idx) => !list[idx]).map(String),
+        reelIds,
+      );
+    });
+  }
+
+  /** Thêm các phiếu đã tải vào tab đang mở, báo mã không tìm thấy, dựng lại thùng đã scan */
+  private addRequests(
+    list: ExportRequest[],
+    missing: string[],
+    reelIds: string[],
+  ): void {
+    for (const req of list) {
+      if (!this.ws.requests.some((r) => this.reqKey(r) === this.reqKey(req))) {
+        this.addLoadedRequest(req);
+      }
+    }
+    if (missing.length) {
+      this.notificationService.warning(
+        `Không tìm thấy ${this.codeNoun}: ${missing.join(", ")}.`,
+      );
+    }
+    this.restoreBoxes(reelIds);
+    this.focus(this.boxInput);
   }
 
   /** Thêm 1 yêu cầu / WO đã tra vào tab đang mở (WO Planning: tra kho từng thùng) */
   private addLoadedRequest(req: ExportRequest): void {
     this.ws.requests = [...this.ws.requests, req];
-    this.ws.expanded.add(req.code);
+    this.ws.expanded.add(this.reqKey(req));
     this.recalcScanned();
     // Chọn theo chế độ đang mở (WO Planning có thể chưa có cuộn khuyến nghị nào)
     if (this.isPlanning) {
       // Không tra /inventory từng thùng khuyến nghị (SL Planning = SL tồn) — chỉ tra khi scan
       this.ensureAreaIndex();
     } else if (req.items.length) {
-      this.loadRequestSummaries([req.code]);
+      this.loadRequestSummaries([req]);
       // Xuất chuyển kho: vị trí mọi mã lấy từ 1 bảng chung (tải 1 lần / phiên)
       this.loadItemStocks(req.items.map((i) => i.materialCode));
       this.ensureWarehouseAreas();
@@ -3111,9 +3829,21 @@ export class WarehouseExportDialogComponent
    * Xác nhận xuất (Khuyến nghị Planning + Xuất chuyển kho): tra locationId các vị trí →
    * POST api/request (cùng API dialog cập nhật vật tư) cập nhật SL xuất + vị trí từng thùng đã scan.
    */
-  private submitInventoryUpdate(): void {
+  private submitInventoryUpdate(closeAll: boolean): void {
     // Bỏ thùng đã xuất ở lần trước (đang ở kho nhận) — tránh chuyển kho 2 lần
     const boxes = [...this.pendingExportBoxes];
+    if (!boxes.length && this.savedDeclareCount) {
+      // Chỉ có hàng khai báo SL (không có tồn kho để cập nhật vị trí) → chốt trạng thái phiên
+      this.isCompleting = true;
+      this.finishSessionStatus(closeAll).subscribe(() => {
+        this.isCompleting = false;
+        this.notificationService.success(
+          `Đã xác nhận xuất ${this.savedDeclareCount} thùng khai báo SL.`,
+        );
+        this.dialogRef.close(true);
+      });
+      return;
+    }
     if (!boxes.length) {
       this.notificationService.warning(
         "Các thùng đã scan đều đã xuất — scan thêm thùng để xuất tiếp.",
@@ -3186,7 +3916,7 @@ export class WarehouseExportDialogComponent
           this.notificationService.success(
             `Xuất kho thành công: đã cập nhật ${boxes.length} thùng.`,
           );
-          this.finishSessionStatus().subscribe(() => {
+          this.finishSessionStatus(closeAll).subscribe(() => {
             this.isCompleting = false;
             this.dialogRef.close(true);
           });
@@ -3203,8 +3933,8 @@ export class WarehouseExportDialogComponent
   }
 
   /** Lưu xuất kho của tab đang mở */
-  private submitComplete(): void {
-    this.submitInventoryUpdate();
+  private submitComplete(closeAll: boolean): void {
+    this.submitInventoryUpdate(closeAll);
   }
 
   /** Kho chuyển đến chung của mọi thùng đã scan (khác nhau → null) */
@@ -3699,12 +4429,15 @@ export class WarehouseExportDialogComponent
   }
 
   /**
-   * Xuất chuyển kho: phiếu (owtqDocEntry = mã yêu cầu) + dòng WTQ1 mà thùng được phân vào
+   * Xuất chuyển kho: phiếu + dòng vật tư (bảng chung) mà thùng được phân vào
    * (theo ws.allocation — lấp đầy phiếu thêm trước). Chưa phân bổ → phiếu đầu tiên có mã vật tư.
    */
   private transferLinkOf(box: ExportScannedBox): {
-    owtqDocEntry?: number;
+    materialRequisitionId?: number;
+    materialRequisitionItemId?: number;
     lineNum?: number;
+    /** Mã yêu cầu của phiếu */
+    requestCode?: string;
   } {
     let item: ExportRequestItem | undefined;
     for (const [i, boxes] of this.ws.allocation) {
@@ -3717,11 +4450,11 @@ export class WarehouseExportDialogComponent
     const request = item
       ? this.ws.requests.find((r) => r.items.includes(item!))
       : undefined;
-    const docEntry = Number(request?.code);
     return {
-      owtqDocEntry:
-        Number.isFinite(docEntry) && docEntry > 0 ? docEntry : undefined,
+      materialRequisitionId: request?.requisitionId,
+      materialRequisitionItemId: item?.requisitionItemId,
       lineNum: item?.lineNum,
+      requestCode: request?.code,
     };
   }
 
@@ -3765,9 +4498,21 @@ export class WarehouseExportDialogComponent
       for (const i of r.items) {
         i.scannedQty = 0;
       }
-      // Xuất chuyển kho, phiếu 1 vật tư: SL đã scan ở các phiên khác thuộc về vật tư đó
-      if (!this.isPlanning && r.items.length === 1) {
-        r.items[0].scannedQty = this.priorScans.get(r.code)?.qty ?? 0;
+      // Xuất chuyển kho: SL đã xuất ở các phiên khác — theo từng mã (có) hoặc phiếu 1 vật tư
+      const prior = this.isPlanning
+        ? undefined
+        : this.priorScans.get(this.reqKey(r));
+      if (prior?.items) {
+        // Cùng 1 mã ở nhiều dòng: dồn vào dòng đầu tiên của mã
+        const given = new Set<string>();
+        for (const i of r.items) {
+          if (!given.has(i.materialCode)) {
+            i.scannedQty = prior.items.get(i.materialCode)?.qty ?? 0;
+            given.add(i.materialCode);
+          }
+        }
+      } else if (prior && r.items.length === 1) {
+        r.items[0].scannedQty = prior.qty;
       }
     }
     const allocation = new Map<ExportRequestItem, ExportScannedBox[]>();
@@ -3808,6 +4553,17 @@ export class WarehouseExportDialogComponent
       if (target) {
         target.scannedQty += b.quantity;
         allocation.set(target, [...(allocation.get(target) ?? []), b]);
+      }
+    }
+    // Khai báo SL (hàng không có QR) tính như SL đã xuất của vật tư đó
+    if (!this.isPlanning) {
+      for (const d of this.declarations) {
+        const item = this.ws.requests
+          .find((r) => this.isDeclareOf(d, r))
+          ?.items.find((i) => i.materialCode === d.materialCode);
+        if (item) {
+          item.scannedQty += d.quantity;
+        }
       }
     }
     this.ws.allocation = allocation;
@@ -3964,7 +4720,7 @@ export class WarehouseExportDialogComponent
               onAccepted();
               if (saved.parentId != null || saved.childId != null) {
                 this.markSessionExporting();
-                this.loadRequestSummaries(this.ws.requests.map((r) => r.code));
+                this.loadRequestSummaries(this.ws.requests);
               }
               this.saveSplitInventory(box, out.newBox);
               this.notificationService.success(
@@ -4071,7 +4827,7 @@ export class WarehouseExportDialogComponent
 
   /**
    * Tách thành công trên PanaCIM → lưu lịch sử tách (POST /split-inventories), nghiệp vụ
-   * "Chuyển kho", businessSourceId = mã lệnh chuyển kho (owtqDocEntry). Lỗi chỉ cảnh báo.
+   * "Chuyển kho", businessSourceId = mã yêu cầu chuyển kho. Lỗi chỉ cảnh báo.
    */
   private saveSplitInventory(
     parent: ExportScannedBox,
@@ -4091,7 +4847,7 @@ export class WarehouseExportDialogComponent
             buildSplitInventoryPayload({
               sources: [child.inventoryRaw, parent.inventoryRaw],
               businessSourceId:
-                this.transferLinkOf(parent).owtqDocEntry ?? null,
+                Number(this.transferLinkOf(parent).requestCode) || null,
               businessType: SPLIT_BUSINESS_TYPE.transfer,
               reelId: split.reelId,
               parentReelId: parent.reelId,
@@ -4435,10 +5191,17 @@ export class WarehouseExportDialogComponent
 
   private focus(ref?: ElementRef<HTMLInputElement>): void {
     // Mobile chỉ có 1 ô scan → luôn focus về ô đó (trừ khi đang mở bottom sheet / tab Gửi)
+    // Desktop: chỉ ô của tab đang mở mới hiện → focus theo tab (tab Khai báo thì không giành focus)
+    const desktopRef =
+      this.scanTab === "declare"
+        ? undefined
+        : this.scanTab === "pallet"
+          ? this.palletInput
+          : this.boxInput;
     const target =
       this.isMobile && !this.sheet && this.mobileTab !== "send"
         ? (this.mobileScanInput ?? ref)
-        : ref;
+        : ref && desktopRef;
     setTimeout(() => target?.nativeElement.focus(), 0);
   }
 }

@@ -1,0 +1,354 @@
+@import "../mr-ui";
+
+/* Dialog gần full màn: khung cao 100% hộp dialog, bảng vật tư giãn lấp phần còn lại */
+:host {
+  height: 100%;
+}
+
+.cd-dlg {
+  height: 100%;
+  max-height: none;
+}
+
+.cd-close {
+  color: #fff !important;
+}
+
+.cd-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #f8fafc;
+  padding-top: 14px;
+  min-height: 0;
+}
+
+.cd-body > .mr-card {
+  flex: none;
+}
+
+.cd-body > .cd-items {
+  flex: 1;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+}
+
+.cd-mono {
+  font-family: Consolas, "Courier New", monospace;
+}
+
+.cd-span4 {
+  grid-column: 1 / -1;
+}
+
+.cd-approver {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 12px;
+  line-height: 1.4;
+  box-sizing: border-box;
+
+  &.none {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: $red;
+  }
+}
+
+.cd-items-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+
+  h4 {
+    margin: 0;
+  }
+}
+
+.cd-hint {
+  padding: 8px 12px;
+  border: 1px solid $border;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  color: $muted;
+  font-size: 12px;
+  background: #fff;
+}
+
+.cd-grid-wrap {
+  border: 1px solid $border;
+  flex: 1;
+  min-height: 200px;
+  overflow: auto;
+}
+
+.cd-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #f3f4f6;
+    text-align: left;
+    padding: 8px 10px;
+    font-weight: 600;
+    border: 1px solid $border;
+    white-space: nowrap;
+  }
+
+  td {
+    border: 1px solid $border;
+    padding: 0 10px;
+    height: 34px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  tr.err td {
+    background: #fef2f2;
+  }
+
+  tr.err .cd-idx {
+    background: #fecaca;
+    color: $red;
+    font-weight: 700;
+  }
+
+  tr.dup td {
+    background: #fff7ed;
+  }
+}
+
+.cd-in {
+  font-size: 10px;
+  font-weight: 600;
+  color: $blue;
+  background: #dbeafe;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: 4px;
+}
+
+.cd-w-idx {
+  width: 44px;
+}
+
+.cd-w-code {
+  width: 180px;
+}
+
+.cd-w-qty {
+  width: 130px;
+}
+
+.cd-w-pn {
+  width: 200px;
+}
+
+.cd-w-unit {
+  width: 70px;
+}
+
+.cd-w-num {
+  width: 140px;
+}
+
+.cd-w-x {
+  width: 40px;
+}
+
+.cd-idx {
+  text-align: center;
+  color: $muted;
+  background: #f9fafb;
+}
+
+td.cd-edit {
+  padding: 0;
+  background: #fff;
+}
+
+.cd-cell {
+  width: 100%;
+  height: 33px;
+  border: 0;
+  padding: 0 10px;
+  font: inherit;
+  background: transparent;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: 2px solid $blue;
+    outline-offset: -2px;
+    background: #fff;
+  }
+
+  &.low {
+    color: #b45309;
+    font-weight: 600;
+  }
+
+  &::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+  }
+}
+
+.cd-num {
+  text-align: right;
+}
+
+.cd-ro {
+  background: #f9fafb;
+  color: #374151;
+}
+
+.cd-red {
+  color: $red !important;
+}
+
+.cd-amber {
+  color: #b45309;
+}
+
+.cd-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffedd5;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 600;
+
+  &.red {
+    background: #fee2e2;
+    color: $red;
+  }
+}
+
+.cd-skel {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #e5e7eb, #f3f4f6, #e5e7eb);
+  background-size: 200% 100%;
+  animation: cd-shimmer 1s linear infinite;
+}
+
+@keyframes cd-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.cd-x {
+  padding: 0 !important;
+  text-align: center;
+}
+
+.cd-grid-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid $border;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  background: #fff;
+}
+
+.cd-total {
+  margin-left: 8px;
+}
+
+.cd-note {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+}
+
+.cd-block {
+  color: #b45309;
+  font-size: 12px;
+}
+
+.cd-scenario {
+  width: 230px;
+}
+
+.cd-part {
+  height: 28px;
+  min-width: 140px;
+  font-family: Consolas, "Courier New", monospace;
+}
+
+/* Khoá sửa phiếu SAP: fieldset không làm đổi bố cục */
+.cd-fs {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+/* Cụm nút lấy nguồn */
+.cd-src-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px solid $border;
+  border-radius: 8px;
+  background: #f8fafc;
+
+  .mr-btn.on {
+    box-shadow: inset 0 0 0 2px #14532d;
+  }
+}
+
+.cd-src-label {
+  color: $muted;
+  font-size: 12px;
+}
+
+.cd-sap-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  font-size: 12px;
+
+  .mr-input {
+    width: 180px;
+  }
+}
+
+.cd-sap-note {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12px;
+}

@@ -217,6 +217,15 @@ partner7:
         prepStmtCacheSize: 250
         prepStmtCacheSqlLimit: 2048
         useServerPrepStmts: true
+partner8:
+  enabled: true
+  # ScadaMappingInfo — Kiểm tra Barcode (ProductionOrderInfo / ScanHistory / UpdateHistory)
+  datasource:
+    type: com.zaxxer.hikari.HikariDataSource
+    url: jdbc:sqlserver://172.168.6.99:1433;database=ScadaMappingInfo;encrypt=true;trustServerCertificate=true;
+    username: SA
+    password: Led@R@ngDong
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
 
   jpa:
   liquibase:
@@ -283,7 +292,10 @@ application:
   sap:
     goods-receipt-po-url: http://192.168.68.3:8082/api/PostGoodsReceiptPO
     # Gửi SAP qua gateway (GRPO) — trống: từ chối gửi
-    gateway-goods-receipt-url: https://ral-imes-gateway.rangdong.com.vn:59008/po-sap/api/grpo
+    gateway-goods-receipt-url:
+      https://ral-imes-gateway.rangdong.com.vn:59008/po-sap/api/grpo
+      # Đóng phiếu yêu cầu chuyển kho khi hoàn thành đề nghị: POST {url}/{docEntry}
+    transfer-request-close-url: http://192.168.68.6:5500/api/inventory-transfer-request-close
     # Đăng nhập gateway lấy access_token (Bearer, hết hạn 30 phút — BE tự lấy lại)
     gateway-auth-url: https://ral-imes-gateway.rangdong.com.vn:59008/oauth/me?route=RD-MES-ERP-PO-Smart
     gateway-auth-username: gateway_auth

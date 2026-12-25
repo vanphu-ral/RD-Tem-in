@@ -1,0 +1,161 @@
+<div class="mr-page">
+  <div class="mr-head">
+    <button type="button" class="mr-back" (click)="back()" title="Quay lại">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <h2>Kịch bản người duyệt</h2>
+    <div class="mr-seg">
+      <button
+        type="button"
+        [class.on]="tab === 'scenario'"
+        (click)="tab = 'scenario'"
+      >
+        Theo kịch bản <span class="cnt">{{ scenarios.length }}</span>
+      </button>
+      <button
+        type="button"
+        [class.on]="tab === 'warehouse'"
+        (click)="tab = 'warehouse'"
+      >
+        Tra theo kho
+      </button>
+    </div>
+    <input
+      class="mr-input as-search"
+      [(ngModel)]="search"
+      [placeholder]="
+        tab === 'scenario'
+          ? 'Tìm kịch bản, kho, nhóm...'
+          : 'Tìm kho, kịch bản, mã NV...'
+      "
+    />
+    <span class="spacer"></span>
+    <button type="button" class="mr-btn" (click)="openGroups()">
+      <mat-icon>groups</mat-icon> Nhóm ký duyệt
+    </button>
+    <button type="button" class="mr-btn primary" (click)="edit()">
+      <mat-icon>add</mat-icon> Thêm kịch bản
+    </button>
+  </div>
+
+  <!-- Theo kịch bản -->
+  <div class="mr-table-wrap" *ngIf="tab === 'scenario'">
+    <table class="mr-table">
+      <thead>
+        <tr>
+          <th>Tên kịch bản</th>
+          <th>Kho áp dụng</th>
+          <th>Nhóm ký duyệt dùng</th>
+          <th>Cập nhật</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let s of filteredScenarios">
+          <td>
+            <button type="button" class="mr-link" (click)="edit(s)">
+              {{ s.name }}
+            </button>
+          </td>
+          <td>
+            <span class="mr-chip" *ngFor="let w of warehouseLabels(s)">{{
+              w
+            }}</span>
+            <span class="mr-muted as-role">{{ roleOf(s) }}</span>
+          </td>
+          <td>{{ groupNames(s) }}</td>
+          <td class="mr-muted">{{ s.updatedBy }} · {{ s.updatedAt }}</td>
+          <td>
+            <span
+              class="mr-status"
+              [class.active]="s.active"
+              [class.inactive]="!s.active"
+            >
+              {{ s.active ? "Đang dùng" : "Ngừng dùng" }}
+            </span>
+          </td>
+          <td class="as-actions">
+            <button
+              type="button"
+              class="mr-icon-btn"
+              title="Sửa"
+              (click)="edit(s)"
+            >
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button
+              type="button"
+              class="mr-icon-btn danger"
+              title="Xoá"
+              (click)="remove(s)"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="!filteredScenarios.length">
+          <td colspan="6" class="mr-empty">
+            {{
+              scenarios.length
+                ? "Không tìm thấy kịch bản phù hợp."
+                : "Chưa có kịch bản nào."
+            }}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Tra theo kho -->
+  <div class="mr-table-wrap" *ngIf="tab === 'warehouse'">
+    <table class="mr-table">
+      <thead>
+        <tr>
+          <th>Kho</th>
+          <th>Áp dụng khi là</th>
+          <th>Kịch bản</th>
+          <th>Nhóm ký → người được duyệt</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of lookupRows" [class.as-missing]="!r.scenario">
+          <td>
+            <b>{{ r.warehouse }}</b>
+          </td>
+          <td>{{ r.scenario ? roleLabel[r.role] : "—" }}</td>
+          <td>
+            <button
+              *ngIf="r.scenario"
+              type="button"
+              class="mr-link"
+              (click)="edit(r.scenario)"
+            >
+              {{ r.scenario.name }}
+            </button>
+            <span *ngIf="!r.scenario" class="as-red">Chưa có kịch bản</span>
+          </td>
+          <td>
+            <div
+              *ngFor="let g of r.groups; let i = index"
+              class="as-lookup-group"
+            >
+              <span class="as-order">{{ i + 1 }}</span>
+              <b>{{ g.name }}</b
+              >:
+              <span class="mr-muted">{{
+                g.users.join(", ") || "chưa chọn người"
+              }}</span>
+            </div>
+            <span *ngIf="!r.scenario" class="mr-muted"
+              >Đề nghị về kho này sẽ không gửi duyệt được</span
+            >
+          </td>
+        </tr>
+        <tr *ngIf="!lookupRows.length">
+          <td colspan="4" class="mr-empty">Không tìm thấy kết quả phù hợp.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

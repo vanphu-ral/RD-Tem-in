@@ -201,6 +201,8 @@ export interface SapOitmDto {
   itemName?: string;
   itmsGrpCod?: string;
   uPartNumber?: string | null;
+  /** ĐVT (OITM.BuyUnitMsr) */
+  buyUnitMsr?: string | null;
 }
 
 export interface WarehouseLocation {

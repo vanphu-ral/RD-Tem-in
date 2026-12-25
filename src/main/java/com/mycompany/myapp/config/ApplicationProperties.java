@@ -159,6 +159,10 @@ public class ApplicationProperties {
         private String goodsReceiptPoUrl =
             "http://192.168.68.3:8082/api/PostGoodsReceiptPO";
 
+        /** API đóng phiếu yêu cầu chuyển kho SAP: POST {url}/{docEntry} */
+        private String transferRequestCloseUrl =
+            "http://192.168.68.6:5500/api/inventory-transfer-request-close";
+
         /** URL gateway nhận gửi SAP theo đơn → PO → vật tư (GRPO); trống → từ chối gửi */
         private String gatewayGoodsReceiptUrl = "";
 
@@ -168,6 +172,14 @@ public class ApplicationProperties {
         private String gatewayAuthUsername = "";
 
         private String gatewayAuthPassword = "";
+
+        public String getTransferRequestCloseUrl() {
+            return transferRequestCloseUrl;
+        }
+
+        public void setTransferRequestCloseUrl(String transferRequestCloseUrl) {
+            this.transferRequestCloseUrl = transferRequestCloseUrl;
+        }
 
         public String getGatewayAuthUrl() {
             return gatewayAuthUrl;

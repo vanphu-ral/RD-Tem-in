@@ -30,6 +30,7 @@ const lenhSanXuatRoute: Routes = [
     resolve: {
       lenhSanXuat: LenhSanXuatRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {
@@ -38,6 +39,7 @@ const lenhSanXuatRoute: Routes = [
     resolve: {
       lenhSanXuat: LenhSanXuatRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
 ];

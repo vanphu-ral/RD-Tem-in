@@ -1,8 +1,17 @@
 <div class="wel">
   <div class="wel-toolbar">
+    <button
+      *ngIf="cartView"
+      type="button"
+      class="wel-back"
+      aria-label="Quay lại danh sách"
+      (click)="closeCart()"
+    >
+      <mat-icon>arrow_back</mat-icon>
+    </button>
     <h2>{{ config.title }}</h2>
     <!-- Tab: Tất cả phiếu (SAP) / Đang xử lý / Đã xuất (dữ liệu bên mình) -->
-    <div class="wel-tabs" *ngIf="showTabs">
+    <div class="wel-tabs" *ngIf="showTabs && !cartView">
       <button
         type="button"
         class="wel-tab"
@@ -32,10 +41,27 @@
         Đã xuất
       </button>
     </div>
-    <!-- Ô nhập mã + Enter; "Đã chọn N mã" ở cuối ô → dropdown các mã đã nhập / đã chọn -->
-    <div class="wel-search-box" *ngIf="tab === 'all'">
+    <!-- Lọc nhanh theo trạng thái phiếu — chung giá trị với ô lọc cột Trạng thái -->
+    <div class="wel-tabs" *ngIf="showRequestFilters && !cartView">
+      <button
+        type="button"
+        class="wel-tab"
+        *ngFor="let t of requestStatusTabs"
+        [class.active]="requestFilters.status === t.value"
+        (click)="selectStatus(t.value)"
+      >
+        {{ t.label }}
+      </button>
+    </div>
+    <!-- Ô nhập mã + Enter (Xuất kho khuyến nghị); "Đã chọn N mã" → dropdown các mã đã nhập / đã chọn.
+         Xuất chuyển kho: bỏ ô nhập mã — lọc bằng ô Mã đề nghị ở header -->
+    <div
+      class="wel-search-box"
+      *ngIf="tab === 'all' && !cartView && (!useCart || pickedCodes.length)"
+    >
       <div class="wel-search-wrap">
         <input
+          *ngIf="!useCart"
           class="wel-search"
           [(ngModel)]="search"
           (keydown.enter)="onSearchEnter()"
@@ -125,7 +151,9 @@
         </div>
       </div>
     </div>
+    <span class="wel-grow" *ngIf="useCart"></span>
     <button
+      *ngIf="!cartView"
       type="button"
       class="wel-refresh"
       [disabled]="isLoading"
@@ -136,7 +164,27 @@
       Làm mới
     </button>
     <button
-      *ngIf="tab !== 'processing'"
+      *ngIf="cartView"
+      type="button"
+      class="wel-refresh"
+      (click)="closeCart()"
+    >
+      Danh sách yêu cầu
+    </button>
+    <!-- Xuất chuyển kho: giỏ xuất (tích chọn = thêm vào giỏ) → tạo phiên + chi tiết xuất -->
+    <button
+      *ngIf="useCart"
+      type="button"
+      class="wel-detail-btn wel-cart-btn"
+      [disabled]="creatingSession || (cartView && !selectedCount)"
+      (click)="onCartButton()"
+    >
+      <mat-icon>shopping_cart</mat-icon>
+      {{ creatingSession ? "Đang tạo phiên..." : "Thực hiện xuất" }}
+      <span class="wel-badge" *ngIf="selectedCount">{{ selectedCount }}</span>
+    </button>
+    <button
+      *ngIf="!useCart && tab !== 'processing'"
       type="button"
       class="wel-detail-btn"
       [disabled]="creatingSession"
@@ -163,12 +211,13 @@
               color="primary"
               [checked]="allPageSelected"
               [indeterminate]="somePageSelected"
-              [disabled]="!dataSource.data.length"
+              [disabled]="!selectableRows.length"
               (change)="toggleAllPage($event.checked)"
             ></mat-checkbox>
           </th>
           <td mat-cell *matCellDef="let row" class="col-select">
             <mat-checkbox
+              *ngIf="!isDone(row)"
               color="primary"
               [checked]="isSelected(row)"
               (change)="toggleRow(row, $event.checked)"
@@ -288,8 +337,43 @@
           <td mat-cell *matCellDef="let row">{{ row.requestDate }}</td>
         </ng-container>
 
+        <ng-container matColumnDef="approver">
+          <th mat-header-cell *matHeaderCellDef>
+            <div class="wel-th">
+              <span mat-sort-header>Người phê duyệt</span>
+              <input
+                *ngIf="showRequestFilters"
+                class="wel-th-filter"
+                [(ngModel)]="requestFilters.approver"
+                (ngModelChange)="onRequestFilterChange()"
+                (click)="$event.stopPropagation()"
+                (keydown)="$event.stopPropagation()"
+                placeholder="Người duyệt..."
+                autocomplete="off"
+              />
+            </div>
+          </th>
+          <td mat-cell *matCellDef="let row">{{ row.approver || "—" }}</td>
+        </ng-container>
+
         <ng-container matColumnDef="status">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Trạng thái</th>
+          <th mat-header-cell *matHeaderCellDef>
+            <div class="wel-th">
+              <span mat-sort-header>Trạng thái</span>
+              <select
+                *ngIf="showRequestFilters"
+                class="wel-th-filter"
+                [(ngModel)]="requestFilters.status"
+                (ngModelChange)="onRequestFilterChange()"
+                (click)="$event.stopPropagation()"
+                (keydown)="$event.stopPropagation()"
+              >
+                <option *ngFor="let t of requestStatusTabs" [value]="t.value">
+                  {{ t.value ? t.label : "Tất cả" }}
+                </option>
+              </select>
+            </div>
+          </th>
           <td mat-cell *matCellDef="let row">
             <span class="wel-status" [ngClass]="statusClass(row.status)">{{
               row.status
@@ -352,11 +436,62 @@
                     ' thùng'
               "
             >
-              <div class="wel-track">
-                <span [style.width.%]="row.progress"></span>
+              <div
+                class="wel-progress-qty"
+                *ngIf="row.scannedQty !== undefined"
+              >
+                <span
+                  ><b>{{ row.scannedQty | number }}</b> /
+                  {{ row.requiredQty | number }}</span
+                >
+                <span class="wel-pct">{{ row.progress }}%</span>
               </div>
-              <span class="wel-pct">{{ row.progress }}%</span>
+              <div class="wel-progress-bar">
+                <div class="wel-track" [class.full]="row.progress >= 100">
+                  <span [style.width.%]="row.progress"></span>
+                </div>
+                <span class="wel-pct" *ngIf="row.scannedQty === undefined"
+                  >{{ row.progress }}%</span
+                >
+              </div>
+              <div class="wel-progress-sub" *ngIf="row.scannedBoxes">
+                {{ row.scannedBoxes | number }} thùng đã xuất
+              </div>
             </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="source">
+          <th mat-header-cell *matHeaderCellDef>
+            <div class="wel-th">
+              <span>Nguồn tạo</span>
+              <select
+                *ngIf="showRequestFilters && config.sources?.length !== 1"
+                class="wel-th-filter"
+                [(ngModel)]="requestFilters.source"
+                (ngModelChange)="onRequestFilterChange()"
+                (click)="$event.stopPropagation()"
+                (keydown)="$event.stopPropagation()"
+              >
+                <option value="">Tất cả</option>
+                <option value="SAP">ERP / SAP</option>
+                <option value="WMS">Tem-in</option>
+              </select>
+            </div>
+          </th>
+          <td mat-cell *matCellDef="let row">
+            <span
+              class="wel-source"
+              [class.temin]="row.source === 'TEMIN'"
+              [class.planning]="row.source === 'PLANNING'"
+              >{{
+                row.source === "TEMIN"
+                  ? "Tem-in"
+                  : row.source === "PLANNING"
+                    ? "Planning"
+                    : "ERP / SAP"
+              }}</span
+            >
           </td>
         </ng-container>
 
@@ -376,6 +511,7 @@
           </th>
           <td mat-cell *matCellDef="let row">
             <button
+              *ngIf="!isDone(row)"
               type="button"
               class="wel-view"
               matTooltip="Chi tiết xuất"
@@ -384,6 +520,28 @@
             >
               <mat-icon>visibility</mat-icon>
             </button>
+            <button
+              *ngIf="useCart"
+              type="button"
+              class="wel-view"
+              matTooltip="Tổng hợp phiếu / lịch sử các phiên"
+              (click)="openSummary(row)"
+            >
+              <mat-icon>summarize</mat-icon>
+            </button>
+            <ng-container *jhiNotViewOnly>
+              <button
+                *ngIf="canComplete(row)"
+                type="button"
+                class="wel-view"
+                matTooltip="Hoàn thành đề nghị"
+                aria-label="Hoàn thành đề nghị"
+                [disabled]="completingIds.has(row.requisitionId!)"
+                (click)="completeRequest(row)"
+              >
+                <mat-icon>task_alt</mat-icon>
+              </button>
+            </ng-container>
           </td>
         </ng-container>
 
@@ -586,6 +744,7 @@
         >
           <div class="wcard-head">
             <mat-checkbox
+              *ngIf="!isDone(row)"
               color="primary"
               [checked]="isSelected(row)"
               (change)="toggleRow(row, $event.checked)"
@@ -601,6 +760,7 @@
               >{{ row.status }}</span
             >
             <button
+              *ngIf="!isDone(row)"
               type="button"
               class="wel-view"
               aria-label="Chi tiết xuất"
@@ -609,6 +769,28 @@
             >
               <mat-icon>visibility</mat-icon>
             </button>
+            <button
+              *ngIf="useCart"
+              type="button"
+              class="wel-view"
+              aria-label="Tổng hợp nhanh"
+              (click)="openSummary(row)"
+            >
+              <mat-icon>summarize</mat-icon>
+            </button>
+            <ng-container *jhiNotViewOnly>
+              <button
+                *ngIf="canComplete(row)"
+                type="button"
+                class="wel-view"
+                matTooltip="Hoàn thành đề nghị"
+                aria-label="Hoàn thành đề nghị"
+                [disabled]="completingIds.has(row.requisitionId!)"
+                (click)="completeRequest(row)"
+              >
+                <mat-icon>task_alt</mat-icon>
+              </button>
+            </ng-container>
           </div>
 
           <div class="wcard-route">
@@ -727,7 +909,7 @@
 
     <!-- Phân trang chỉ khi chưa lọc theo chip -->
     <mat-paginator
-      *ngIf="!isChipFiltered"
+      *ngIf="!isChipFiltered && !cartView"
       [length]="total"
       [pageIndex]="pageIndex"
       [pageSize]="pageSize"

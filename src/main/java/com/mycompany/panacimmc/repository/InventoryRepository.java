@@ -2,6 +2,8 @@ package com.mycompany.panacimmc.repository;
 
 import com.mycompany.panacimmc.domain.Inventory;
 import com.mycompany.panacimmc.domain.InventoryResponse;
+import com.mycompany.panacimmc.domain.PartAreaStockRaw;
+import com.mycompany.panacimmc.domain.PartStockRaw;
 import com.mycompany.panacimmc.domain.WarehouseAreaInventoryItemRawResponse;
 import com.mycompany.panacimmc.domain.WarehouseAreaItemSummaryResponse;
 import com.mycompany.panacimmc.domain.WarehouseAreaLocationRawResponse;
@@ -1015,6 +1017,39 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
         nativeQuery = true
     )
     List<WarehouseAreaItemSummaryResponse> getWarehouseSummaryByAreaAndItem();
+
+    /** Tồn (trạng thái 3, 6, 19) theo part number chính xác + Area_Name — dùng cho đề nghị lĩnh. */
+    @Query(
+        value = "SELECT a.Inventory_PartNumber AS partNumber\n" +
+        "    ,ar.Area_Name AS areaCode\n" +
+        "    ,CAST(SUM(a.Inventory_Quantity) AS FLOAT) AS quantity\n" +
+        "FROM Inventory a\n" +
+        "INNER JOIN Location b ON a.Inventory_LocationId = b.Location_Id\n" +
+        "INNER JOIN Area ar ON ar.Area_Id = b.Location_AreaId\n" +
+        "WHERE a.Inventory_Status IN (3, 6, 19) AND a.Inventory_Quantity > 0\n" +
+        "  AND a.Inventory_PartNumber IN (:partNumbers)\n" +
+        "  AND ar.Area_Name IN (:areaCodes)\n" +
+        "GROUP BY a.Inventory_PartNumber, ar.Area_Name",
+        nativeQuery = true
+    )
+    List<PartAreaStockRaw> getStockByPartsAndAreas(
+        @Param("partNumbers") List<String> partNumbers,
+        @Param("areaCodes") List<String> areaCodes
+    );
+
+    /** Tổng tồn (trạng thái 3, 6, 19) theo part number ở mọi vị trí — kể cả vị trí không gắn area. */
+    @Query(
+        value = "SELECT a.Inventory_PartNumber AS partNumber\n" +
+        "    ,CAST(SUM(a.Inventory_Quantity) AS FLOAT) AS quantity\n" +
+        "FROM Inventory a\n" +
+        "WHERE a.Inventory_Status IN (3, 6, 19) AND a.Inventory_Quantity > 0\n" +
+        "  AND a.Inventory_PartNumber IN (:partNumbers)\n" +
+        "GROUP BY a.Inventory_PartNumber",
+        nativeQuery = true
+    )
+    List<PartStockRaw> getTotalStockByParts(
+        @Param("partNumbers") List<String> partNumbers
+    );
 
     @Query(
         value = "SELECT \n" +
