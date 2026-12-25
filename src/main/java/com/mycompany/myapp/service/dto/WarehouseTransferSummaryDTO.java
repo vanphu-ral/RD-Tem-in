@@ -5,28 +5,41 @@ import java.util.Objects;
 
 public class WarehouseTransferSummaryDTO implements Serializable {
 
-    private Long owtqDocEntry;
+    /** Ma phieu de nghi linh (material_requisition.request_code). */
+    private String requestCode;
+    /** Nguon cua phieu (material_requisition.source). */
+    private String source;
     private long numberOfRecord;
     private long totalQuantity;
 
     public WarehouseTransferSummaryDTO() {}
 
     public WarehouseTransferSummaryDTO(
-        Long owtqDocEntry,
+        String requestCode,
+        String source,
         long numberOfRecord,
         long totalQuantity
     ) {
-        this.owtqDocEntry = owtqDocEntry;
+        this.requestCode = requestCode;
+        this.source = source;
         this.numberOfRecord = numberOfRecord;
         this.totalQuantity = totalQuantity;
     }
 
-    public Long getOwtqDocEntry() {
-        return owtqDocEntry;
+    public String getRequestCode() {
+        return requestCode;
     }
 
-    public void setOwtqDocEntry(Long owtqDocEntry) {
-        this.owtqDocEntry = owtqDocEntry;
+    public void setRequestCode(String requestCode) {
+        this.requestCode = requestCode;
+    }
+
+    public String getSource() {
+        return source;
+    }
+
+    public void setSource(String source) {
+        this.source = source;
     }
 
     public long getNumberOfRecord() {
@@ -53,21 +66,25 @@ public class WarehouseTransferSummaryDTO implements Serializable {
         return (
             numberOfRecord == that.numberOfRecord &&
             totalQuantity == that.totalQuantity &&
-            Objects.equals(owtqDocEntry, that.owtqDocEntry)
+            Objects.equals(requestCode, that.requestCode) &&
+            Objects.equals(source, that.source)
         );
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(owtqDocEntry, numberOfRecord, totalQuantity);
+        return Objects.hash(requestCode, source, numberOfRecord, totalQuantity);
     }
 
     @Override
     public String toString() {
         return (
             "WarehouseTransferSummaryDTO{" +
-            "owtqDocEntry=" +
-            owtqDocEntry +
+            "requestCode='" +
+            requestCode +
+            "', source='" +
+            source +
+            "'" +
             ", numberOfRecord=" +
             numberOfRecord +
             ", totalQuantity=" +

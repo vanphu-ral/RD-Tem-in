@@ -166,8 +166,13 @@ public class WarehouseTransferDetail implements Serializable {
     @JsonIgnoreProperties(value = { "details" }, allowSetters = true)
     private WarehouseTransferSession warehouseTransferSession;
 
-    @Column(name = "owtq_doc_entry")
-    private Long owtqDocEntry;
+    /** Dong vat tu cua phieu de nghi linh ma reel nay duoc xuat cho. */
+    @Column(name = "material_requisition_item_id")
+    private Long materialRequisitionItemId;
+
+    /** Phieu de nghi linh chua dong vat tu tren. */
+    @Column(name = "material_requisition_id")
+    private Long materialRequisitionId;
 
     // jhipster-needle-entity-add-field - JHipster will add fields here
 
@@ -684,17 +689,34 @@ public class WarehouseTransferDetail implements Serializable {
         return this;
     }
 
-    public Long getOwtqDocEntry() {
-        return this.owtqDocEntry;
+    public Long getMaterialRequisitionItemId() {
+        return this.materialRequisitionItemId;
     }
 
-    public WarehouseTransferDetail owtqDocEntry(Long owtqDocEntry) {
-        this.setOwtqDocEntry(owtqDocEntry);
+    public WarehouseTransferDetail materialRequisitionItemId(
+        Long materialRequisitionItemId
+    ) {
+        this.setMaterialRequisitionItemId(materialRequisitionItemId);
         return this;
     }
 
-    public void setOwtqDocEntry(Long owtqDocEntry) {
-        this.owtqDocEntry = owtqDocEntry;
+    public void setMaterialRequisitionItemId(Long materialRequisitionItemId) {
+        this.materialRequisitionItemId = materialRequisitionItemId;
+    }
+
+    public Long getMaterialRequisitionId() {
+        return this.materialRequisitionId;
+    }
+
+    public WarehouseTransferDetail materialRequisitionId(
+        Long materialRequisitionId
+    ) {
+        this.setMaterialRequisitionId(materialRequisitionId);
+        return this;
+    }
+
+    public void setMaterialRequisitionId(Long materialRequisitionId) {
+        this.materialRequisitionId = materialRequisitionId;
     }
 
     // jhipster-needle-entity-add-getters-setters - JHipster will add getters and setters here
@@ -761,6 +783,8 @@ public class WarehouseTransferDetail implements Serializable {
             ", updatedAt='" + getUpdatedAt() + "'" +
             ", panaSendStatus='" + getPanaSendStatus() + "'" +
             ", sapSendStatus='" + getSapSendStatus() + "'" +
+            ", materialRequisitionItemId=" + getMaterialRequisitionItemId() +
+            ", materialRequisitionId=" + getMaterialRequisitionId() +
             "}";
     }
 }

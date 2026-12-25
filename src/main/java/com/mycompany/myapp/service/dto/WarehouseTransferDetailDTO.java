@@ -118,7 +118,9 @@ public class WarehouseTransferDetailDTO implements Serializable {
 
     private Boolean sapSendStatus;
 
-    private Long owtqDocEntry;
+    private Long materialRequisitionItemId;
+
+    private Long materialRequisitionId;
 
     private Long warehouseTransferSessionId;
 
@@ -428,12 +430,20 @@ public class WarehouseTransferDetailDTO implements Serializable {
         this.sapSendStatus = sapSendStatus;
     }
 
-    public Long getOwtqDocEntry() {
-        return owtqDocEntry;
+    public Long getMaterialRequisitionItemId() {
+        return materialRequisitionItemId;
     }
 
-    public void setOwtqDocEntry(Long owtqDocEntry) {
-        this.owtqDocEntry = owtqDocEntry;
+    public void setMaterialRequisitionItemId(Long materialRequisitionItemId) {
+        this.materialRequisitionItemId = materialRequisitionItemId;
+    }
+
+    public Long getMaterialRequisitionId() {
+        return materialRequisitionId;
+    }
+
+    public void setMaterialRequisitionId(Long materialRequisitionId) {
+        this.materialRequisitionId = materialRequisitionId;
     }
 
     public Long getWarehouseTransferSessionId() {
@@ -528,6 +538,8 @@ public class WarehouseTransferDetailDTO implements Serializable {
             ", updatedAt='" + getUpdatedAt() + "'" +
             ", panaSendStatus='" + getPanaSendStatus() + "'" +
             ", sapSendStatus='" + getSapSendStatus() + "'" +
+            ", materialRequisitionItemId=" + getMaterialRequisitionItemId() +
+            ", materialRequisitionId=" + getMaterialRequisitionId() +
             ", warehouseTransferSession=" + getWarehouseTransferSession() +
             "}";
     }

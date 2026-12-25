@@ -1,5 +1,7 @@
 package com.mycompany.myapp.service.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.Objects;
@@ -34,7 +36,17 @@ public class WarehouseTransferSessionDTO implements Serializable {
     @Size(max = 50)
     private String deletedBy;
 
+    /** Chi con dung khi tao phien theo phieu OWTQ; cac API GET khong tra ve. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private java.util.List<Long> owtqList;
+
+    /** Cac phieu de nghi linh cua phien (bang whts_mr). Khi cap nhat, null = giu nguyen. */
+    private java.util.List<Long> materialRequisitionIds;
+
+    /** Thong tin dau phieu cua cac phieu tren, chi tra ve o API danh sach phien. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private java.util.List<MaterialRequisitionDTO> materialRequisitions;
 
     public Long getId() {
         return id;
@@ -114,6 +126,26 @@ public class WarehouseTransferSessionDTO implements Serializable {
 
     public void setOwtqList(java.util.List<Long> owtqList) {
         this.owtqList = owtqList;
+    }
+
+    public java.util.List<Long> getMaterialRequisitionIds() {
+        return materialRequisitionIds;
+    }
+
+    public void setMaterialRequisitionIds(
+        java.util.List<Long> materialRequisitionIds
+    ) {
+        this.materialRequisitionIds = materialRequisitionIds;
+    }
+
+    public java.util.List<MaterialRequisitionDTO> getMaterialRequisitions() {
+        return materialRequisitions;
+    }
+
+    public void setMaterialRequisitions(
+        java.util.List<MaterialRequisitionDTO> materialRequisitions
+    ) {
+        this.materialRequisitions = materialRequisitions;
     }
 
     @Override

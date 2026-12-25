@@ -7,7 +7,8 @@ import java.util.Objects;
 public class WarehouseTransferSessionDetailDTO implements Serializable {
 
     private WarehouseTransferSessionDTO session;
-    private List<OwtqWarehouseTransferSessionDTO> owtqSessions;
+    /** Cac phieu de nghi linh cua phien kem dong vat tu. */
+    private List<MaterialRequisitionFullDTO> materialRequisitions;
     private List<WarehouseTransferDetailDTO> details;
     private List<ScannedPalletDTO> scannedPallets;
 
@@ -19,14 +20,14 @@ public class WarehouseTransferSessionDetailDTO implements Serializable {
         this.session = session;
     }
 
-    public List<OwtqWarehouseTransferSessionDTO> getOwtqSessions() {
-        return owtqSessions;
+    public List<MaterialRequisitionFullDTO> getMaterialRequisitions() {
+        return materialRequisitions;
     }
 
-    public void setOwtqSessions(
-        List<OwtqWarehouseTransferSessionDTO> owtqSessions
+    public void setMaterialRequisitions(
+        List<MaterialRequisitionFullDTO> materialRequisitions
     ) {
-        this.owtqSessions = owtqSessions;
+        this.materialRequisitions = materialRequisitions;
     }
 
     public List<WarehouseTransferDetailDTO> getDetails() {

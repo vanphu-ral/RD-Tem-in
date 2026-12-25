@@ -61,5 +61,13 @@ public interface WarehouseTransferDetailService {
      */
     void delete(Long id);
 
-    WarehouseTransferSummaryDTO getSummaryByOwtqDocEntry(Long owtqDocEntry);
+    /**
+     * So reel va tong so luong da xuat cua mot phieu de nghi linh (gop moi phien).
+     *
+     * @param requestCode ma phieu (material_requisition.request_code).
+     * @return empty neu khong co phieu mang ma nay.
+     */
+    Optional<WarehouseTransferSummaryDTO> getSummaryByRequestCode(
+        String requestCode
+    );
 }

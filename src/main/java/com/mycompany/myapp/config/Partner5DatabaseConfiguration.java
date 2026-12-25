@@ -60,6 +60,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
                 .MaterialRequisitionItemRepository.class,
             com.mycompany.myapp.repository
                 .MaterialRequisitionDetailRepository.class,
+            com.mycompany.myapp.repository.WhtsMrRepository.class,
         }
     )
 )

@@ -19,5 +19,7 @@ public interface MaterialRequisitionRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<MaterialRequisition> findOneForUpdateById(Long id);
 
+    Optional<MaterialRequisition> findByRequestCode(String requestCode);
+
     boolean existsByRequestCodeAndIdNot(String requestCode, Long id);
 }

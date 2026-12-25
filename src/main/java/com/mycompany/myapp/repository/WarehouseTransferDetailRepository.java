@@ -20,12 +20,19 @@ public interface WarehouseTransferDetailRepository
         Long sessionId
     );
 
-    long countByOwtqDocEntry(Long owtqDocEntry);
+    long countByMaterialRequisitionId(Long materialRequisitionId);
 
     @Query(
-        "SELECT SUM(w.initialQuantity) FROM WarehouseTransferDetail w WHERE w.owtqDocEntry = :owtqDocEntry"
+        "SELECT SUM(w.initialQuantity) FROM WarehouseTransferDetail w WHERE w.materialRequisitionId = :materialRequisitionId"
     )
-    Long sumInitialQuantityByOwtqDocEntry(
-        @Param("owtqDocEntry") Long owtqDocEntry
+    Long sumInitialQuantityByMaterialRequisitionId(
+        @Param("materialRequisitionId") Long materialRequisitionId
+    );
+
+    boolean existsByMaterialRequisitionItemIdIn(Collection<Long> itemIds);
+
+    boolean existsByWarehouseTransferSession_IdAndMaterialRequisitionIdIn(
+        Long sessionId,
+        Collection<Long> materialRequisitionIds
     );
 }

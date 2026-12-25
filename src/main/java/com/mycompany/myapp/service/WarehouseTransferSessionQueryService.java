@@ -2,11 +2,18 @@ package com.mycompany.myapp.service;
 
 import com.mycompany.myapp.domain.*; // for static metamodels
 import com.mycompany.myapp.domain.WarehouseTransferSession;
-import com.mycompany.myapp.repository.OwtqWarehouseTransferSessionRepository;
+import com.mycompany.myapp.repository.MaterialRequisitionRepository;
 import com.mycompany.myapp.repository.WarehouseTransferSessionRepository;
+import com.mycompany.myapp.repository.WhtsMrRepository;
 import com.mycompany.myapp.service.criteria.WarehouseTransferSessionCriteria;
+import com.mycompany.myapp.service.dto.MaterialRequisitionDTO;
 import com.mycompany.myapp.service.dto.WarehouseTransferSessionDTO;
+import com.mycompany.myapp.service.mapper.MaterialRequisitionMapper;
 import com.mycompany.myapp.service.mapper.WarehouseTransferSessionMapper;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import javax.persistence.criteria.JoinType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,7 +31,7 @@ import tech.jhipster.service.QueryService;
  * It returns a {@link Page} of {@link WarehouseTransferSessionDTO} which fulfills the criteria.
  */
 @Service
-@Transactional(readOnly = true)
+@Transactional(value = "partner5TransactionManager", readOnly = true)
 public class WarehouseTransferSessionQueryService
     extends QueryService<WarehouseTransferSession> {
 
@@ -34,19 +41,26 @@ public class WarehouseTransferSessionQueryService
 
     private final WarehouseTransferSessionRepository warehouseTransferSessionRepository;
 
-    private final OwtqWarehouseTransferSessionRepository owtqWarehouseTransferSessionRepository;
+    private final MaterialRequisitionRepository materialRequisitionRepository;
+
+    private final MaterialRequisitionMapper materialRequisitionMapper;
+
+    private final WhtsMrRepository whtsMrRepository;
 
     private final WarehouseTransferSessionMapper warehouseTransferSessionMapper;
 
     public WarehouseTransferSessionQueryService(
         WarehouseTransferSessionRepository warehouseTransferSessionRepository,
-        OwtqWarehouseTransferSessionRepository owtqWarehouseTransferSessionRepository,
+        MaterialRequisitionRepository materialRequisitionRepository,
+        MaterialRequisitionMapper materialRequisitionMapper,
+        WhtsMrRepository whtsMrRepository,
         WarehouseTransferSessionMapper warehouseTransferSessionMapper
     ) {
         this.warehouseTransferSessionRepository =
             warehouseTransferSessionRepository;
-        this.owtqWarehouseTransferSessionRepository =
-            owtqWarehouseTransferSessionRepository;
+        this.materialRequisitionRepository = materialRequisitionRepository;
+        this.materialRequisitionMapper = materialRequisitionMapper;
+        this.whtsMrRepository = whtsMrRepository;
         this.warehouseTransferSessionMapper = warehouseTransferSessionMapper;
     }
 
@@ -56,7 +70,7 @@ public class WarehouseTransferSessionQueryService
      * @param page The page, which should be returned.
      * @return the matching entities.
      */
-    @Transactional(readOnly = true)
+    @Transactional(value = "partner5TransactionManager", readOnly = true)
     public Page<WarehouseTransferSessionDTO> findByCriteria(
         WarehouseTransferSessionCriteria criteria,
         Pageable page
@@ -64,20 +78,58 @@ public class WarehouseTransferSessionQueryService
         log.debug("find by criteria : {}, page: {}", criteria, page);
         final Specification<WarehouseTransferSession> specification =
             createSpecification(criteria);
-        return warehouseTransferSessionRepository
-            .findAll(specification, page)
-            .map(session -> {
-                WarehouseTransferSessionDTO dto =
-                    warehouseTransferSessionMapper.toDto(session);
-                java.util.List<Long> owtqList =
-                    owtqWarehouseTransferSessionRepository
-                        .findByWarehouseTransferSession_Id(session.getId())
+        final Page<WarehouseTransferSession> sessions =
+            warehouseTransferSessionRepository.findAll(specification, page);
+
+        // Lay phieu cua ca trang trong hai cau truy van
+        final Map<Long, List<Long>> requisitionIdsBySession = whtsMrRepository
+            .findByWarehouseTransferSessionIdInOrderByIdAsc(
+                sessions
+                    .stream()
+                    .map(WarehouseTransferSession::getId)
+                    .collect(Collectors.toList())
+            )
+            .stream()
+            .collect(
+                Collectors.groupingBy(
+                    WhtsMr::getWarehouseTransferSessionId,
+                    Collectors.mapping(
+                        WhtsMr::getMaterialRequisitionId,
+                        Collectors.toList()
+                    )
+                )
+            );
+        final Map<Long, MaterialRequisitionDTO> requisitions =
+            materialRequisitionRepository
+                .findAllById(
+                    requisitionIdsBySession
+                        .values()
                         .stream()
-                        .map(OwtqWarehouseTransferSession::getOwtqDocEntry)
-                        .collect(java.util.stream.Collectors.toList());
-                dto.setOwtqList(owtqList);
-                return dto;
-            });
+                        .flatMap(List::stream)
+                        .collect(Collectors.toSet())
+                )
+                .stream()
+                .map(materialRequisitionMapper::toDto)
+                .collect(
+                    Collectors.toMap(
+                        MaterialRequisitionDTO::getId,
+                        Function.identity()
+                    )
+                );
+
+        return sessions.map(session -> {
+            WarehouseTransferSessionDTO dto =
+                warehouseTransferSessionMapper.toDto(session);
+            List<Long> ids = requisitionIdsBySession.getOrDefault(
+                session.getId(),
+                List.of()
+            );
+            dto.setMaterialRequisitionIds(ids);
+            dto.setMaterialRequisitions(
+                ids.stream().map(requisitions::get).collect(Collectors.toList())
+            );
+            return dto;
+        });
     }
 
     /**
@@ -85,7 +137,7 @@ public class WarehouseTransferSessionQueryService
      * @param criteria The object which holds all the filters, which the entities should match.
      * @return the number of matching entities.
      */
-    @Transactional(readOnly = true)
+    @Transactional(value = "partner5TransactionManager", readOnly = true)
     public long countByCriteria(WarehouseTransferSessionCriteria criteria) {
         log.debug("count by criteria : {}", criteria);
         final Specification<WarehouseTransferSession> specification =

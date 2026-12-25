@@ -270,25 +270,24 @@ public class WarehouseTransferDetailResource {
     }
 
     /**
-     * {@code GET  /warehouse-transfer-details/summary/:owtqDocEntry} : Get summary for a specific owtqDocEntry.
+     * {@code GET  /warehouse-transfer-details/summary/:requestCode} : Get summary for a material requisition.
      *
-     * @param owtqDocEntry the owtqDocEntry to retrieve summary for.
-     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the warehouseTransferSummaryDTO.
+     * @param requestCode the request code (material_requisition.request_code) to retrieve summary for.
+     * @return the {@link ResponseEntity} with status {@code 200 (OK)} and with body the warehouseTransferSummaryDTO,
+     * or with status {@code 404 (Not Found)} if no requisition has this request code.
      */
-    @GetMapping("/summary/{owtqDocEntry}")
+    @GetMapping("/summary/{requestCode}")
     public ResponseEntity<
         WarehouseTransferSummaryDTO
     > getWarehouseTransferSummary(
-        @PathVariable("owtqDocEntry") Long owtqDocEntry
+        @PathVariable("requestCode") String requestCode
     ) {
         log.debug(
             "REST request to get WarehouseTransfer summary : {}",
-            owtqDocEntry
+            requestCode
         );
-        WarehouseTransferSummaryDTO result =
-            warehouseTransferDetailService.getSummaryByOwtqDocEntry(
-                owtqDocEntry
-            );
-        return ResponseEntity.ok().body(result);
+        return ResponseUtil.wrapOrNotFound(
+            warehouseTransferDetailService.getSummaryByRequestCode(requestCode)
+        );
     }
 }

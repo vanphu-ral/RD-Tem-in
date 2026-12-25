@@ -10,9 +10,9 @@ import static org.mockito.Mockito.when;
 
 import com.mycompany.myapp.domain.MaterialRequisition;
 import com.mycompany.myapp.domain.MaterialRequisitionItem;
-import com.mycompany.myapp.repository.MaterialRequisitionDetailRepository;
 import com.mycompany.myapp.repository.MaterialRequisitionItemRepository;
 import com.mycompany.myapp.repository.MaterialRequisitionRepository;
+import com.mycompany.myapp.repository.WarehouseTransferDetailRepository;
 import com.mycompany.myapp.service.dto.MaterialRequisitionFullDTO;
 import com.mycompany.myapp.service.mapper.MaterialRequisitionMapperImpl;
 import com.mycompany.myapp.web.rest.errors.BadRequestAlertException;
@@ -37,7 +37,7 @@ class MaterialRequisitionFullServiceTest {
     private MaterialRequisitionItemRepository itemRepository;
 
     @Mock
-    private MaterialRequisitionDetailRepository detailRepository;
+    private WarehouseTransferDetailRepository detailRepository;
 
     private MaterialRequisitionFullService service;
 
@@ -52,10 +52,8 @@ class MaterialRequisitionFullServiceTest {
     }
 
     @Test
-    void createKeepsCodeBlankAndComputesTotals() {
-        when(requisitionRepository.save(any())).thenAnswer(i ->
-            i.getArgument(0)
-        );
+    void createUsesIdAsCodeWhenBlankAndComputesTotals() {
+        saveAssignsId(15L);
         when(itemRepository.saveAllAndFlush(any())).thenAnswer(i ->
             i.getArgument(0)
         );
@@ -71,11 +69,35 @@ class MaterialRequisitionFullServiceTest {
 
         MaterialRequisitionFullDTO result = service.create(dto);
 
-        assertThat(result.getRequestCode()).isNull();
+        assertThat(result.getRequestCode()).isEqualTo("15");
         assertThat(result.getStatus()).isEqualTo("DRAFT");
         assertThat(result.getItemCount()).isEqualTo(2);
         assertThat(result.getTotalQuantity()).isEqualTo(7);
         assertThat(result.getItems()).hasSize(3);
+    }
+
+    @Test
+    void createKeepsGivenCode() {
+        saveAssignsId(15L);
+        MaterialRequisitionFullDTO dto = new MaterialRequisitionFullDTO();
+        dto.setRequestCode("YC-1");
+        dto.setItems(List.of());
+
+        assertThat(service.create(dto).getRequestCode()).isEqualTo("YC-1");
+    }
+
+    @Test
+    void createRejectsWhenIdIsAlreadyUsedAsCode() {
+        saveAssignsId(15L);
+        when(
+            requisitionRepository.existsByRequestCodeAndIdNot("15", 15L)
+        ).thenReturn(true);
+        MaterialRequisitionFullDTO dto = new MaterialRequisitionFullDTO();
+        dto.setItems(List.of());
+
+        assertThatThrownBy(() -> service.create(dto)).isInstanceOf(
+            BadRequestAlertException.class
+        );
     }
 
     @Test
@@ -148,6 +170,14 @@ class MaterialRequisitionFullServiceTest {
         assertThatThrownBy(() -> service.findOne(1L)).isInstanceOf(
             ResponseStatusException.class
         );
+    }
+
+    private void saveAssignsId(Long id) {
+        when(requisitionRepository.save(any())).thenAnswer(i -> {
+                MaterialRequisition requisition = i.getArgument(0);
+                requisition.setId(id);
+                return requisition;
+            });
     }
 
     private MaterialRequisition existing(String status) {

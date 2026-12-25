@@ -14,6 +14,7 @@ public class ApplicationProperties {
     private final Sap sap = new Sap();
     private final Panacim panacim = new Panacim();
     private final ScanTotalGateway scanTotalGateway = new ScanTotalGateway();
+    private final Wms wms = new Wms();
 
     public Sap getSap() {
         return sap;
@@ -25,6 +26,48 @@ public class ApplicationProperties {
 
     public ScanTotalGateway getScanTotalGateway() {
         return scanTotalGateway;
+    }
+
+    public Wms getWms() {
+        return wms;
+    }
+
+    /** Chuyển tiếp yêu cầu nhập kho sang WMS — {@code application.wms.*}. */
+    public static class Wms {
+
+        /** URL WMS nhận yêu cầu nhập kho nội bộ (server-to-server) */
+        private String internalImportUrl =
+            "http://192.168.20.101:9030/api/import-requirements/wms/internal";
+
+        /** Timeout kết nối tới WMS (ms) */
+        private int connectTimeoutMs = 10000;
+
+        /** Timeout chờ WMS phản hồi (ms) */
+        private int readTimeoutMs = 60000;
+
+        public String getInternalImportUrl() {
+            return internalImportUrl;
+        }
+
+        public void setInternalImportUrl(String internalImportUrl) {
+            this.internalImportUrl = internalImportUrl;
+        }
+
+        public int getConnectTimeoutMs() {
+            return connectTimeoutMs;
+        }
+
+        public void setConnectTimeoutMs(int connectTimeoutMs) {
+            this.connectTimeoutMs = connectTimeoutMs;
+        }
+
+        public int getReadTimeoutMs() {
+            return readTimeoutMs;
+        }
+
+        public void setReadTimeoutMs(int readTimeoutMs) {
+            this.readTimeoutMs = readTimeoutMs;
+        }
     }
 
     /**

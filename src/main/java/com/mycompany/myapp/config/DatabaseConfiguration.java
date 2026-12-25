@@ -61,6 +61,13 @@ import tech.jhipster.config.JHipsterConstants;
                 .MaterialRequisitionItemRepository.class,
             com.mycompany.myapp.repository
                 .MaterialRequisitionDetailRepository.class,
+            com.mycompany.myapp.repository.WhtsMrRepository.class,
+            com.mycompany.myapp.repository
+                .OwtqWarehouseTransferSessionRepository.class,
+            com.mycompany.myapp.repository
+                .WarehouseTransferDetailRepository.class,
+            com.mycompany.myapp.repository
+                .WarehouseTransferSessionRepository.class,
         }
     )
 )

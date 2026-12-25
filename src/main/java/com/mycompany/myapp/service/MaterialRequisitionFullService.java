@@ -2,9 +2,9 @@ package com.mycompany.myapp.service;
 
 import com.mycompany.myapp.domain.MaterialRequisition;
 import com.mycompany.myapp.domain.MaterialRequisitionItem;
-import com.mycompany.myapp.repository.MaterialRequisitionDetailRepository;
 import com.mycompany.myapp.repository.MaterialRequisitionItemRepository;
 import com.mycompany.myapp.repository.MaterialRequisitionRepository;
+import com.mycompany.myapp.repository.WarehouseTransferDetailRepository;
 import com.mycompany.myapp.security.SecurityUtils;
 import com.mycompany.myapp.service.dto.MaterialRequisitionFullDTO;
 import com.mycompany.myapp.service.mapper.MaterialRequisitionMapper;
@@ -45,13 +45,13 @@ public class MaterialRequisitionFullService {
 
     private final MaterialRequisitionRepository requisitionRepository;
     private final MaterialRequisitionItemRepository itemRepository;
-    private final MaterialRequisitionDetailRepository detailRepository;
+    private final WarehouseTransferDetailRepository detailRepository;
     private final MaterialRequisitionMapper requisitionMapper;
 
     public MaterialRequisitionFullService(
         MaterialRequisitionRepository requisitionRepository,
         MaterialRequisitionItemRepository itemRepository,
-        MaterialRequisitionDetailRepository detailRepository,
+        WarehouseTransferDetailRepository detailRepository,
         MaterialRequisitionMapper requisitionMapper
     ) {
         this.requisitionRepository = requisitionRepository;
@@ -70,7 +70,28 @@ public class MaterialRequisitionFullService {
         );
     }
 
-    /** Tao phieu moi. requestCode do client gui, khong gui thi de trong. */
+    /** Cac phieu kem dong vat tu theo dung thu tu ids; giu ca phieu da xoa mem de xem lai phien cu. */
+    @Transactional(value = "partner5TransactionManager", readOnly = true)
+    public List<MaterialRequisitionFullDTO> findAllByIds(List<Long> ids) {
+        List<MaterialRequisitionFullDTO> result = new ArrayList<>();
+        for (Long id : ids) {
+            requisitionRepository
+                .findById(id)
+                .ifPresent(requisition ->
+                    result.add(
+                        toDto(
+                            requisition,
+                            itemRepository.findByMaterialRequisitionIdOrderByIdAsc(
+                                id
+                            )
+                        )
+                    )
+                );
+        }
+        return result;
+    }
+
+    /** Tao phieu moi. requestCode do client gui, de trong thi lay theo id. */
     public MaterialRequisitionFullDTO create(MaterialRequisitionFullDTO dto) {
         log.debug("Request to create full MaterialRequisition");
         MaterialRequisition requisition = requisitionMapper.toEntity(dto);
@@ -97,6 +118,11 @@ public class MaterialRequisitionFullService {
             validRequestCode(dto.getRequestCode(), null)
         );
         requisition = requisitionRepository.save(requisition);
+        if (requisition.getRequestCode() == null) {
+            // id chi co sau khi insert
+            Long id = requisition.getId();
+            requisition.setRequestCode(validRequestCode(id.toString(), id));
+        }
 
         return toDto(
             requisition,

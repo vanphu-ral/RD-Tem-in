@@ -5,32 +5,40 @@ import com.mycompany.myapp.domain.PalletBoxMapping;
 import com.mycompany.myapp.domain.ScanPallet;
 import com.mycompany.myapp.domain.WarehouseTransferDetail;
 import com.mycompany.myapp.domain.WarehouseTransferSession;
+import com.mycompany.myapp.domain.WhtsMr;
+import com.mycompany.myapp.repository.MaterialRequisitionRepository;
 import com.mycompany.myapp.repository.OwtqWarehouseTransferSessionRepository;
 import com.mycompany.myapp.repository.PalletBoxMappingRepository;
 import com.mycompany.myapp.repository.ScanPalletRepository;
 import com.mycompany.myapp.repository.WarehouseTransferDetailRepository;
 import com.mycompany.myapp.repository.WarehouseTransferSessionRepository;
+import com.mycompany.myapp.repository.WhtsMrRepository;
+import com.mycompany.myapp.service.MaterialRequisitionFullService;
 import com.mycompany.myapp.service.WarehouseTransferSessionService;
-import com.mycompany.myapp.service.dto.OwtqWarehouseTransferSessionDTO;
 import com.mycompany.myapp.service.dto.ScannedPalletDTO;
 import com.mycompany.myapp.service.dto.WarehouseTransferDetailDTO;
 import com.mycompany.myapp.service.dto.WarehouseTransferSessionDTO;
 import com.mycompany.myapp.service.dto.WarehouseTransferSessionDetailDTO;
 import com.mycompany.myapp.service.mapper.WarehouseTransferSessionMapper;
+import com.mycompany.myapp.web.rest.errors.BadRequestAlertException;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Service Implementation for managing {@link com.mycompany.myapp.domain.WarehouseTransferSession}.
  */
 @Service
-@Transactional
+@Transactional("partner5TransactionManager")
 public class WarehouseTransferSessionServiceImpl
     implements WarehouseTransferSessionService {
+
+    private static final String ENTITY_NAME = "warehouseTransferSession";
 
     private final Logger log = LoggerFactory.getLogger(
         WarehouseTransferSessionServiceImpl.class
@@ -46,6 +54,12 @@ public class WarehouseTransferSessionServiceImpl
 
     private final WarehouseTransferDetailRepository warehouseTransferDetailRepository;
 
+    private final WhtsMrRepository whtsMrRepository;
+
+    private final MaterialRequisitionRepository materialRequisitionRepository;
+
+    private final MaterialRequisitionFullService materialRequisitionFullService;
+
     private final WarehouseTransferSessionMapper warehouseTransferSessionMapper;
 
     public WarehouseTransferSessionServiceImpl(
@@ -54,6 +68,9 @@ public class WarehouseTransferSessionServiceImpl
         ScanPalletRepository scanPalletRepository,
         PalletBoxMappingRepository palletBoxMappingRepository,
         WarehouseTransferDetailRepository warehouseTransferDetailRepository,
+        WhtsMrRepository whtsMrRepository,
+        MaterialRequisitionRepository materialRequisitionRepository,
+        MaterialRequisitionFullService materialRequisitionFullService,
         WarehouseTransferSessionMapper warehouseTransferSessionMapper
     ) {
         this.warehouseTransferSessionRepository =
@@ -64,6 +81,9 @@ public class WarehouseTransferSessionServiceImpl
         this.palletBoxMappingRepository = palletBoxMappingRepository;
         this.warehouseTransferDetailRepository =
             warehouseTransferDetailRepository;
+        this.whtsMrRepository = whtsMrRepository;
+        this.materialRequisitionRepository = materialRequisitionRepository;
+        this.materialRequisitionFullService = materialRequisitionFullService;
         this.warehouseTransferSessionMapper = warehouseTransferSessionMapper;
     }
 
@@ -95,6 +115,13 @@ public class WarehouseTransferSessionServiceImpl
                 });
             resultDto.setOwtqList(warehouseTransferSessionDTO.getOwtqList());
         }
+        syncRequisitions(
+            savedSession.getId(),
+            warehouseTransferSessionDTO.getMaterialRequisitionIds()
+        );
+        resultDto.setMaterialRequisitionIds(
+            requisitionIdsOf(savedSession.getId())
+        );
 
         return resultDto;
     }
@@ -114,7 +141,11 @@ public class WarehouseTransferSessionServiceImpl
         warehouseTransferSession = warehouseTransferSessionRepository.save(
             warehouseTransferSession
         );
-        return warehouseTransferSessionMapper.toDto(warehouseTransferSession);
+        syncRequisitions(
+            warehouseTransferSession.getId(),
+            warehouseTransferSessionDTO.getMaterialRequisitionIds()
+        );
+        return toDtoWithRequisitions(warehouseTransferSession);
     }
 
     @Override
@@ -137,20 +168,26 @@ public class WarehouseTransferSessionServiceImpl
                 return existingWarehouseTransferSession;
             })
             .map(warehouseTransferSessionRepository::save)
-            .map(warehouseTransferSessionMapper::toDto);
+            .map(session -> {
+                syncRequisitions(
+                    session.getId(),
+                    warehouseTransferSessionDTO.getMaterialRequisitionIds()
+                );
+                return toDtoWithRequisitions(session);
+            });
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(value = "partner5TransactionManager", readOnly = true)
     public Optional<WarehouseTransferSessionDTO> findOne(Long id) {
         log.debug("Request to get WarehouseTransferSession : {}", id);
         return warehouseTransferSessionRepository
             .findById(id)
-            .map(warehouseTransferSessionMapper::toDto);
+            .map(this::toDtoWithRequisitions);
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(value = "partner5TransactionManager", readOnly = true)
     public Optional<WarehouseTransferSessionDetailDTO> findDetailById(Long id) {
         log.debug("Request to get WarehouseTransferSession detail : {}", id);
         return warehouseTransferSessionRepository
@@ -158,27 +195,15 @@ public class WarehouseTransferSessionServiceImpl
             .map(session -> {
                 WarehouseTransferSessionDetailDTO detailDTO =
                     new WarehouseTransferSessionDetailDTO();
-                detailDTO.setSession(
-                    warehouseTransferSessionMapper.toDto(session)
+                WarehouseTransferSessionDTO sessionDTO = toDtoWithRequisitions(
+                    session
                 );
-
-                List<OwtqWarehouseTransferSessionDTO> owtqDtos =
-                    owtqWarehouseTransferSessionRepository
-                        .findByWarehouseTransferSession_Id(id)
-                        .stream()
-                        .map(owtq -> {
-                            OwtqWarehouseTransferSessionDTO dto =
-                                new OwtqWarehouseTransferSessionDTO();
-                            dto.setId(owtq.getId());
-                            dto.setOwtqWarehouseTransferSessionId(
-                                owtq.getOwtqWarehouseTransferSessionId()
-                            );
-                            dto.setOwtqDocEntry(owtq.getOwtqDocEntry());
-                            return dto;
-                        })
-                        .collect(Collectors.toList());
-
-                detailDTO.setOwtqSessions(owtqDtos);
+                detailDTO.setSession(sessionDTO);
+                detailDTO.setMaterialRequisitions(
+                    materialRequisitionFullService.findAllByIds(
+                        sessionDTO.getMaterialRequisitionIds()
+                    )
+                );
 
                 List<WarehouseTransferDetailDTO> detailDtos = session
                     .getDetails()
@@ -224,7 +249,12 @@ public class WarehouseTransferSessionServiceImpl
                         dto.setUpdatedAt(d.getUpdatedAt());
                         dto.setPanaSendStatus(d.getPanaSendStatus());
                         dto.setSapSendStatus(d.getSapSendStatus());
-                        dto.setOwtqDocEntry(d.getOwtqDocEntry());
+                        dto.setMaterialRequisitionItemId(
+                            d.getMaterialRequisitionItemId()
+                        );
+                        dto.setMaterialRequisitionId(
+                            d.getMaterialRequisitionId()
+                        );
                         dto.setWarehouseTransferSessionId(
                             d.getWarehouseTransferSession() != null
                                 ? d.getWarehouseTransferSession().getId()
@@ -312,7 +342,12 @@ public class WarehouseTransferSessionServiceImpl
                                 dto.setUpdatedAt(b.getUpdatedAt());
                                 dto.setPanaSendStatus(b.getPanaSendStatus());
                                 dto.setSapSendStatus(b.getSapSendStatus());
-                                dto.setOwtqDocEntry(b.getOwtqDocEntry());
+                                dto.setMaterialRequisitionItemId(
+                                    b.getMaterialRequisitionItemId()
+                                );
+                                dto.setMaterialRequisitionId(
+                                    b.getMaterialRequisitionId()
+                                );
                                 dto.setWarehouseTransferSessionId(
                                     b.getWarehouseTransferSession() != null
                                         ? b
@@ -338,6 +373,85 @@ public class WarehouseTransferSessionServiceImpl
     @Override
     public void delete(Long id) {
         log.debug("Request to delete WarehouseTransferSession : {}", id);
+        whtsMrRepository.deleteAll(
+            whtsMrRepository.findByWarehouseTransferSessionIdOrderByIdAsc(id)
+        );
         warehouseTransferSessionRepository.deleteById(id);
+    }
+
+    private WarehouseTransferSessionDTO toDtoWithRequisitions(
+        WarehouseTransferSession session
+    ) {
+        WarehouseTransferSessionDTO dto = warehouseTransferSessionMapper.toDto(
+            session
+        );
+        dto.setMaterialRequisitionIds(requisitionIdsOf(session.getId()));
+        return dto;
+    }
+
+    private List<Long> requisitionIdsOf(Long sessionId) {
+        return whtsMrRepository
+            .findByWarehouseTransferSessionIdOrderByIdAsc(sessionId)
+            .stream()
+            .map(WhtsMr::getMaterialRequisitionId)
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Dua danh sach phieu cua phien ve dung requestedIds; null = giu nguyen.
+     * Chi phieu them moi moi phai con hieu luc, phieu da co reel trong phien thi khong duoc bo.
+     */
+    private void syncRequisitions(Long sessionId, List<Long> requestedIds) {
+        if (requestedIds == null) {
+            return;
+        }
+        Set<Long> toAdd = new LinkedHashSet<>(requestedIds);
+        List<WhtsMr> toRemove = new ArrayList<>();
+        for (WhtsMr link : whtsMrRepository.findByWarehouseTransferSessionIdOrderByIdAsc(
+            sessionId
+        )) {
+            if (!requestedIds.contains(link.getMaterialRequisitionId())) {
+                toRemove.add(link);
+            }
+            toAdd.remove(link.getMaterialRequisitionId());
+        }
+
+        if (!toRemove.isEmpty()) {
+            List<Long> removedIds = toRemove
+                .stream()
+                .map(WhtsMr::getMaterialRequisitionId)
+                .collect(Collectors.toList());
+            if (
+                warehouseTransferDetailRepository.existsByWarehouseTransferSession_IdAndMaterialRequisitionIdIn(
+                    sessionId,
+                    removedIds
+                )
+            ) {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Không thể bỏ phiếu đề nghị đã có reel trong phiên"
+                );
+            }
+            whtsMrRepository.deleteAll(toRemove);
+        }
+
+        List<WhtsMr> added = new ArrayList<>();
+        for (Long requisitionId : toAdd) {
+            if (
+                requisitionId == null ||
+                materialRequisitionRepository
+                    .findById(requisitionId)
+                    .filter(r -> r.getDeletedAt() == null)
+                    .isEmpty()
+            ) {
+                throw new BadRequestAlertException(
+                    "Không tìm thấy phiếu đề nghị id " + requisitionId,
+                    ENTITY_NAME,
+                    "requisitionnotfound"
+                );
+            }
+            added.add(new WhtsMr(sessionId, requisitionId));
+        }
+        whtsMrRepository.saveAll(added);
     }
 }
