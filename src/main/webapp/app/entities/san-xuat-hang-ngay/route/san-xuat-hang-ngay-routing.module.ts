@@ -1,23 +1,23 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { NgModule } from "@angular/core";
+import { RouterModule, Routes } from "@angular/router";
 
-import { UserRouteAccessService } from 'app/core/auth/user-route-access.service';
-import { SanXuatHangNgayComponent } from '../list/san-xuat-hang-ngay.component';
-import { SanXuatHangNgayDetailComponent } from '../detail/san-xuat-hang-ngay-detail.component';
-import { SanXuatHangNgayUpdateComponent } from '../update/san-xuat-hang-ngay-update.component';
-import { SanXuatHangNgayRoutingResolveService } from './san-xuat-hang-ngay-routing-resolve.service';
+import { UserRouteAccessService } from "app/core/auth/user-route-access.service";
+import { SanXuatHangNgayComponent } from "../list/san-xuat-hang-ngay.component";
+import { SanXuatHangNgayDetailComponent } from "../detail/san-xuat-hang-ngay-detail.component";
+import { SanXuatHangNgayUpdateComponent } from "../update/san-xuat-hang-ngay-update.component";
+import { SanXuatHangNgayRoutingResolveService } from "./san-xuat-hang-ngay-routing-resolve.service";
 
 const sanXuatHangNgayRoute: Routes = [
   {
-    path: '',
+    path: "",
     component: SanXuatHangNgayComponent,
     data: {
-      defaultSort: 'id,asc',
+      defaultSort: "id,asc",
     },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/view',
+    path: ":id/view",
     component: SanXuatHangNgayDetailComponent,
     resolve: {
       sanXuatHangNgay: SanXuatHangNgayRoutingResolveService,
@@ -25,19 +25,21 @@ const sanXuatHangNgayRoute: Routes = [
     canActivate: [UserRouteAccessService],
   },
   {
-    path: 'new',
+    path: "new",
     component: SanXuatHangNgayUpdateComponent,
     resolve: {
       sanXuatHangNgay: SanXuatHangNgayRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/edit',
+    path: ":id/edit",
     component: SanXuatHangNgayUpdateComponent,
     resolve: {
       sanXuatHangNgay: SanXuatHangNgayRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
 ];

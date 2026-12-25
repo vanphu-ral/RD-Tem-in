@@ -1,0 +1,13 @@
+@import "../../../material-request/mr-ui";
+
+.em-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.em-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}

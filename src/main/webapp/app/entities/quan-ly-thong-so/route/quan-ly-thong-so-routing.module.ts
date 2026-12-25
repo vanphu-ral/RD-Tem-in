@@ -1,23 +1,23 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { NgModule } from "@angular/core";
+import { RouterModule, Routes } from "@angular/router";
 
-import { UserRouteAccessService } from 'app/core/auth/user-route-access.service';
-import { QuanLyThongSoComponent } from '../list/quan-ly-thong-so.component';
-import { QuanLyThongSoDetailComponent } from '../detail/quan-ly-thong-so-detail.component';
-import { QuanLyThongSoUpdateComponent } from '../update/quan-ly-thong-so-update.component';
-import { QuanLyThongSoRoutingResolveService } from './quan-ly-thong-so-routing-resolve.service';
+import { UserRouteAccessService } from "app/core/auth/user-route-access.service";
+import { QuanLyThongSoComponent } from "../list/quan-ly-thong-so.component";
+import { QuanLyThongSoDetailComponent } from "../detail/quan-ly-thong-so-detail.component";
+import { QuanLyThongSoUpdateComponent } from "../update/quan-ly-thong-so-update.component";
+import { QuanLyThongSoRoutingResolveService } from "./quan-ly-thong-so-routing-resolve.service";
 
 const quanLyThongSoRoute: Routes = [
   {
-    path: '',
+    path: "",
     component: QuanLyThongSoComponent,
     data: {
-      defaultSort: 'id,asc',
+      defaultSort: "id,asc",
     },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/view',
+    path: ":id/view",
     component: QuanLyThongSoDetailComponent,
     resolve: {
       quanLyThongSo: QuanLyThongSoRoutingResolveService,
@@ -25,19 +25,21 @@ const quanLyThongSoRoute: Routes = [
     canActivate: [UserRouteAccessService],
   },
   {
-    path: 'new',
+    path: "new",
     component: QuanLyThongSoUpdateComponent,
     resolve: {
       quanLyThongSo: QuanLyThongSoRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/edit',
+    path: ":id/edit",
     component: QuanLyThongSoUpdateComponent,
     resolve: {
       quanLyThongSo: QuanLyThongSoRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
 ];

@@ -1,0 +1,146 @@
+/* Ô nhập + panel autocomplete dùng chung (Nhóm ký duyệt, Kịch bản người duyệt) */
+.as-ac {
+  position: relative;
+
+  .mr-input {
+    width: 100%;
+    padding-left: 34px;
+  }
+
+  &.picked .mr-input {
+    font-weight: 500;
+  }
+}
+
+.as-ac-ico {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: $muted;
+  pointer-events: none;
+
+  .picked & {
+    color: $blue;
+  }
+}
+
+/* Panel autocomplete nằm trong overlay (ngoài component) */
+::ng-deep .mat-mdc-autocomplete-panel.as-ac-panel {
+  padding: 4px !important;
+  border-radius: 10px !important;
+  border: 1px solid #e5e7eb;
+  box-shadow:
+    0 10px 30px rgba(15, 23, 42, 0.12),
+    0 2px 6px rgba(15, 23, 42, 0.06) !important;
+  max-height: 360px;
+  min-width: 320px;
+
+  .mat-mdc-option.as-opt {
+    min-height: 48px;
+    border-radius: 8px;
+    margin: 1px 0;
+    padding: 0 10px;
+
+    &:hover,
+    &.mat-mdc-option-active {
+      background: #eff6ff;
+    }
+
+    .mdc-list-item__primary-text {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+    }
+  }
+
+  .as-avatar {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    &.grp {
+      border-radius: 8px;
+      background: #ede9fe;
+      color: #6d28d9;
+
+      .mat-icon {
+        margin: 0;
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+      }
+    }
+  }
+
+  .as-opt-tag {
+    margin-left: auto;
+    flex: none;
+    font-size: 11px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  .as-opt-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+
+    b {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #111827;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    small {
+      font-size: 12px;
+      color: #6b7280;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .mat-mdc-option.as-opt-state {
+    min-height: 40px;
+    opacity: 1;
+
+    .mdc-list-item__primary-text {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #6b7280;
+    }
+
+    .mat-icon {
+      margin: 0;
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+
+    &.err .mdc-list-item__primary-text {
+      color: #dc2626;
+    }
+  }
+}

@@ -1,0 +1,339 @@
+@import "../../../material-request/mr-ui";
+
+/* Gần full màn: phần thông tin + lịch sử đứng yên, chỉ bảng vật tư cuộn */
+:host {
+  display: block;
+  height: 100%;
+}
+
+.ts {
+  height: 100%;
+  max-height: 100%;
+}
+
+.ts-head {
+  align-items: flex-start;
+  border-bottom: 1px solid $border;
+  padding-bottom: 12px;
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 19px;
+  }
+}
+
+.ts-code {
+  color: $blue;
+}
+
+.ts-status,
+.ts-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &.waiting {
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+
+  &.exporting,
+  &.saved {
+    background: #eef2ff;
+    color: #4338ca;
+  }
+
+  &.done,
+  &.full {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  &.partial {
+    background: #fef3c7;
+    color: #b45309;
+  }
+
+  &.none {
+    background: #f3f4f6;
+    color: #4b5563;
+  }
+}
+
+.mr-dlg-body {
+  background: #f8fafc;
+  padding-top: 16px;
+}
+
+.ts-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ts-top,
+.ts-hist-sec {
+  flex: none;
+}
+
+/* Lịch sử phiên: đứng yên, nhiều phiên thì cuộn trong khung thấp */
+.ts-hist-sec .mr-table-wrap {
+  max-height: 168px;
+}
+
+.ts-items {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ts-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Header bảng đóng băng; dòng tổng dính đáy */
+.ts-scroll thead th,
+.ts-hist-sec thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.ts-scroll tfoot td {
+  position: sticky;
+  bottom: 0;
+}
+
+.ts-top {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.ts-card-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: #374151;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.ts-route {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border: 1px solid $border;
+  border-radius: 10px;
+  background: #f8fafc;
+
+  > div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  mat-icon {
+    color: $blue;
+  }
+}
+
+.ts-kv {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+
+small {
+  display: block;
+  color: $muted;
+  font-size: 12px;
+}
+
+.ts-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    border: 1px solid $border;
+    border-radius: 10px;
+
+    b {
+      font-size: 22px;
+    }
+
+    span {
+      color: $muted;
+      font-size: 12px;
+    }
+
+    &.blue {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+
+      b {
+        color: $blue;
+      }
+    }
+
+    &.amber {
+      background: #fffbeb;
+      border-color: #fde68a;
+
+      b {
+        color: #b45309;
+      }
+    }
+
+    &.orange {
+      background: #fff7ed;
+      border-color: #fed7aa;
+
+      b {
+        color: $orange;
+      }
+    }
+  }
+}
+
+.ts-progress-text {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 0 6px;
+}
+
+.ts-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: $blue;
+  }
+}
+
+.ts-sec {
+  margin-top: 12px;
+}
+
+.ts-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 15px;
+
+  mat-icon {
+    color: $blue;
+  }
+
+  .mr-chip {
+    margin: 0;
+  }
+}
+
+.ts-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+
+  i {
+    width: 8px;
+    height: 8px;
+    margin-left: 8px;
+    border-radius: 50%;
+
+    &.full {
+      background: $green;
+    }
+
+    &.partial {
+      background: #f59e0b;
+    }
+
+    &.none {
+      background: #6b7280;
+    }
+
+    &.extra {
+      background: $orange;
+    }
+  }
+}
+
+.ts-mono {
+  font-family: Consolas, monospace;
+}
+
+.ts-blue {
+  color: $blue;
+}
+
+.ts-orange {
+  color: $orange;
+}
+
+.ts-red {
+  color: $red;
+}
+
+.mr-table tfoot td {
+  border-top: 2px solid $border;
+  background: #f8fafc;
+}
+
+.ts-hist tr.on td {
+  background: #eff6ff;
+}
+
+.ts-mode {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+}
+
+.ts-extra {
+  margin-top: 8px;
+  color: $orange;
+}
+
+.ts-foot-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}

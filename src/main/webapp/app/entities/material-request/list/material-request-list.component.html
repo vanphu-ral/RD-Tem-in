@@ -1,0 +1,259 @@
+<div class="mr-page">
+  <div class="mr-head">
+    <h2>{{ title }}</h2>
+    <span class="spacer"></span>
+    <button
+      type="button"
+      class="mr-btn"
+      (click)="load()"
+      [disabled]="isLoading"
+    >
+      <mat-icon>refresh</mat-icon> Làm mới
+    </button>
+    <button type="button" class="mr-btn primary" (click)="create()">
+      <mat-icon>add</mat-icon> Tạo đề nghị lĩnh
+    </button>
+  </div>
+
+  <div class="mr-seg ml-tabs">
+    <button
+      type="button"
+      *ngFor="let t of tabs"
+      [class.on]="tab === t.key"
+      (click)="setTab(t.key)"
+    >
+      {{ t.label }} <span class="cnt">{{ count(t.key) }}</span>
+    </button>
+  </div>
+
+  <div class="mr-table-wrap">
+    <table class="mr-table ml-table">
+      <colgroup>
+        <col class="c-code" />
+        <col class="c-src" />
+        <col class="c-req" />
+        <col class="c-wh" />
+        <col class="c-wh" />
+        <col class="c-qty" />
+        <col class="c-date" />
+        <col class="c-appr" />
+        <col class="c-st" />
+        <col class="c-desc" />
+        <col class="c-act" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th>
+            Mã đề nghị<input
+              class="mr-input"
+              [(ngModel)]="filters.code"
+              placeholder="Mã phiếu..."
+            />
+          </th>
+          <th>
+            Nguồn
+            <select class="mr-select" [(ngModel)]="filters.source">
+              <option value="">Tất cả</option>
+              <option value="WMS">Tem-in</option>
+              <option value="SAP">ERP / SAP</option>
+              <option value="PLANNING">Planning</option>
+            </select>
+          </th>
+          <th>
+            Người đề nghị / Đơn vị<input
+              class="mr-input"
+              [(ngModel)]="filters.requester"
+              placeholder="Người / đơn vị..."
+            />
+          </th>
+          <th>
+            Kho xuất<input
+              class="mr-input"
+              [(ngModel)]="filters.from"
+              placeholder="Từ kho..."
+            />
+          </th>
+          <th>
+            Kho nhận<input
+              class="mr-input"
+              [(ngModel)]="filters.to"
+              placeholder="Đến kho..."
+            />
+          </th>
+          <th class="num">Số mã / Tổng SL</th>
+          <th>
+            Ngày tạo / Ngày YC<input
+              class="mr-input"
+              [(ngModel)]="filters.date"
+              placeholder="dd/mm/yyyy"
+            />
+          </th>
+          <th>
+            Người duyệt<input
+              class="mr-input"
+              [(ngModel)]="filters.approver"
+              placeholder="Người duyệt..."
+            />
+          </th>
+          <th>
+            Trạng thái
+            <select class="mr-select" [(ngModel)]="filters.status">
+              <option value="">Tất cả</option>
+              <option value="pending">Chờ duyệt</option>
+              <option value="approved">Đã duyệt</option>
+              <option value="exporting">Đang xuất</option>
+              <option value="done">Hoàn thành</option>
+              <option *ngIf="mode === 'request'" value="draft">Nháp</option>
+            </select>
+          </th>
+          <th>
+            Mô tả<input
+              class="mr-input"
+              [(ngModel)]="filters.description"
+              placeholder="Ghi chú..."
+            />
+          </th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of paged">
+          <td>
+            <button
+              type="button"
+              class="mr-link"
+              [class.ml-code-muted]="r.status === 'draft'"
+              (click)="view(r)"
+            >
+              {{ r.code }}
+            </button>
+          </td>
+          <td>
+            <span
+              class="mr-src"
+              [class.sap]="r.source === 'SAP'"
+              [class.planning]="r.source === 'PLANNING'"
+              >{{
+                r.source === "SAP"
+                  ? "ERP / SAP"
+                  : r.source === "PLANNING"
+                    ? "Planning"
+                    : "Tem-in"
+              }}</span
+            >
+          </td>
+          <td>
+            {{ r.requesterName }}
+            <div class="sub">{{ r.unit }}</div>
+          </td>
+          <td>{{ wh(r.fromWarehouse) }}</td>
+          <td>{{ wh(r.toWarehouse) }}</td>
+          <td class="num">
+            <b>{{ r.itemCount ?? r.items.length }} mã</b>
+            <div class="sub">{{ totalQty(r) | number }}</div>
+          </td>
+          <td>
+            {{ r.createdAt }}
+            <div class="sub">YC {{ r.requiredDate }}</div>
+          </td>
+          <td>
+            <ng-container *ngIf="approverText(r) as a">
+              <span [class.mr-muted]="r.status === 'draft'">{{ a[0] }}</span>
+              <div class="sub">{{ a[1] }}</div>
+            </ng-container>
+          </td>
+          <td>
+            <span class="mr-status" [ngClass]="r.status">{{
+              statusLabel[r.status]
+            }}</span>
+          </td>
+          <td class="ml-desc">{{ r.description }}</td>
+          <td class="ml-actions">
+            <!-- Chỉ màn Phê duyệt mới được duyệt; màn Danh sách chỉ xem -->
+            <button
+              *ngIf="canApprove(r)"
+              type="button"
+              class="mr-btn primary sm"
+              (click)="view(r)"
+            >
+              Xem &amp; duyệt
+            </button>
+            <button
+              *ngIf="r.status !== 'draft' && !canApprove(r)"
+              type="button"
+              class="mr-icon-btn plain"
+              title="Xem"
+              (click)="view(r)"
+            >
+              <mat-icon>visibility</mat-icon>
+            </button>
+            <!-- In phiếu từ khi đã gửi duyệt -->
+            <button
+              *ngIf="r.status !== 'draft'"
+              type="button"
+              class="mr-icon-btn plain"
+              title="In phiếu đề nghị lĩnh"
+              (click)="print(r)"
+            >
+              <mat-icon>print</mat-icon>
+            </button>
+            <ng-container *ngIf="r.status === 'draft'">
+              <button
+                type="button"
+                class="mr-icon-btn"
+                title="Sửa"
+                (click)="create(r)"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                type="button"
+                class="mr-icon-btn danger"
+                title="Xoá"
+                (click)="remove(r)"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            </ng-container>
+          </td>
+        </tr>
+        <tr *ngIf="isLoading">
+          <td colspan="11" class="mr-empty">Đang tải...</td>
+        </tr>
+        <tr *ngIf="!isLoading && !paged.length">
+          <td colspan="11" class="mr-empty">Không có đề nghị nào.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="mr-page-foot ml-pager">
+    <span class="mr-muted">{{ rangeText }}</span>
+    <span class="spacer"></span>
+    <button
+      type="button"
+      class="mr-icon-btn"
+      [disabled]="page === 1"
+      (click)="page = page - 1"
+    >
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="mr-icon-btn"
+      *ngFor="let p of pages"
+      [class.on]="p === page"
+      (click)="page = p"
+    >
+      {{ p }}
+    </button>
+    <button
+      type="button"
+      class="mr-icon-btn"
+      [disabled]="page === pages.length"
+      (click)="page = page + 1"
+    >
+      <mat-icon>chevron_right</mat-icon>
+    </button>
+  </div>
+</div>

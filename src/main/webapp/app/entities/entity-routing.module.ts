@@ -132,12 +132,15 @@ import { UserRouteAccessService } from "app/core/auth/user-route-access.service"
           ),
       },
       {
-        // Dùng chung trang danh sách của Xuất chuyển kho, cấu hình qua data
+        // Dùng chung trang danh sách của Xuất chuyển kho, cấu hình qua data.
+        // 25/12: cùng luồng Xuất chuyển kho (giỏ, phiên, tổng hợp nhanh) — chỉ phiếu nguồn PLANNING
+        // đã duyệt (Planning gửi qua POST /material-requisitions/full, mã = WO)
         path: "warehouse-export-planning",
         canActivate: [UserRouteAccessService],
         data: {
           pageTitle: "Xuất kho khuyến nghị",
-          mode: "planning",
+          mode: "request",
+          sources: ["PLANNING"],
           title: "Xuất kho khuyến nghị",
           codeLabel: "Mã lệnh",
           searchPlaceholder: "Nhập mã lệnh...",
@@ -146,6 +149,22 @@ import { UserRouteAccessService } from "app/core/auth/user-route-access.service"
           import(
             "./warehouse-export/list/warehouse-export-list.component"
           ).then((m) => m.WarehouseExportListComponent),
+      },
+      {
+        path: "material-request",
+        data: { pageTitle: "Đề nghị lĩnh vật tư" },
+        loadChildren: () =>
+          import("./material-request/material-request.routes").then(
+            (m) => m.MATERIAL_REQUEST_ROUTES,
+          ),
+      },
+      {
+        path: "approval-scenario",
+        data: { pageTitle: "Kịch bản người duyệt" },
+        loadChildren: () =>
+          import("./approval-scenario/approval-scenario.routes").then(
+            (m) => m.APPROVAL_SCENARIO_ROUTES,
+          ),
       },
       {
         path: "unknown-stock",

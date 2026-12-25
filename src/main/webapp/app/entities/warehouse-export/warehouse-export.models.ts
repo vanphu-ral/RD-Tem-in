@@ -17,8 +17,10 @@ export interface ExportRequestItem {
   partNumbers?: string;
   /** Đơn vị tính (uomCode) */
   uom?: string;
-  /** Xuất chuyển kho: lineNum WTQ1 (dòng đầu tiên của mã khi gộp nhiều dòng) */
+  /** Xuất chuyển kho: số thứ tự dòng của phiếu */
   lineNum?: number;
+  /** Xuất chuyển kho: id dòng vật tư (material_requisition_items) */
+  requisitionItemId?: number;
   /** Xuất chuyển kho: mã kho SAP chuyển đến (whsCode của WTQ1, vd 05) */
   toWhsCode?: string;
 }
@@ -81,6 +83,11 @@ export interface ExportReelInventory {
 export interface ExportRequest {
   code: string;
   items: ExportRequestItem[];
+  /** Xuất chuyển kho: id phiếu ở bảng chung material_requisitions + nguồn */
+  requisitionId?: number;
+  source?: "SAP" | "TEMIN" | "PLANNING";
+  /** Phiếu SAP: docEntry OWTQ */
+  docEntry?: number;
   /** Khuyến nghị Planning: mã SAP thành phẩm (phần đầu profileCode) */
   sapCode?: string;
   /** Khuyến nghị Planning: lot sản xuất / WO SAP */

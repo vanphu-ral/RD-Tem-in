@@ -1,23 +1,23 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { NgModule } from "@angular/core";
+import { RouterModule, Routes } from "@angular/router";
 
-import { UserRouteAccessService } from 'app/core/auth/user-route-access.service';
-import { ThongSoMayComponent } from '../list/thong-so-may.component';
-import { ThongSoMayDetailComponent } from '../detail/thong-so-may-detail.component';
-import { ThongSoMayUpdateComponent } from '../update/thong-so-may-update.component';
-import { ThongSoMayRoutingResolveService } from './thong-so-may-routing-resolve.service';
+import { UserRouteAccessService } from "app/core/auth/user-route-access.service";
+import { ThongSoMayComponent } from "../list/thong-so-may.component";
+import { ThongSoMayDetailComponent } from "../detail/thong-so-may-detail.component";
+import { ThongSoMayUpdateComponent } from "../update/thong-so-may-update.component";
+import { ThongSoMayRoutingResolveService } from "./thong-so-may-routing-resolve.service";
 
 const thongSoMayRoute: Routes = [
   {
-    path: '',
+    path: "",
     component: ThongSoMayComponent,
     data: {
-      defaultSort: 'id,asc',
+      defaultSort: "id,asc",
     },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/view',
+    path: ":id/view",
     component: ThongSoMayDetailComponent,
     resolve: {
       thongSoMay: ThongSoMayRoutingResolveService,
@@ -25,19 +25,21 @@ const thongSoMayRoute: Routes = [
     canActivate: [UserRouteAccessService],
   },
   {
-    path: 'new',
+    path: "new",
     component: ThongSoMayUpdateComponent,
     resolve: {
       thongSoMay: ThongSoMayRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/edit',
+    path: ":id/edit",
     component: ThongSoMayUpdateComponent,
     resolve: {
       thongSoMay: ThongSoMayRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
 ];

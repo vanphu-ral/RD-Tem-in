@@ -1,8 +1,13 @@
 import { Injectable } from "@angular/core";
-import { HttpClient, HttpErrorResponse } from "@angular/common/http";
+import {
+  HttpBackend,
+  HttpClient,
+  HttpErrorResponse,
+} from "@angular/common/http";
 import { forkJoin, from, Observable, of, throwError } from "rxjs";
 import {
   catchError,
+  concatMap,
   delay,
   map,
   mergeMap,
@@ -11,6 +16,7 @@ import {
   tap,
   toArray,
 } from "rxjs/operators";
+import { AuthServerProvider } from "app/core/auth/auth-session.service";
 import { ApplicationConfigService } from "app/core/config/application-config.service";
 import { environment } from "app/environments/environment";
 import { ListMaterialService } from "app/entities/list-material/services/list-material.service";
@@ -133,10 +139,117 @@ interface Wtq1Dto {
   uomCode?: string | null;
 }
 
-/** Trang Spring Data của GET /owtq (page tính từ 0) */
-interface OwtqPageDto {
-  content?: OwtqDto[] | null;
-  totalElements?: number | null;
+/**
+ * Phiếu ở bảng chung material_requisitions (Đề nghị lĩnh / Phê duyệt / Xuất chuyển kho).
+ * Phiếu Tem-in: mã = id. Phiếu SAP: lưu khi tích chọn ở Xuất chuyển kho, khoá = docEntry.
+ */
+interface RequisitionDto {
+  id?: number;
+  /** Mã yêu cầu (BE) — chưa có thì: SAP = docEntry, Tem-in = id */
+  requestCode?: string | null;
+  docEntry?: number | null;
+  source?: string | null;
+  status?: string | null;
+  docDate?: string | null;
+  docDueDate?: string | null;
+  filler?: string | null;
+  fromWhsCode?: string | null;
+  toWhsCode?: string | null;
+  uPurNvGiao?: string | null;
+  uPurNvNhan?: string | null;
+  approver?: string | null;
+  updatedAt?: string | null;
+  description?: string | null;
+  totalQuantity?: number | null;
+  /** GET /material-requisitions/{id}/full, chi tiết phiên: dòng vật tư của phiếu */
+  items?: Array<RequisitionItemDto | null> | null;
+}
+
+/** Dòng vật tư của phiếu — /material-requisition-items */
+interface RequisitionItemDto {
+  id?: number;
+  itemCode?: string | null;
+  itemName?: string | null;
+  partNumber?: string | null;
+  uom?: string | null;
+  quantity?: number | null;
+}
+
+/** Trạng thái phiếu ở bảng chung dùng bên Xuất chuyển kho */
+export const REQUISITION_STATUS = {
+  APPROVED: "APPROVED",
+  EXPORTING: "EXPORTING",
+  DONE: "DONE",
+} as const;
+
+/** Nhãn bên Xuất: APPROVED (đã duyệt) hiển thị "Chờ xuất" */
+const REQUISITION_STATUS_LABEL: Record<string, string> = {
+  APPROVED: "Chờ xuất",
+  EXPORTING: "Đang xuất",
+  DONE: "Hoàn thành",
+};
+
+/** Ghi chú ở hộp xác nhận hoàn thành phiếu SAP */
+export const SAP_CLOSE_NOTE = "Phiếu SAP sẽ được đóng luôn bên SAP.";
+
+/** Phiếu cần hoàn thành */
+export interface RequisitionToComplete {
+  code: string;
+  requisitionId?: number;
+  source?: "SAP" | "TEMIN" | "PLANNING";
+  docEntry?: number;
+}
+
+/** Cột source của bảng chung: phiếu SAP / phiếu tạo trên Tem-in (WMS) */
+const REQUISITION_SOURCE_SAP = "SAP";
+const REQUISITION_SOURCE_TEMIN = "WMS";
+/** Phiếu Planning gửi sang qua POST /material-requisitions/full (requestCode = WO) */
+const REQUISITION_SOURCE_PLANNING = "PLANNING";
+
+/** Cột source của bảng chung → nguồn của dòng bên Xuất (không phải SAP / PLANNING → Tem-in) */
+function rowSourceOf(source?: string | null): "SAP" | "TEMIN" | "PLANNING" {
+  const s = (source ?? "").trim().toUpperCase();
+  return s === REQUISITION_SOURCE_SAP
+    ? "SAP"
+    : s === REQUISITION_SOURCE_PLANNING
+      ? "PLANNING"
+      : "TEMIN";
+}
+
+/** Mã yêu cầu của phiếu bảng chung: requestCode, chưa có thì SAP = docEntry, Tem-in = id */
+function requisitionCode(d: RequisitionDto): string {
+  const code = (d.requestCode ?? "").trim();
+  if (code) {
+    return code;
+  }
+  const isSap = (d.source ?? "").toUpperCase() === REQUISITION_SOURCE_SAP;
+  return String((isSap ? d.docEntry : d.id) ?? "");
+}
+
+/** summary BE trả source (SAP / WMS / PLANNING) khớp nguồn của dòng; thiếu 1 trong 2 → coi là khớp */
+function sameSource(
+  source?: string | null,
+  rowSource?: "SAP" | "TEMIN" | "PLANNING",
+): boolean {
+  const s = (source ?? "").trim().toUpperCase();
+  if (!s || !rowSource) {
+    return true;
+  }
+  return rowSourceOf(s) === rowSource;
+}
+
+/** Số request song song khi lưu dòng vật tư của phiếu SAP */
+const REQUISITION_ITEM_CONCURRENCY = 6;
+
+function requisitionStatusLabel(status?: string | null): string {
+  return (
+    REQUISITION_STATUS_LABEL[(status ?? "").trim().toUpperCase()] ?? "Chờ xuất"
+  );
+}
+
+/** Đã duyệt trở đi (APPROVED / EXPORTING / DONE) — phiếu thuộc bên Xuất */
+function isExportStatus(status?: string | null): boolean {
+  return (status ?? "").trim().toUpperCase() in REQUISITION_STATUS_LABEL;
 }
 
 /** Trường của warehouse-transfer-details lấy nguyên từ /api/inventory (cùng tên) */
@@ -185,8 +298,19 @@ function parentReelOf(d: {
     : "";
 }
 
-/** Số request summary tiến độ chạy song song (danh sách Xuất chuyển kho) */
+/** Số request chi tiết phiên chạy song song khi cộng SL các phiên trước */
 const SUMMARY_CONCURRENCY = 6;
+
+/** Số phiên gần nhất quét khi tự tính SL đã xuất của phiếu ở các phiên khác */
+const PRIOR_SESSION_SCAN_LIMIT = 500;
+
+/** SL / số thùng đã xuất của 1 phiếu ở các phiên khác, kèm theo từng mã vật tư */
+export interface TransferPriorTotals {
+  qty: number;
+  boxes: number;
+  /** Key = mã vật tư (sapCode) */
+  items: Map<string, { qty: number; boxes: number }>;
+}
 
 /** Trạng thái phiên xuất chuyển kho (cột status) */
 export const TRANSFER_SESSION_STATUS = {
@@ -255,9 +379,9 @@ export interface WarehouseTransferSessionDto {
   totalQuantity?: number | null;
   /** Tổng SL đã scan của phiên (BE bổ sung sau) */
   scannedQuantity?: number | null;
-  /** docEntry các phiếu OWTQ của phiên */
-  owtqList?: Array<number | string | null> | null;
-  owtqSessions?: Array<{ owtqDocEntry?: number | null } | null> | null;
+  /** id các phiếu (bảng chung material_requisitions) của phiên */
+  materialRequisitionIds?: Array<number | null> | null;
+  materialRequisitions?: Array<RequisitionDto | null> | null;
 }
 
 /** GET /warehouse-transfer-sessions — mảng hoặc trang Spring Data */
@@ -271,8 +395,8 @@ type WarehouseTransferSessionPageDto =
 /** GET /warehouse-transfer-sessions/{id}/detail (chỉ các trường dùng tới) */
 interface WarehouseTransferSessionDetailDto {
   session?: WarehouseTransferSessionDto | null;
-  /** Các phiếu của phiên — owtqDocEntry = docEntry của /owtq/{docEntry} */
-  owtqSessions?: Array<{ owtqDocEntry?: number | null } | null> | null;
+  /** Các phiếu của phiên (header + dòng vật tư, bảng chung material_requisitions) */
+  materialRequisitions?: Array<RequisitionDto | null> | null;
   /** Các thùng đã scan trong phiên (bản ghi warehouse-transfer-details) */
   details?: Array<WarehouseTransferDetailDto | null> | null;
   /** Các pallet đã scan của phiên (POST /scan-pallets) + thùng trên pallet */
@@ -316,12 +440,41 @@ interface WarehouseTransferDetailDto {
   sapCode?: string | null;
   expirationDate?: string | null;
   manufacturingDate?: string | null;
-  owtqDocEntry?: number | null;
+  /** Phiếu + dòng vật tư (bảng chung) mà thùng được phân vào */
+  materialRequisitionId?: number | null;
+  materialRequisitionItemId?: number | null;
   initialQuantity?: number | null;
   /** Mã tách: ReelID thùng cha (BE bổ sung cột) */
   parentMaterialIdentifier?: string | null;
   /** Mã tách: "SPLIT_FROM:<ReelID cha>" — dự phòng khi BE chưa có parentMaterialIdentifier */
   comments?: string | null;
+  lineNum?: number | null;
+  spMaterialName?: string | null;
+  createdBy?: string | null;
+  createdAt?: string | null;
+}
+
+/** 1 thùng khai báo SL đã lưu (bản ghi warehouse-transfer-details, reelId trống) */
+export interface TransferSessionDeclare {
+  id: number | null;
+  materialRequisitionId: number | null;
+  /** Mã yêu cầu của phiếu (theo phiếu của phiên) */
+  requestCode: string;
+  lineNum: number | null;
+  materialCode: string;
+  materialName: string;
+  /** SL của thùng */
+  quantity: number;
+  /** Các thùng cùng 1 lần khai báo có chung createdAt */
+  group: string;
+  /** Ghi chú (cột comments) */
+  note: string;
+  /** Lô (cột lot) */
+  lot: string;
+  /** Ngày sản xuất đã lưu (epoch giây như bản ghi tồn kho) */
+  manufacturingDate: string;
+  by: string;
+  at: string;
 }
 
 /** 1 thùng đã lưu trong phiên */
@@ -344,6 +497,8 @@ export interface TransferSessionBox {
   initialQuantity: number;
   /** Mã tách: ReelID thùng cha ("" = thùng xuất bình thường) */
   parentReelId: string;
+  /** id phiếu (bảng chung) mà thùng thuộc về */
+  requisitionId: number | null;
 }
 
 /** Chi tiết 1 phiên xuất chuyển kho */
@@ -353,14 +508,18 @@ export interface WarehouseTransferSessionDetail {
   session: WarehouseTransferSessionDto | null;
   status: string;
   note: string;
-  /** docEntry các phiếu OWTQ của phiên */
+  /** Mã yêu cầu các phiếu của phiên */
   requestCodes: string[];
+  /** Các phiếu của phiên (dựng từ materialRequisitions của chi tiết phiên) */
+  requests: ExportRequest[];
   /** ReelID các thùng đã scan */
   reelIds: string[];
   /** Các thùng đã lưu trong phiên (kèm id bản ghi) */
   boxes: TransferSessionBox[];
   /** Các pallet đã scan của phiên */
   pallets: TransferSessionPallet[];
+  /** Các thùng khai báo SL của phiên */
+  declares: TransferSessionDeclare[];
 }
 
 /** 1 dòng tab Đang xử lý — 1 phiên xuất chuyển kho */
@@ -368,8 +527,10 @@ export interface TransferSessionRow {
   id: number;
   status: string;
   note: string;
-  /** docEntry các phiếu OWTQ của phiên */
+  /** Mã yêu cầu các phiếu của phiên */
   requestCodes: string[];
+  /** id các phiếu (bảng chung) của phiên */
+  requisitionIds: number[];
   createdBy: string;
   /** dd/MM/yyyy HH:mm */
   createdAt: string;
@@ -404,6 +565,15 @@ export interface ExportRequestListRow {
   description: string;
   /** Tiến độ xuất (%) */
   progress: number;
+  /** Xuất chuyển kho: phiếu SAP (OWTQ) / phiếu đề nghị tạo trên Tem-in (mã = id) */
+  source?: "SAP" | "TEMIN" | "PLANNING";
+  /** Xuất chuyển kho: id phiếu ở bảng chung material_requisitions */
+  requisitionId?: number;
+  /** Phiếu SAP: docEntry OWTQ — dùng đóng phiếu bên SAP */
+  docEntry?: number;
+  /** Xuất chuyển kho: người phê duyệt + thời điểm duyệt ("" khi BE không còn giữ) */
+  approver?: string;
+  approvedAt?: string;
   /** Xuất chuyển kho: tổng SL yêu cầu của phiếu (OWTQ totalQuantity) */
   requiredQty?: number;
   /** Xuất chuyển kho: SL / số thùng đã scan (summary) — undefined khi chưa tải */
@@ -411,9 +581,11 @@ export interface ExportRequestListRow {
   scannedBoxes?: number;
 }
 
-/** GET /warehouse-transfer-details/summary/{owtqDocEntry} */
+/** GET /warehouse-transfer-details/summary/{requestCode} */
 export interface TransferDetailSummary {
-  owtqDocEntry: number;
+  requestCode: string;
+  /** SAP / WMS */
+  source?: string | null;
   /** Số thùng đã scan của phiếu */
   numberOfRecord: number;
   /** Tổng SL đã scan của phiếu */
@@ -599,6 +771,8 @@ export class WarehouseExportService {
   >();
   readonly lastListTab = new Map<string, string>();
   processingCountCache: number | null = null;
+  /** docEntry đã đóng bên SAP trong lần mở trang này */
+  private readonly sapClosedDocs = new Set<number>();
 
   private readonly mockRequests: ExportRequest[] = [
     {
@@ -717,6 +891,8 @@ export class WarehouseExportService {
 
   /** Tên kho SAP (GET /api/owhs) — dùng chung trong phiên */
   private sapWarehouseNames$: Observable<Map<string, string>> | null = null;
+  /** Bảng chung đề nghị lĩnh (Đề nghị lĩnh / Phê duyệt / Xuất chuyển kho) */
+  private readonly requisitionUrl = `${environment.baseInTemApiUrl}/material-requisitions`;
   /** Danh sách kho (GET /api/location/area) — dùng chung trong phiên */
   private warehouseAreas$: Observable<ExportWarehouseArea[]> | null = null;
   /** Bảng mã SAP → vị trí (mọi kho) + lần tải đang chạy (nhiều mã gọi cùng lúc chỉ tải 1 lần) */
@@ -734,11 +910,13 @@ export class WarehouseExportService {
     private listMaterialService: ListMaterialService,
     private palletMngtService: PalletMngtService,
     private applicationConfigService: ApplicationConfigService,
+    private authServer: AuthServerProvider,
+    private httpBackend: HttpBackend,
   ) {}
 
   /**
-   * Tra yêu cầu chuyển kho theo mã (docEntry SAP) — null nếu không có.
-   * GET /owtq/{docEntry}: header + lines (WTQ1) → vật tư cần xuất.
+   * Tra yêu cầu chuyển kho theo mã ở bảng chung (Tem-in = id, SAP = docEntry) — null nếu không có.
+   * Dùng khi chỉ có mã; có id phiếu thì gọi getRequisitionRequest.
    */
   getRequest(code: string): Observable<ExportRequest | null> {
     const key = code.trim().toLowerCase();
@@ -749,20 +927,61 @@ export class WarehouseExportService {
         items: mock.items.map((i) => ({ ...i, scannedQty: 0 })),
       }).pipe(delay(150));
     }
-    return this.getOwtq(code).pipe(
-      map((dto) =>
-        dto
-          ? {
-              code: String(dto.docEntry),
-              items: this.toOwtqItems(dto),
-              transferInfo: {
-                deliveryDate: this.formatUsDate(dto.docDueDate ?? dto.docDate),
-                fromLabel: (dto.uPurNvGiao ?? "").trim() || (dto.filler ?? ""),
-                toLabel: (dto.uPurNvNhan ?? "").trim() || (dto.toWhsCode ?? ""),
-              },
-            }
-          : null,
+    return this.findTeminRequisition(code).pipe(
+      switchMap((temin) => (temin ? of(temin) : this.findSapRequisition(code))),
+      switchMap((d) =>
+        d?.id == null ? of(null) : this.getRequisitionRequest(d.id),
       ),
+    );
+  }
+
+  /** Phiếu bảng chung theo id → yêu cầu xuất (GET /material-requisitions/{id}/full) */
+  getRequisitionRequest(id: number): Observable<ExportRequest | null> {
+    return this.http
+      .get<RequisitionDto | null>(`${this.requisitionUrl}/${id}/full`)
+      .pipe(
+        map((d) => (d?.id != null ? this.toRequisitionRequest(d) : null)),
+        catchError((err: HttpErrorResponse) =>
+          err.status === 404 ? of(null) : throwError(() => err),
+        ),
+      );
+  }
+
+  /**
+   * Đổi trạng thái các phiếu của phiên (EXPORTING khi tạo phiên, DONE khi Hoàn thành) —
+   * PATCH /material-requisitions/{id} theo id phiếu ở bảng chung. Trả số phiếu lỗi.
+   */
+  setRequisitionStatus(
+    requisitionIds: number[],
+    status: (typeof REQUISITION_STATUS)[keyof typeof REQUISITION_STATUS],
+    user: string,
+  ): Observable<number> {
+    const ids = [...new Set(requisitionIds)];
+    if (!ids.length) {
+      return of(0);
+    }
+    return from(ids).pipe(
+      mergeMap(
+        (id) =>
+          this.http
+            .patch(
+              `${this.requisitionUrl}/${id}`,
+              {
+                id,
+                status,
+                updatedBy: user,
+                updatedAt: new Date().toISOString(),
+              },
+              { headers: { "Content-Type": "application/merge-patch+json" } },
+            )
+            .pipe(
+              map(() => true),
+              catchError(() => of(false)),
+            ),
+        REQUISITION_ITEM_CONCURRENCY,
+      ),
+      toArray(),
+      map((results) => results.filter((ok) => !ok).length),
     );
   }
 
@@ -976,7 +1195,8 @@ export class WarehouseExportService {
 
   /**
    * Danh sách yêu cầu xuất kho, phân trang (pageIndex từ 0).
-   * - Xuất chuyển kho: GET {planningSapApiUrl}/owtq?page=&size= (mới nhất trước, page từ 0).
+   * - Xuất chuyển kho: GET /material-requisitions (bảng chung: phiếu Tem-in đã duyệt + phiếu SAP
+   *   đã tích chọn; Chờ xuất / Đang xuất / Hoàn thành), mới nhất trước. Phiếu SAP khác tra qua ô nhập mã.
    * - Xuất kho khuyến nghị: GET {planningSapApiUrl}/planning-work-orders?page=&size= (page từ 0).
    */
   getExportRequestList(
@@ -985,31 +1205,22 @@ export class WarehouseExportService {
     pageSize: number,
     kind: "request" | "planning" = "request",
     /**
-     * Xuất chuyển kho: lọc theo param của GET /owtq (docEntry, docDate, docDueDate, filler,
-     * toWhsCode, uPurNvGiao, uPurNvNhan, remark). Ô trống không gửi; ngày dạng yyyy-MM-dd.
+     * Xuất chuyển kho: ô lọc header (docEntry, docDate, docDueDate, filler, toWhsCode, uPurNvGiao,
+     * uPurNvNhan, approver, status, source, remark) → Criteria của bảng chung. Ô trống không gửi; ngày dạng yyyy-MM-dd.
      */
     filters: Record<string, string> = {},
+    /** Nguồn phiếu bảng chung cần lấy (source.in) — không truyền = mọi nguồn */
+    sources?: string[],
   ): Observable<ExportRequestListPage> {
     if (kind === "request") {
-      const params: Record<string, string | number> = {
-        page: pageIndex,
-        size: pageSize,
-      };
-      for (const [key, value] of Object.entries(filters)) {
-        const v = (value ?? "").trim();
-        if (v) {
-          params[key] = v;
-        }
-      }
+      // Chỉ phiếu trong bảng chung (Tem-in đã duyệt + phiếu SAP đã tích chọn) — không tải cả OWTQ
       return forkJoin([
-        this.http.get<OwtqPageDto>(`${environment.planningSapApiUrl}/owtq`, {
-          params,
-        }),
+        this.getRequisitionPage(pageIndex, pageSize, filters, sources),
         this.getSapWarehouseNames(),
       ]).pipe(
         map(([page, names]) => ({
-          rows: (page.content ?? []).map((dto) => this.toOwtqRow(dto, names)),
-          total: page.totalElements ?? 0,
+          rows: page.rows.map((d) => this.toRequisitionRow(d, names)),
+          total: page.total,
         })),
       );
     }
@@ -1075,11 +1286,11 @@ export class WarehouseExportService {
   }
 
   /**
-   * Xuất chuyển kho — tạo phiên từ các phiếu đã tích (POST /warehouse-transfer-sessions).
-   * Trả về id phiên.
+   * Xuất chuyển kho — tạo phiên từ các phiếu đã tích (POST /warehouse-transfer-sessions,
+   * materialRequisitionIds = id phiếu ở bảng chung). Trả về id phiên.
    */
   createTransferSession(
-    requestCodes: string[],
+    requisitionIds: number[],
     user: string,
     note = "",
   ): Observable<number> {
@@ -1097,7 +1308,7 @@ export class WarehouseExportService {
           updatedBy: user,
           deletedAt: null,
           deletedBy: null,
-          owtqList: requestCodes.map((c) => Number(c.trim())),
+          materialRequisitionIds: requisitionIds,
         },
       )
       .pipe(
@@ -1121,8 +1332,12 @@ export class WarehouseExportService {
   saveTransferDetail(
     sessionId: number,
     box: ExportScannedBox,
-    /** Phiếu (owtqDocEntry) + dòng WTQ1 (lineNum) mà thùng được phân vào */
-    link: { owtqDocEntry?: number; lineNum?: number },
+    /** Phiếu + dòng vật tư (bảng chung) mà thùng được phân vào */
+    link: {
+      materialRequisitionId?: number;
+      materialRequisitionItemId?: number;
+      lineNum?: number;
+    },
     user: string,
     /** Trường bổ sung (vd parentMaterialIdentifier của mã tách) */
     extra: Record<string, unknown> = {},
@@ -1144,7 +1359,8 @@ export class WarehouseExportService {
         .post(`${environment.baseInTemApiUrl}/warehouse-transfer-details`, {
           ...sameName,
           lineNum: link.lineNum ?? 0,
-          owtqDocEntry: link.owtqDocEntry ?? null,
+          materialRequisitionId: link.materialRequisitionId ?? null,
+          materialRequisitionItemId: link.materialRequisitionItemId ?? null,
           reelId: box.reelId,
           partNumber: str("partNumber") ?? box.partNumber ?? null,
           vendor: str("vendor") ?? str("vendorName"),
@@ -1177,17 +1393,80 @@ export class WarehouseExportService {
   }
 
   /**
+   * Lưu 1 thùng khai báo SL (hàng không có QR) vào phiên — POST /warehouse-transfer-details
+   * với reelId trống (userData1-3 = "NO" như quy tắc chung). Các thùng cùng 1 lần khai báo
+   * có chung createdAt. SL tính vào summary của phiếu như thùng scan.
+   * Trả về id bản ghi (null nếu BE không trả).
+   */
+  saveTransferDeclare(
+    sessionId: number,
+    declare: {
+      materialRequisitionId: number | null;
+      materialRequisitionItemId: number | null;
+      lineNum: number | null;
+      materialCode: string;
+      materialName: string;
+      quantity: number;
+      /** Thời điểm khai báo (ISO) — dùng chung cho mọi thùng của 1 lần khai */
+      at: string;
+      /** Ghi chú → cột comments (varchar 50) */
+      note: string;
+      /** Lô → cột lot */
+      lot: string;
+      /** Ngày sản xuất → cột manufacturingDate (epoch giây, cùng dạng bản ghi tồn kho) */
+      manufacturingDate: string | null;
+    },
+    user: string,
+  ): Observable<number | null> {
+    return this.http
+      .post(`${environment.baseInTemApiUrl}/warehouse-transfer-details`, {
+        reelId: null,
+        lineNum: declare.lineNum ?? 0,
+        materialRequisitionId: declare.materialRequisitionId,
+        materialRequisitionItemId: declare.materialRequisitionItemId,
+        sapCode: declare.materialCode || null,
+        spMaterialName: declare.materialName.slice(0, 255) || null,
+        lot: declare.lot.trim() || null,
+        manufacturingDate: declare.manufacturingDate,
+        initialQuantity: declare.quantity,
+        quantityOverride: declare.quantity,
+        userData1: "NO",
+        userData2: "NO",
+        userData3: "NO",
+        comments: declare.note.slice(0, 50) || null,
+        createdBy: user,
+        createdAt: declare.at,
+        updatedBy: user,
+        updatedAt: declare.at,
+        panaSendStatus: false,
+        sapSendStatus: false,
+        warehouseTransferSessionId: sessionId,
+        warehouseTransferSession: { id: sessionId },
+      })
+      .pipe(
+        map((res) => {
+          const id = Number((res as { id?: unknown } | null)?.id);
+          return Number.isFinite(id) ? id : null;
+        }),
+      );
+  }
+
+  /**
    * SL / số thùng đã scan của 1 phiếu (gộp mọi phiên) —
-   * GET /warehouse-transfer-details/summary/{owtqDocEntry}. Lỗi / không có → null.
+   * GET /warehouse-transfer-details/summary/{requestCode}. Lỗi / không có / khác nguồn → null.
    */
   getTransferDetailSummary(
-    owtqDocEntry: string,
+    requestCode: string,
+    source?: "SAP" | "TEMIN" | "PLANNING",
   ): Observable<TransferDetailSummary | null> {
     return this.http
       .get<TransferDetailSummary | null>(
-        `${environment.baseInTemApiUrl}/warehouse-transfer-details/summary/${encodeURIComponent(owtqDocEntry)}`,
+        `${environment.baseInTemApiUrl}/warehouse-transfer-details/summary/${encodeURIComponent(requestCode)}`,
       )
-      .pipe(catchError(() => of(null)));
+      .pipe(
+        map((s) => (s && sameSource(s.source, source) ? s : null)),
+        catchError(() => of(null)),
+      );
   }
 
   /** Lưu pallet đã scan vào phiên — POST /scan-pallets → id bản ghi (BE không trả → null) */
@@ -1246,6 +1525,49 @@ export class WarehouseExportService {
   }
 
   /** Danh sách kho (khu vực) — GET /api/location/area (1 lần / phiên) */
+  /**
+   * Hoàn thành đề nghị: phiếu SAP đóng bên SAP trước, thành công mới đổi DONE ở bảng chung;
+   * phiếu Tem-in / Planning chỉ đổi DONE. Trả về lỗi của từng phiếu (rỗng = xong hết).
+   */
+  completeRequisitions(
+    list: RequisitionToComplete[],
+    user: string,
+  ): Observable<string[]> {
+    return from(list).pipe(
+      concatMap((r) => {
+        const id = r.requisitionId;
+        if (id == null) {
+          return of(`${r.code}: phiếu chưa có trong danh sách đề nghị`);
+        }
+        return this.closeSapRequest(r).pipe(
+          switchMap((error) =>
+            error
+              ? of(`${r.code}: ${error}`)
+              : this.setRequisitionStatus(
+                  [id],
+                  REQUISITION_STATUS.DONE,
+                  user,
+                ).pipe(
+                  map((failed) =>
+                    failed ? `${r.code}: chưa đổi được trạng thái` : "",
+                  ),
+                ),
+          ),
+        );
+      }),
+      toArray(),
+      map((errors) => errors.filter(Boolean)),
+    );
+  }
+
+  /** Các phiếu đã hoàn thành trong số id truyền vào (trạng thái mới nhất ở BE) */
+  getDoneRequisitionCodes(ids: number[]): Observable<string[]> {
+    return this.queryRequisitions({
+      "id.in": ids.join(","),
+      "status.equals": REQUISITION_STATUS.DONE,
+    }).pipe(map((rows) => rows.map((d) => requisitionCode(d))));
+  }
+
   getWarehouseAreaList(): Observable<ExportWarehouseArea[]> {
     return this.getWarehouseAreas();
   }
@@ -1256,45 +1578,83 @@ export class WarehouseExportService {
   }
 
   /**
-   * Xuất chuyển kho — tiến độ các phiếu: GET {testApiUrl}/warehouse-transfer-details/summary/{docEntry}
-   * cho từng phiếu (song song có giới hạn), điền SL / số thùng đã scan + % vào chính các dòng.
-   * Phiếu tra lỗi giữ nguyên (0%).
+   * SL đã xuất của 1 phiếu ở các phiên khác (không tính phiên đang mở) — tự tính từ chi tiết phiên
+   * (thùng scan + khai báo SL có materialRequisitionId = phiếu; bỏ mã tách). Dùng khi summary BE
+   * chưa có dữ liệu. Quét PRIOR_SESSION_SCAN_LIMIT phiên mới nhất chưa xoá.
    */
-  fillTransferProgress(rows: ExportRequestListRow[]): Observable<void> {
-    const targets = rows.filter((r) => /^\d+$/.test(r.code));
-    if (!targets.length) {
-      return of(undefined);
-    }
-    return from(targets).pipe(
-      mergeMap(
-        (row) =>
-          this.http
-            .get<TransferDetailSummary | null>(
-              `${environment.baseInTemApiUrl}/warehouse-transfer-details/summary/${row.code}`,
-              // `${environment.testApiUrl}/warehouse-transfer-details/summary/${row.code}`,
+  getPriorTransferTotals(
+    requisitionId: number,
+    excludeSessionId?: number,
+  ): Observable<TransferPriorTotals> {
+    return this.http
+      .get<WarehouseTransferSessionPageDto>(
+        `${environment.baseInTemApiUrl}/warehouse-transfer-sessions`,
+        {
+          params: {
+            page: 0,
+            size: PRIOR_SESSION_SCAN_LIMIT,
+            sort: "id,desc",
+            "deletedAt.specified": false,
+          },
+        },
+      )
+      .pipe(
+        map((res) =>
+          (Array.isArray(res) ? res : (res?.content ?? []))
+            .filter(
+              (ss) =>
+                ss?.id != null &&
+                ss.id !== excludeSessionId &&
+                !ss.deletedAt &&
+                this.toSessionRow(ss).requisitionIds.includes(requisitionId),
             )
-            .pipe(
-              map((s) => ({ row, s })),
-              catchError(() => of({ row, s: null })),
-            ),
-        SUMMARY_CONCURRENCY,
-      ),
-      map(({ row, s }) => {
-        if (!s) {
-          return;
-        }
-        const scanned = Number(s.totalQuantity) || 0;
-        const required = row.requiredQty ?? 0;
-        row.scannedQty = scanned;
-        row.scannedBoxes = Number(s.numberOfRecord) || 0;
-        row.progress =
-          required > 0
-            ? Math.min(100, Math.round((scanned / required) * 100))
-            : 0;
-      }),
-      toArray(),
-      map(() => undefined),
-    );
+            .map((ss) => ss.id as number),
+        ),
+        switchMap((ids) =>
+          ids.length
+            ? from(ids).pipe(
+                mergeMap(
+                  (id) =>
+                    this.getTransferSessionDetail(id).pipe(
+                      catchError(() =>
+                        of(null as WarehouseTransferSessionDetail | null),
+                      ),
+                    ),
+                  SUMMARY_CONCURRENCY,
+                ),
+                toArray(),
+              )
+            : of([] as Array<WarehouseTransferSessionDetail | null>),
+        ),
+        map((details) => {
+          const totals: TransferPriorTotals = {
+            qty: 0,
+            boxes: 0,
+            items: new Map(),
+          };
+          const add = (code: string, qty: number): void => {
+            const cur = totals.items.get(code) ?? { qty: 0, boxes: 0 };
+            cur.qty += qty;
+            cur.boxes += 1;
+            totals.items.set(code, cur);
+            totals.qty += qty;
+            totals.boxes += 1;
+          };
+          for (const d of details) {
+            for (const b of d?.boxes ?? []) {
+              if (b.requisitionId === requisitionId && !b.parentReelId) {
+                add(b.sapCode, b.quantity);
+              }
+            }
+            for (const x of d?.declares ?? []) {
+              if (x.materialRequisitionId === requisitionId) {
+                add(x.materialCode, x.quantity);
+              }
+            }
+          }
+          return totals;
+        }),
+      );
   }
 
   /** Tab Đang xử lý: danh sách phiên, phân trang (pageIndex từ 0) — GET /warehouse-transfer-sessions */
@@ -1353,7 +1713,7 @@ export class WarehouseExportService {
       .pipe(map((res) => (res?.id != null ? res : body)));
   }
 
-  /** Chi tiết phiên: các phiếu OWTQ + các thùng đã scan (GET /warehouse-transfer-sessions/{id}/detail) */
+  /** Chi tiết phiên: các phiếu (bảng chung) + các thùng đã scan (GET /warehouse-transfer-sessions/{id}/detail) */
   getTransferSessionDetail(
     sessionId: number,
   ): Observable<WarehouseTransferSessionDetail> {
@@ -1363,62 +1723,89 @@ export class WarehouseExportService {
         // `${environment.testApiUrl}/warehouse-transfer-sessions/${sessionId}/detail`,
       )
       .pipe(
-        map((dto) => ({
-          sessionId: dto.session?.id ?? sessionId,
-          session: dto.session ?? null,
-          status: dto.session?.status ?? "",
-          note: dto.session?.note ?? "",
-          requestCodes: [
-            ...new Set(
-              (dto.owtqSessions ?? [])
-                .map((o) => o?.owtqDocEntry)
-                .filter((x): x is number => x != null)
-                .map(String),
-            ),
-          ],
-          // Mã tách (có thùng cha / SL xuất đúng bằng 0) chỉ để tham chiếu — không khôi phục thành thùng xuất
-          reelIds: [
-            ...new Set(
-              (dto.details ?? [])
-                .filter(
-                  (d) =>
-                    !parentReelOf(d ?? {}) &&
-                    // quantityOverride null = thùng chưa lưu SL riêng (vẫn là thùng xuất); chỉ đúng 0 mới là mã tách
-                    d?.quantityOverride !== 0,
-                )
-                .map((d) => (d?.reelId ?? "").trim())
-                .filter(Boolean),
-            ),
-          ],
-          boxes: (dto.details ?? [])
-            .map(
-              (d): TransferSessionBox => ({
-                id: d?.id ?? null,
-                reelId: (d?.reelId ?? "").trim(),
-                quantity: Number(d?.quantityOverride) || 0,
-                location: (d?.locationOverride ?? "").trim(),
-                lot: (d?.lot ?? "").trim(),
-                partNumber: (d?.partNumber ?? "").trim(),
-                sapCode: (d?.sapCode ?? "").trim(),
-                expirationDate: (d?.expirationDate ?? "").trim(),
-                manufacturingDate: (d?.manufacturingDate ?? "").trim(),
-                initialQuantity: Number(d?.initialQuantity) || 0,
-                parentReelId: parentReelOf(d ?? {}),
-              }),
-            )
-            .filter((d) => !!d.reelId),
-          pallets: (dto.scannedPallets ?? [])
-            .map(
-              (p): TransferSessionPallet => ({
-                id: p?.id ?? null,
-                palletCode: (p?.serialPallet ?? "").trim(),
-                reelIds: (p?.boxes ?? [])
-                  .map((b) => (b?.reelId ?? "").trim())
+        map((dto): WarehouseTransferSessionDetail => {
+          const requisitions = (dto.materialRequisitions ?? []).filter(
+            (d): d is RequisitionDto => d?.id != null,
+          );
+          const codes = new Map(
+            requisitions.map((d) => [d.id as number, requisitionCode(d)]),
+          );
+          const codeOfRequisition = (id?: number | null): string =>
+            id != null ? (codes.get(id) ?? "") : "";
+          return {
+            sessionId: dto.session?.id ?? sessionId,
+            session: dto.session ?? null,
+            status: dto.session?.status ?? "",
+            note: dto.session?.note ?? "",
+            requestCodes: [...new Set(codes.values())],
+            requests: requisitions.map((d) => this.toRequisitionRequest(d)),
+            // Mã tách (có thùng cha / SL xuất đúng bằng 0) chỉ để tham chiếu — không khôi phục thành thùng xuất
+            reelIds: [
+              ...new Set(
+                (dto.details ?? [])
+                  .filter(
+                    (d) =>
+                      !parentReelOf(d ?? {}) &&
+                      // quantityOverride null = thùng chưa lưu SL riêng (vẫn là thùng xuất); chỉ đúng 0 mới là mã tách
+                      d?.quantityOverride !== 0,
+                  )
+                  .map((d) => (d?.reelId ?? "").trim())
                   .filter(Boolean),
-              }),
-            )
-            .filter((p) => !!p.palletCode),
-        })),
+              ),
+            ],
+            boxes: (dto.details ?? [])
+              .map(
+                (d): TransferSessionBox => ({
+                  id: d?.id ?? null,
+                  reelId: (d?.reelId ?? "").trim(),
+                  quantity: Number(d?.quantityOverride) || 0,
+                  location: (d?.locationOverride ?? "").trim(),
+                  lot: (d?.lot ?? "").trim(),
+                  partNumber: (d?.partNumber ?? "").trim(),
+                  sapCode: (d?.sapCode ?? "").trim(),
+                  expirationDate: (d?.expirationDate ?? "").trim(),
+                  manufacturingDate: (d?.manufacturingDate ?? "").trim(),
+                  initialQuantity: Number(d?.initialQuantity) || 0,
+                  parentReelId: parentReelOf(d ?? {}),
+                  requisitionId: d?.materialRequisitionId ?? null,
+                }),
+              )
+              .filter((d) => !!d.reelId),
+            pallets: (dto.scannedPallets ?? [])
+              .map(
+                (p): TransferSessionPallet => ({
+                  id: p?.id ?? null,
+                  palletCode: (p?.serialPallet ?? "").trim(),
+                  reelIds: (p?.boxes ?? [])
+                    .map((b) => (b?.reelId ?? "").trim())
+                    .filter(Boolean),
+                }),
+              )
+              .filter((p) => !!p.palletCode),
+            declares: (dto.details ?? [])
+              .filter(
+                (d): d is WarehouseTransferDetailDto =>
+                  !!d && !(d.reelId ?? "").trim(),
+              )
+              .map(
+                (d): TransferSessionDeclare => ({
+                  id: d.id ?? null,
+                  materialRequisitionId: d.materialRequisitionId ?? null,
+                  requestCode: codeOfRequisition(d.materialRequisitionId),
+                  lineNum: d.lineNum ?? null,
+                  materialCode: (d.sapCode ?? "").trim(),
+                  materialName: (d.spMaterialName ?? "").trim(),
+                  quantity: Number(d.quantityOverride) || 0,
+                  group: d.createdAt ?? String(d.id),
+                  note: (d.comments ?? "").trim(),
+                  lot: (d.lot ?? "").trim(),
+                  manufacturingDate: (d.manufacturingDate ?? "").trim(),
+                  by: (d.createdBy ?? "").trim(),
+                  at: d.createdAt ?? "",
+                }),
+              ),
+          };
+        }),
       );
   }
 
@@ -1677,19 +2064,27 @@ export class WarehouseExportService {
 
   /**
    * Khuyến nghị Planning — Gửi: cập nhật 1 thùng đã scan.
-   * PATCH {planningSapApiUrl}/dnlnvl-detail-details
+   * PATCH {planningGatewayUrl}/dnlnvl-detail-details (Bearer token người dùng).
+   * Gọi qua HttpBackend (bỏ interceptor): gateway trả 401 không được đẩy người dùng ra đăng nhập.
    * body [{ dnlnvlDetailDetailId, scanCheck: 1, warehouseStatus: 0 }]
    */
   markPlanningReelScanned(detailDetailId: number): Observable<void> {
-    return this.http
-      .patch(`${environment.planningSapApiUrl}/dnlnvl-detail-details`, [
-        {
-          dnlnvlDetailDetailId: detailDetailId,
-          scanCheck: 1,
-          warehouseStatus: 0,
-        },
-      ])
-      .pipe(map(() => undefined));
+    return this.authServer.getToken().pipe(
+      switchMap((token) =>
+        new HttpClient(this.httpBackend).patch(
+          `${environment.planningGatewayUrl}/dnlnvl-detail-details`,
+          [
+            {
+              dnlnvlDetailDetailId: detailDetailId,
+              scanCheck: 1,
+              warehouseStatus: 0,
+            },
+          ],
+          { headers: { Authorization: `Bearer ${token}` } },
+        ),
+      ),
+      map(() => undefined),
+    );
   }
 
   /**
@@ -2361,14 +2756,20 @@ export class WarehouseExportService {
       id: s.id as number,
       status: s.status ?? "",
       note: s.note ?? "",
-      requestCodes: [
+      requisitionIds: [
         ...new Set(
           [
-            ...(s.owtqList ?? []),
-            ...(s.owtqSessions ?? []).map((o) => o?.owtqDocEntry),
-          ]
-            .filter((x) => x != null && String(x).trim() !== "")
-            .map((x) => String(x).trim()),
+            ...(s.materialRequisitionIds ?? []),
+            ...(s.materialRequisitions ?? []).map((d) => d?.id),
+          ].filter((id): id is number => id != null),
+        ),
+      ],
+      requestCodes: [
+        ...new Set(
+          (s.materialRequisitions ?? [])
+            .filter((d): d is RequisitionDto => d?.id != null)
+            .map((d) => requisitionCode(d))
+            .filter(Boolean),
         ),
       ],
       createdBy: s.createdBy ?? "",
@@ -2450,45 +2851,244 @@ export class WarehouseExportService {
       status: "Chờ xuất",
       warehouse: sapWhsLabel(dto.toWhsCode, names),
       description: dto.remark ?? "",
-      // Tiến độ điền sau theo summary (fillTransferProgress)
+      // Tiến độ điền sau (TransferService.fillProgress)
       progress: 0,
       requiredQty: Number(dto.totalQuantity) || 0,
+      source: "SAP",
+    };
+  }
+
+  /** Phiếu nguồn SAP → đóng bên SAP (qua BE Tem-in). Trả về lỗi, "" = xong / không phải phiếu SAP */
+  private closeSapRequest(r: RequisitionToComplete): Observable<string> {
+    if (r.source !== "SAP") {
+      return of("");
+    }
+    const docEntry = r.docEntry;
+    if (docEntry == null) {
+      return of("thiếu docEntry nên chưa đóng được bên SAP");
+    }
+    // Đã đóng SAP nhưng đổi trạng thái lỗi → bấm lại không gửi SAP lần 2
+    if (this.sapClosedDocs.has(docEntry)) {
+      return of("");
+    }
+    return this.http
+      .post(
+        this.applicationConfigService.getEndpointFor(
+          `/api/sap/inventory-transfer-request-close/${docEntry}`,
+        ),
+        null,
+      )
+      .pipe(
+        map(() => {
+          this.sapClosedDocs.add(docEntry);
+          return "";
+        }),
+        catchError((err: HttpErrorResponse) => {
+          const message = (err.error as { message?: string } | null)?.message;
+          return of(
+            `chưa đóng được bên SAP (${err.status === 502 && message ? message : `HTTP ${err.status}`})`,
+          );
+        }),
+      );
+  }
+
+  /** Phiếu bảng chung → dòng danh sách Xuất (mã: Tem-in = id, SAP = docEntry) */
+  private toRequisitionRow(
+    d: RequisitionDto,
+    names: Map<string, string>,
+  ): ExportRequestListRow {
+    return {
+      code: requisitionCode(d),
+      requisitionId: d.id,
+      docEntry: d.docEntry ?? undefined,
+      proposer: d.uPurNvGiao ?? "",
+      receivingUnit: d.uPurNvNhan ?? "",
+      issuingUnit: sapWhsLabel(d.fromWhsCode ?? d.filler, names),
+      createdDate: this.formatSapDate(d.docDate),
+      requestDate: this.formatSapDate(d.docDueDate),
+      status: requisitionStatusLabel(d.status),
+      approver: d.approver ?? "",
+      // BE chưa có trường ngày duyệt: updatedAt chỉ đúng khi phiếu còn APPROVED
+      approvedAt:
+        d.status === REQUISITION_STATUS.APPROVED
+          ? this.formatDateTime(d.updatedAt)
+          : "",
+      warehouse: sapWhsLabel(d.toWhsCode, names),
+      description: d.description ?? "",
+      progress: 0,
+      requiredQty: Number(d.totalQuantity) || 0,
+      source: rowSourceOf(d.source),
     };
   }
 
   /**
-   * Lines WTQ1 → vật tư của yêu cầu. materialCode = itemCode (mã SAP — khớp phần đầu
-   * userData4 của thùng). Cùng 1 mã ở nhiều dòng → gộp SL.
+   * Trang phiếu bên Xuất từ bảng chung (APPROVED / EXPORTING / DONE). Lọc Mã đề nghị: phiếu Tem-in
+   * theo id + phiếu SAP theo docEntry (2 lần gọi, không phân trang). Ô khác → Criteria tương ứng.
    */
-  private toOwtqItems(dto: OwtqDto): ExportRequestItem[] {
-    const byCode = new Map<string, ExportRequestItem>();
-    for (const line of dto.lines ?? []) {
-      const code = (line?.itemCode ?? "").trim();
-      if (!line || !code) {
-        continue;
-      }
-      const qty = Number(line.quantity) || 0;
-      const existing = byCode.get(code);
-      if (existing) {
-        existing.requiredQty += qty;
-        continue;
-      }
-      byCode.set(code, {
-        materialCode: code,
-        materialName: line.dscription ?? "",
-        requiredQty: qty,
-        scannedQty: 0,
-        warehouseCode: line.fromWhsCode ?? dto.filler ?? "",
-        partNumbers: line.uPartNumber ?? undefined,
-        uom: line.uomCode ?? undefined,
-        lineNum: line.lineNum ?? undefined,
-        toWhsCode: (line.whsCode ?? dto.toWhsCode ?? "").trim() || undefined,
-      });
+  private getRequisitionPage(
+    pageIndex: number,
+    pageSize: number,
+    filters: Record<string, string>,
+    sources?: string[],
+  ): Observable<{ rows: RequisitionDto[]; total: number }> {
+    const v = (key: string): string => (filters[key] ?? "").trim();
+    const criteria: Record<string, string> = {
+      "status.in": v("status") || Object.values(REQUISITION_STATUS).join(","),
+    };
+    // Lọc nguồn theo trang (Xuất chuyển kho / Xuất kho khuyến nghị); lọc Mã đề nghị bên dưới
+    // thêm source.equals → BE AND 2 điều kiện, nguồn ngoài trang trả rỗng
+    const sourceIn = v("source") || (sources ?? []).join(",");
+    if (sourceIn) {
+      criteria["source.in"] = sourceIn;
     }
-    return [...byCode.values()];
+    const fields: Array<[string, string]> = [
+      ["docDate", "docDate.equals"],
+      ["docDueDate", "docDueDate.equals"],
+      ["filler", "fromWhsCode.contains"],
+      ["toWhsCode", "toWhsCode.contains"],
+      ["uPurNvGiao", "uPurNvGiao.contains"],
+      ["uPurNvNhan", "uPurNvNhan.contains"],
+      ["approver", "approver.contains"],
+      ["remark", "description.contains"],
+    ];
+    for (const [key, param] of fields) {
+      if (v(key)) {
+        criteria[param] = v(key);
+      }
+    }
+    const code = v("docEntry");
+    if (code) {
+      // Tem-in theo id, SAP theo docEntry (chỉ mã số); Planning theo requestCode (= WO)
+      const numeric = /^\d+$/.test(code);
+      const none = of<RequisitionDto[]>([]);
+      return forkJoin([
+        numeric
+          ? this.queryRequisitions({
+              ...criteria,
+              "source.equals": REQUISITION_SOURCE_TEMIN,
+              "id.equals": code,
+            })
+          : none,
+        numeric
+          ? this.queryRequisitions({
+              ...criteria,
+              "source.equals": REQUISITION_SOURCE_SAP,
+              "docEntry.equals": code,
+            })
+          : none,
+        this.queryRequisitions({
+          ...criteria,
+          "source.equals": REQUISITION_SOURCE_PLANNING,
+          "requestCode.equals": code,
+        }),
+      ]).pipe(
+        map(([temin, sap, planning]) => ({
+          rows: [...temin, ...sap, ...planning],
+          total: temin.length + sap.length + planning.length,
+        })),
+      );
+    }
+    return this.http
+      .get<RequisitionDto[] | null>(this.requisitionUrl, {
+        params: {
+          ...criteria,
+          page: pageIndex,
+          size: pageSize,
+          sort: "id,desc",
+        },
+        observe: "response",
+      })
+      .pipe(
+        map((res) => ({
+          rows: res.body ?? [],
+          total: Number(res.headers.get("X-Total-Count")) || 0,
+        })),
+      );
   }
 
-  /** "2026-10-26T00:00:00" → "10/26/2026" (định dạng ngày trên phiếu SAP) */
+  /** GET /material-requisitions theo Criteria (tối đa 1000 bản ghi, mới nhất trước) */
+  private queryRequisitions(
+    criteria: Record<string, string>,
+  ): Observable<RequisitionDto[]> {
+    return this.http
+      .get<RequisitionDto[] | null>(this.requisitionUrl, {
+        params: { ...criteria, page: 0, size: 1000, sort: "id,desc" },
+      })
+      .pipe(map((rows) => rows ?? []));
+  }
+
+  /**
+   * Phiếu Tem-in theo mã (= id), đã duyệt trở đi. Mã trùng docEntry của phiếu SAP đã lưu
+   * → coi là phiếu SAP (null). Không phải số / không có / lỗi → null.
+   */
+  private findTeminRequisition(
+    code: string,
+  ): Observable<RequisitionDto | null> {
+    const id = code.trim();
+    if (!/^\d+$/.test(id)) {
+      return of(null);
+    }
+    return forkJoin([
+      this.queryRequisitions({
+        "id.equals": id,
+        "source.equals": REQUISITION_SOURCE_TEMIN,
+      }),
+      this.queryRequisitions({
+        "docEntry.equals": id,
+        "source.equals": REQUISITION_SOURCE_SAP,
+      }),
+    ]).pipe(
+      map(([temin, sap]) => {
+        const d = temin.at(0);
+        return d && !sap.length && isExportStatus(d.status) ? d : null;
+      }),
+      catchError(() => of(null)),
+    );
+  }
+
+  /** Phiếu SAP ở bảng chung theo docEntry (lấy từ SAP ở màn Đề nghị lĩnh); không có → null */
+  private findSapRequisition(code: string): Observable<RequisitionDto | null> {
+    const docEntry = code.trim();
+    if (!/^\d+$/.test(docEntry)) {
+      return of(null);
+    }
+    return this.queryRequisitions({
+      "docEntry.equals": docEntry,
+      "source.equals": REQUISITION_SOURCE_SAP,
+    }).pipe(map((rows) => rows.at(0) ?? null));
+  }
+
+  /** Phiếu bảng chung (kèm items) → yêu cầu xuất; lineNum = vị trí dòng */
+  private toRequisitionRequest(d: RequisitionDto): ExportRequest {
+    return {
+      code: requisitionCode(d),
+      requisitionId: d.id,
+      docEntry: d.docEntry ?? undefined,
+      source: rowSourceOf(d.source),
+      items: (d.items ?? [])
+        .filter((i): i is RequisitionItemDto => !!i)
+        .map(
+          (i, idx): ExportRequestItem => ({
+            materialCode: (i.itemCode ?? "").trim(),
+            materialName: i.itemName ?? "",
+            requiredQty: Number(i.quantity) || 0,
+            scannedQty: 0,
+            warehouseCode: d.fromWhsCode ?? d.filler ?? "",
+            partNumbers: i.partNumber ?? undefined,
+            uom: i.uom ?? undefined,
+            lineNum: idx,
+            requisitionItemId: i.id,
+            toWhsCode: (d.toWhsCode ?? "").trim() || undefined,
+          }),
+        ),
+      transferInfo: {
+        deliveryDate: this.formatUsDate(d.docDueDate ?? d.docDate),
+        fromLabel: (d.uPurNvGiao ?? "").trim() || (d.fromWhsCode ?? ""),
+        toLabel: (d.uPurNvNhan ?? "").trim() || (d.toWhsCode ?? ""),
+      },
+    };
+  }
+
   private formatUsDate(value?: string | null): string {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
     return m ? `${m[2]}/${m[3]}/${m[1]}` : "";

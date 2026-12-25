@@ -1,0 +1,151 @@
+<div class="mr-dlg">
+  <div class="mr-dlg-head">
+    <h3>Đề nghị lĩnh vật tư {{ r.code }}</h3>
+    <span
+      class="mr-src"
+      [class.sap]="r.source === 'SAP'"
+      [class.planning]="r.source === 'PLANNING'"
+      >{{
+        r.source === "SAP"
+          ? "ERP / SAP"
+          : r.source === "PLANNING"
+            ? "Planning"
+            : "Tem-in"
+      }}</span
+    >
+    <span class="mr-status" [ngClass]="r.status">{{
+      statusLabel[r.status]
+    }}</span>
+    <span class="spacer"></span>
+    <button
+      type="button"
+      class="mr-icon-btn plain"
+      (click)="close()"
+      title="Đóng"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <div class="mr-dlg-body dd-body">
+    <div class="mr-card">
+      <div class="mr-grid4">
+        <div class="dd-kv">
+          <span>Người đề nghị</span
+          ><b>{{ r.requesterCode }} - {{ r.requesterName }}</b>
+        </div>
+        <div class="dd-kv">
+          <span>Đơn vị lĩnh</span><b>{{ r.unit }}</b>
+        </div>
+        <div class="dd-kv">
+          <span>Từ kho</span
+          ><b>{{ scenarios.warehouseLabel(r.fromWarehouse) }}</b>
+        </div>
+        <div class="dd-kv">
+          <span>Đến kho</span
+          ><b>{{ scenarios.warehouseLabel(r.toWarehouse) }}</b>
+        </div>
+        <div class="dd-kv">
+          <span>Ngày tạo</span><b>{{ r.createdAt }}</b>
+        </div>
+        <div class="dd-kv">
+          <span>Ngày yêu cầu</span><b>{{ r.requiredDate }}</b>
+        </div>
+        <div class="dd-kv dd-span2">
+          <span>Mô tả</span><b>{{ r.description || "—" }}</b>
+        </div>
+      </div>
+    </div>
+
+    <div class="mr-card">
+      <h4>
+        Nhóm ký duyệt
+        <span class="mr-muted dd-small" *ngIf="approver"
+          >theo kịch bản {{ approver.scenario.name }} · kho nhận
+          {{ r.toWarehouse }}</span
+        >
+      </h4>
+      <div class="dd-groups" *ngIf="approver; else noScenario">
+        <div class="dd-group" *ngFor="let g of approver.groups; let i = index">
+          <span class="dd-order">{{ i + 1 }}</span>
+          <b>{{ g.group.printTitle }}</b>
+          <span class="dd-users">
+            <span class="dd-user" *ngFor="let u of g.users"
+              >{{ u.code }} - {{ u.name }}</span
+            >
+          </span>
+        </div>
+      </div>
+      <ng-template #noScenario>
+        <div class="mr-err-text">Kho nhận chưa có kịch bản người duyệt.</div>
+      </ng-template>
+      <div class="dd-result" *ngIf="r.approvedBy">
+        Đã duyệt bởi <b>{{ r.approvedBy }}</b
+        ><span *ngIf="r.approvedAt"> lúc {{ r.approvedAt }}</span>
+      </div>
+    </div>
+
+    <div class="mr-card">
+      <h4>
+        Danh sách vật tư ({{ r.items.length }} mã · {{ totalQty | number }})
+      </h4>
+      <div class="mr-table-wrap">
+        <table class="mr-table">
+          <thead>
+            <tr>
+              <th>STT</th>
+              <th>Mã vật tư</th>
+              <th>Tên vật tư</th>
+              <th>Part number</th>
+              <th>ĐVT</th>
+              <th class="num">SL yêu cầu</th>
+              <th class="num">Tồn kho xuất</th>
+              <th class="num">Tồn kho nhận</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let it of r.items; let i = index">
+              <td>{{ i + 1 }}</td>
+              <td class="dd-mono">
+                <b>{{ it.code }}</b>
+              </td>
+              <td>{{ it.name }}</td>
+              <td class="dd-mono mr-muted">{{ it.partNumber }}</td>
+              <td>{{ it.unit }}</td>
+              <td class="num">
+                <b>{{ it.qty | number }}</b>
+              </td>
+              <td
+                class="num"
+                [class.dd-amber]="
+                  it.stockIssue != null && it.qty > it.stockIssue
+                "
+              >
+                {{ it.stockIssue | number }}
+              </td>
+              <td class="num">{{ it.stockReceive | number }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="mr-dlg-foot">
+    <span class="mr-err-text" *ngIf="noWarehouseRight"
+      >Tài khoản không quản lý kho nhận {{ r.toWarehouse }} nên không duyệt
+      được.</span
+    >
+    <button type="button" class="mr-btn" (click)="close()">Đóng</button>
+    <ng-container *ngIf="canApprove">
+      <button
+        type="button"
+        class="mr-btn success"
+        (click)="approve()"
+        [disabled]="busy"
+      >
+        <mat-icon>check</mat-icon> Duyệt
+      </button>
+    </ng-container>
+  </div>
+</div>

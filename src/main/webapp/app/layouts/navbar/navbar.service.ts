@@ -76,9 +76,12 @@ export class NavbarService {
       type: "dropdown",
       submenus: [
         { title: "Danh sách vật tư", link: "/list-material" },
+        { title: "Đề nghị lĩnh vật tư", link: "/material-request" },
+        { title: "Phê duyệt đề nghị lĩnh", link: "/material-request/approval" },
         { title: "Xuất chuyển kho", link: "/warehouse-export" },
         { title: "Xuất kho khuyến nghị", link: "/warehouse-export-planning" },
         { title: "Vật tư không xác định", link: "/unknown-stock" },
+        { title: "Kịch bản người duyệt", link: "/approval-scenario" },
         { title: "Quản lý phê duyệt", link: "/approve-material-update" },
         { title: "Lịch sử phê duyệt", link: "/approve-material-history" },
       ],

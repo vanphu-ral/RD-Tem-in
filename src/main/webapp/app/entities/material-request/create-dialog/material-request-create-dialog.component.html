@@ -1,0 +1,425 @@
+<div class="mr-dlg cd-dlg">
+  <div class="mr-dlg-head blue">
+    <h3>{{ title }}</h3>
+    <span class="spacer"></span>
+    <button
+      type="button"
+      class="mr-icon-btn plain cd-close"
+      (click)="close()"
+      title="Đóng"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+
+  <div class="mr-dlg-body cd-body">
+    <!-- Thông tin chung -->
+    <div class="mr-card">
+      <h4>Thông tin chung</h4>
+      <!-- Phiếu lấy từ SAP: chỉ xem -->
+      <fieldset class="cd-fs" [disabled]="isSap">
+        <div class="mr-grid4">
+          <div class="mr-field">
+            <label>Mã đề nghị</label>
+            <input
+              class="mr-input cd-mono"
+              [value]="data.request || isSap ? form.code : '(tự sinh khi lưu)'"
+              readonly
+            />
+          </div>
+          <div class="mr-field">
+            <label>Người đề nghị</label>
+            <input
+              class="mr-input"
+              [value]="form.requesterCode + ' - ' + form.requesterName"
+              readonly
+            />
+          </div>
+          <div class="mr-field">
+            <label>Đơn vị lĩnh <span class="req">*</span></label>
+            <input
+              class="mr-input"
+              [class.err]="submitted && !form.unit.trim()"
+              [(ngModel)]="form.unit"
+              placeholder="VD: PX Led - Lắp ráp SP LED 1"
+            />
+          </div>
+          <div class="mr-field">
+            <label>Người phê duyệt</label>
+            <div
+              class="cd-approver"
+              [class.none]="form.toWarehouse && !approver"
+            >
+              <ng-container *ngIf="approver; else noApprover">{{
+                approverNames()
+              }}</ng-container>
+              <ng-template #noApprover>
+                {{
+                  form.toWarehouse
+                    ? "Kho nhận chưa có kịch bản duyệt"
+                    : "Tự gán theo kho nhận"
+                }}
+              </ng-template>
+            </div>
+          </div>
+          <div class="mr-field">
+            <label>Đơn vị xuất – Từ kho <span class="req">*</span></label>
+            <select
+              class="mr-select"
+              [class.err]="submitted && !form.fromWarehouse"
+              [(ngModel)]="form.fromWarehouse"
+              (ngModelChange)="refreshStock()"
+            >
+              <option [ngValue]="null" disabled>-- Chọn kho xuất --</option>
+              <option *ngFor="let w of scenarios.warehouses" [ngValue]="w.code">
+                {{ w.code }} - {{ w.name }}
+              </option>
+            </select>
+          </div>
+          <div class="mr-field">
+            <label>Đơn vị nhận – Đến kho <span class="req">*</span></label>
+            <select
+              class="mr-select"
+              [class.err]="submitted && !form.toWarehouse"
+              [(ngModel)]="form.toWarehouse"
+              (ngModelChange)="onToWarehouseChange()"
+            >
+              <option [ngValue]="null" disabled>-- Chọn kho nhận --</option>
+              <option *ngFor="let w of scenarios.warehouses" [ngValue]="w.code">
+                {{ w.code }} - {{ w.name }}
+              </option>
+            </select>
+          </div>
+          <div class="mr-field">
+            <label>Ngày tạo</label>
+            <input class="mr-input" [value]="form.createdAt" readonly />
+          </div>
+          <div class="mr-field">
+            <label>Ngày yêu cầu <span class="req">*</span></label>
+            <input
+              class="mr-input"
+              type="date"
+              [class.err]="submitted && !form.requiredDate"
+              [(ngModel)]="form.requiredDate"
+            />
+          </div>
+          <div class="mr-field cd-span4">
+            <label>Mô tả yêu cầu</label>
+            <input
+              class="mr-input"
+              [(ngModel)]="form.description"
+              placeholder="Ghi chú cho kho xuất..."
+            />
+          </div>
+        </div>
+      </fieldset>
+    </div>
+
+    <!-- Danh sách vật tư -->
+    <div class="mr-card cd-items">
+      <div class="cd-items-head">
+        <h4>Danh sách vật tư xuất</h4>
+        <span class="spacer"></span>
+        <!-- Cụm lấy nguồn: BOM / WO / phiếu SAP; cụm Excel tách riêng -->
+        <div class="cd-src-group">
+          <span class="cd-src-label">Lấy từ</span>
+          <button
+            type="button"
+            class="mr-btn success sm"
+            [disabled]="isSap"
+            (click)="openSource('bom')"
+          >
+            BOM
+          </button>
+          <button
+            type="button"
+            class="mr-btn success sm"
+            [disabled]="isSap"
+            (click)="openSource('wo')"
+          >
+            WO
+          </button>
+          <button
+            *ngIf="!data.request"
+            type="button"
+            class="mr-btn success sm"
+            [class.on]="sapOpen"
+            (click)="toggleSap()"
+          >
+            Phiếu SAP
+          </button>
+        </div>
+        <div class="cd-src-group">
+          <button
+            type="button"
+            class="mr-btn success sm"
+            [disabled]="isSap"
+            (click)="downloadTemplate()"
+          >
+            Tải mẫu excel
+          </button>
+          <button
+            type="button"
+            class="mr-btn success sm"
+            [disabled]="isSap"
+            (click)="fileInput.click()"
+          >
+            Import Excel
+          </button>
+        </div>
+        <input
+          #fileInput
+          type="file"
+          accept=".xlsx,.xls,.csv"
+          hidden
+          (change)="importExcel(fileInput)"
+        />
+      </div>
+
+      <!-- Lấy từ phiếu SAP: nhập mã yêu cầu (docEntry) -->
+      <div class="cd-sap-bar" *ngIf="sapOpen">
+        <label for="cdSapCode">Mã yêu cầu SAP</label>
+        <input
+          id="cdSapCode"
+          class="mr-input cd-mono"
+          [(ngModel)]="sapCode"
+          (keydown.enter)="fetchSap()"
+          placeholder="VD: 131081"
+          autocomplete="off"
+        />
+        <button
+          type="button"
+          class="mr-btn primary sm"
+          [disabled]="sapLoading"
+          (click)="fetchSap()"
+        >
+          {{ sapLoading ? "Đang lấy..." : "Lấy phiếu" }}
+        </button>
+        <span class="cd-red" *ngIf="sapError">{{ sapError }}</span>
+      </div>
+      <div class="cd-sap-note" *ngIf="isSap">
+        Phiếu SAP {{ sapDocEntry }} — chỉ xem, không sửa được. Bấm
+        <b>Xác nhận lưu</b> để lưu và gửi duyệt.
+      </div>
+
+      <div class="cd-hint" *ngIf="!isSap">
+        Bấm vào ô ở cột Mã vật tư rồi dán (Ctrl+V) — nhận 1 cột (chỉ mã) hoặc 2
+        cột (mã + SL). Enter / ↑ ↓ để chuyển dòng.
+      </div>
+
+      <fieldset class="cd-fs" [disabled]="isSap">
+        <div class="cd-grid-wrap">
+          <table class="cd-grid">
+            <thead>
+              <tr>
+                <th class="cd-w-idx"></th>
+                <th class="cd-w-code">
+                  Mã vật tư <span class="cd-in">nhập</span>
+                </th>
+                <th class="cd-w-qty">
+                  SL yêu cầu <span class="cd-in">nhập</span>
+                </th>
+                <th>Tên vật tư</th>
+                <th class="cd-w-pn">Part number</th>
+                <th class="cd-w-unit">ĐVT</th>
+                <th class="cd-w-num">Tổng SL tồn kho</th>
+                <th class="cd-w-num">Tồn kho xuất</th>
+                <th class="cd-w-num">Tồn kho nhận</th>
+                <th class="cd-w-x"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                *ngFor="let r of rows; let i = index; trackBy: trackIndex"
+                [class.err]="
+                  r.state === 'notfound' || (submitted && rowError(i))
+                "
+                [class.dup]="dupOf(i) && r.state !== 'notfound'"
+              >
+                <td class="cd-idx" [title]="rowError(i)">{{ i + 1 }}</td>
+                <td class="cd-edit">
+                  <input
+                    [id]="cellId(i, 0)"
+                    class="cd-cell cd-mono"
+                    [(ngModel)]="r.code"
+                    (change)="onCodeChange(i)"
+                    (paste)="onPaste($event, i, 0)"
+                    (keydown)="onKeydown($event, i, 0)"
+                    autocomplete="off"
+                  />
+                </td>
+                <td class="cd-edit">
+                  <input
+                    [id]="cellId(i, 1)"
+                    class="cd-cell cd-num"
+                    type="number"
+                    min="0"
+                    [class.low]="stockLow(r)"
+                    [title]="
+                      stockLow(r) ? 'Lớn hơn tồn kho xuất — vẫn lưu được' : ''
+                    "
+                    [(ngModel)]="r.qty"
+                    (paste)="onPaste($event, i, 1)"
+                    (keydown)="onKeydown($event, i, 1)"
+                  />
+                </td>
+                <ng-container [ngSwitch]="r.state">
+                  <td *ngSwitchCase="'loading'" colspan="6">
+                    <span class="cd-skel"></span>
+                  </td>
+                  <td *ngSwitchCase="'notfound'" colspan="6" class="cd-red">
+                    Không tìm thấy mã
+                  </td>
+                  <ng-container *ngSwitchCase="'ok'">
+                    <td class="cd-ro">
+                      {{ r.info?.name }}
+                      <span class="cd-tag" *ngIf="dupOf(i)"
+                        >Trùng dòng {{ dupOf(i) }}</span
+                      >
+                      <span
+                        class="cd-tag red"
+                        *ngIf="!dupOf(i) && submitted && rowError(i)"
+                        >{{ rowError(i) }}</span
+                      >
+                    </td>
+                    <td class="cd-ro cd-mono">
+                      <select
+                        *ngIf="
+                          r.info && (r.partOptions?.length ?? 0) > 1;
+                          else onePart
+                        "
+                        class="mr-select cd-part"
+                        [class.err]="needsPart(r)"
+                        [(ngModel)]="r.info.partNumber"
+                        (ngModelChange)="refreshStock()"
+                        [title]="
+                          needsPart(r)
+                            ? 'Có nhiều part — chọn 1 để lấy tồn'
+                            : ''
+                        "
+                      >
+                        <option value="">
+                          -- Chọn part ({{ r.partOptions?.length }}) --
+                        </option>
+                        <option *ngFor="let p of r.partOptions" [value]="p">
+                          {{ p }}
+                        </option>
+                      </select>
+                      <ng-template #onePart>{{
+                        r.info?.partNumber
+                      }}</ng-template>
+                    </td>
+                    <td class="cd-ro">{{ r.info?.unit }}</td>
+                    <td class="cd-ro cd-num">
+                      {{ r.info?.stockTotal | number }}
+                    </td>
+                    <td class="cd-ro cd-num" [class.cd-amber]="stockLow(r)">
+                      {{ r.info?.stockIssue | number }}
+                    </td>
+                    <td class="cd-ro cd-num">
+                      {{ r.info?.stockReceive | number }}
+                    </td>
+                  </ng-container>
+                  <ng-container *ngSwitchDefault>
+                    <td class="cd-ro" colspan="6">
+                      <span class="cd-red" *ngIf="submitted && rowError(i)">{{
+                        rowError(i)
+                      }}</span>
+                    </td>
+                  </ng-container>
+                </ng-container>
+                <td class="cd-x">
+                  <button
+                    *ngIf="r.code || r.qty"
+                    type="button"
+                    class="mr-icon-btn plain"
+                    [class.cd-red]="r.state === 'notfound'"
+                    title="Xoá dòng"
+                    (click)="removeRow(i)"
+                  >
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="cd-grid-foot">
+          <span>{{ filledCount }} dòng</span>
+          <span class="cd-red" *ngIf="notFoundCount"
+            >· {{ notFoundCount }} sai mã</span
+          >
+          <span class="cd-amber" *ngIf="dupCount"
+            >· {{ dupCount }} trùng mã</span
+          >
+          <span class="spacer"></span>
+          <button type="button" class="mr-btn sm" (click)="addRows()">
+            <mat-icon>add</mat-icon> 10 dòng
+          </button>
+          <button
+            type="button"
+            class="mr-btn sm"
+            *ngIf="dupCount"
+            (click)="mergeDuplicates()"
+          >
+            Gộp dòng trùng ({{ dupCount }})
+          </button>
+          <button
+            type="button"
+            class="mr-btn danger sm"
+            *ngIf="notFoundCount"
+            (click)="removeNotFound()"
+          >
+            Xoá dòng lỗi ({{ notFoundCount }})
+          </button>
+          <span class="cd-total"
+            >Tổng SL yêu cầu: <b>{{ totalQty | number }}</b></span
+          >
+        </div>
+
+        <div class="cd-note">
+          Tồn kho chỉ để tham khảo; SL yêu cầu lớn hơn tồn vẫn được lưu (hàng có
+          thể chưa kịp nhập hệ thống).
+        </div>
+      </fieldset>
+    </div>
+  </div>
+
+  <div class="mr-dlg-foot">
+    <span class="cd-block" *ngIf="blockReason">{{ blockReason }}</span>
+    <span class="spacer"></span>
+    <button type="button" class="mr-btn" (click)="close()">Huỷ</button>
+    <select
+      class="mr-select cd-scenario"
+      [(ngModel)]="form.scenarioId"
+      title="Kịch bản duyệt"
+    >
+      <option [ngValue]="null">Kịch bản duyệt...</option>
+      <option
+        *ngFor="let o of scenarioOptions"
+        [ngValue]="o.s.id"
+        [disabled]="!o.match"
+      >
+        {{ o.s.name }}{{ o.match ? "" : " (không có kho nhận này)" }}
+      </option>
+    </select>
+    <button
+      *ngIf="!isSap"
+      type="button"
+      class="mr-btn"
+      (click)="save(false)"
+      [disabled]="saving"
+    >
+      Lưu nháp
+    </button>
+    <button
+      type="button"
+      class="mr-btn primary"
+      (click)="save(true)"
+      [disabled]="!canSubmit"
+    >
+      {{ isSap ? "Xác nhận lưu" : "Lưu & gửi duyệt" }}
+    </button>
+  </div>
+</div>

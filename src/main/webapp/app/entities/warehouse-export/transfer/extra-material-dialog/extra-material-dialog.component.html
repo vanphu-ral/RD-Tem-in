@@ -1,0 +1,65 @@
+<div class="mr-dlg">
+  <div class="mr-dlg-head">
+    <h3>Thêm vật tư phát sinh</h3>
+    <span class="spacer"></span>
+    <button type="button" class="mr-icon-btn plain" (click)="close()">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+  <div class="mr-dlg-body em-body">
+    <div class="mr-field">
+      <label>Thuộc đề nghị <span class="req">*</span></label>
+      <select class="mr-select" [(ngModel)]="m.requestCode">
+        <option *ngFor="let c of requestCodes" [value]="c">{{ c }}</option>
+      </select>
+    </div>
+    <div class="mr-field">
+      <label>Mã SAP <span class="req">*</span></label>
+      <input
+        class="mr-input"
+        [(ngModel)]="m.code"
+        (keydown.enter)="lookup()"
+        (blur)="lookup()"
+        placeholder="Nhập / scan mã SAP rồi Enter"
+      />
+      <div class="mr-err-text" *ngIf="lookupError">{{ lookupError }}</div>
+    </div>
+    <div class="mr-field">
+      <label>Tên vật tư</label>
+      <input
+        class="mr-input"
+        [(ngModel)]="m.name"
+        [placeholder]="looking ? 'Đang lấy thông tin...' : ''"
+      />
+    </div>
+    <div class="em-row">
+      <div class="mr-field">
+        <label>Part number</label>
+        <input class="mr-input" [(ngModel)]="m.partNumber" />
+      </div>
+      <div class="mr-field">
+        <label>Số lượng <span class="req">*</span></label>
+        <input class="mr-input" type="number" min="0" [(ngModel)]="m.qty" />
+      </div>
+    </div>
+    <div class="mr-field">
+      <label>Ghi chú</label>
+      <input
+        class="mr-input"
+        [(ngModel)]="m.note"
+        placeholder="Vd: Line báo thiếu thêm"
+      />
+    </div>
+  </div>
+  <div class="mr-dlg-foot">
+    <button type="button" class="mr-btn" (click)="close()">Huỷ</button>
+    <button
+      type="button"
+      class="mr-btn primary"
+      [disabled]="!valid"
+      (click)="save()"
+    >
+      Thêm
+    </button>
+  </div>
+</div>

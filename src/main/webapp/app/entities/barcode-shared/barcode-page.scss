@@ -1,0 +1,157 @@
+// Style dùng chung cho các màn hình Quản lý barcode (thêm vào styleUrls của component).
+
+// .bc-scope: gắn vào nội dung modal (nz-modal render ra overlay, nằm ngoài :host nên không kế thừa biến)
+:host,
+.bc-scope {
+  --bc-bg: #f4f6f9;
+  --bc-surface: #ffffff;
+  --bc-border: #e5e8ee;
+  --bc-text: #1f2933;
+  --bc-muted: #6b7684;
+  --bc-primary: #1f6feb;
+  --bc-success: #2e9e4f;
+  --bc-danger: #d93a3a;
+  --bc-warning: #d48806;
+}
+
+:host {
+  display: block;
+  min-height: 100%;
+  padding: 16px 20px 24px;
+  background: var(--bc-bg);
+  color: var(--bc-text);
+}
+
+.bc-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .bc-subtitle {
+    margin: 2px 0 0;
+    color: var(--bc-muted);
+    font-size: 13px;
+  }
+}
+
+.bc-card {
+  background: var(--bc-surface);
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+}
+
+.bc-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+
+  .bc-filter-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 160px;
+    flex: 1 1 160px;
+
+    > label {
+      margin: 0;
+      font-size: 12px;
+      color: var(--bc-muted);
+    }
+  }
+
+  .bc-filter-item--wide {
+    flex: 2 1 240px;
+  }
+
+  .bc-filter-actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+}
+
+.bc-table-card {
+  padding: 4px 0 0;
+  overflow: hidden;
+}
+
+.bc-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bc-num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bc-nowrap {
+  white-space: nowrap;
+}
+
+.bc-muted {
+  color: var(--bc-muted);
+}
+
+.bc-ng {
+  color: var(--bc-danger);
+  font-weight: 600;
+}
+
+.bc-pass {
+  color: var(--bc-success);
+  font-weight: 600;
+}
+
+.bc-row-link {
+  cursor: pointer;
+}
+
+:host ::ng-deep,
+::ng-deep .bc-scope {
+  .ant-table-thead > tr > th {
+    background: #f0f3f8;
+    color: var(--bc-text);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ant-table-tbody > tr.bc-row-link:hover > td {
+    background: #eaf2ff;
+  }
+
+  .ant-table-pagination.ant-pagination {
+    margin: 12px 16px;
+  }
+
+  // Bootstrap reboot đặt margin cho label, ghi đè lại cho form ng-zorro
+  .ant-form-item-label > label {
+    margin-bottom: 0;
+  }
+}
+
+// Footer modal: nút luôn căn phải ở chân modal
+.bc-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

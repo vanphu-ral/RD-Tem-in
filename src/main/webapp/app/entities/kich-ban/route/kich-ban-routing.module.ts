@@ -1,23 +1,23 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { NgModule } from "@angular/core";
+import { RouterModule, Routes } from "@angular/router";
 
-import { UserRouteAccessService } from 'app/core/auth/user-route-access.service';
-import { KichBanComponent } from '../list/kich-ban.component';
-import { KichBanDetailComponent } from '../detail/kich-ban-detail.component';
-import { KichBanUpdateComponent } from '../update/kich-ban-update.component';
-import { KichBanRoutingResolveService } from './kich-ban-routing-resolve.service';
+import { UserRouteAccessService } from "app/core/auth/user-route-access.service";
+import { KichBanComponent } from "../list/kich-ban.component";
+import { KichBanDetailComponent } from "../detail/kich-ban-detail.component";
+import { KichBanUpdateComponent } from "../update/kich-ban-update.component";
+import { KichBanRoutingResolveService } from "./kich-ban-routing-resolve.service";
 
 const kichBanRoute: Routes = [
   {
-    path: '',
+    path: "",
     component: KichBanComponent,
     data: {
-      defaultSort: 'id,asc',
+      defaultSort: "id,asc",
     },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/view',
+    path: ":id/view",
     component: KichBanDetailComponent,
     resolve: {
       kichBan: KichBanRoutingResolveService,
@@ -25,19 +25,21 @@ const kichBanRoute: Routes = [
     canActivate: [UserRouteAccessService],
   },
   {
-    path: 'new',
+    path: "new",
     component: KichBanUpdateComponent,
     resolve: {
       kichBan: KichBanRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
   {
-    path: ':id/edit',
+    path: ":id/edit",
     component: KichBanUpdateComponent,
     resolve: {
       kichBan: KichBanRoutingResolveService,
     },
+    data: { blockViewOnly: true },
     canActivate: [UserRouteAccessService],
   },
 ];
