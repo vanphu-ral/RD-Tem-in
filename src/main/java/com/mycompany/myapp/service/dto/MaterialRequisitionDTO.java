@@ -119,6 +119,13 @@ public class MaterialRequisitionDTO implements Serializable {
 
     private Instant deletedAt;
 
+    /** Thoi gian tu choi */
+    private Instant rejectedAt;
+
+    /** Ly do tu choi */
+    @Size(max = 500)
+    private String rejectReason;
+
     public Long getId() {
         return id;
     }
@@ -447,6 +454,22 @@ public class MaterialRequisitionDTO implements Serializable {
         this.deletedAt = deletedAt;
     }
 
+    public Instant getRejectedAt() {
+        return rejectedAt;
+    }
+
+    public void setRejectedAt(Instant rejectedAt) {
+        this.rejectedAt = rejectedAt;
+    }
+
+    public String getRejectReason() {
+        return rejectReason;
+    }
+
+    public void setRejectReason(String rejectReason) {
+        this.rejectReason = rejectReason;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -514,6 +537,8 @@ public class MaterialRequisitionDTO implements Serializable {
             ", updatedAt='" + getUpdatedAt() + "'" +
             ", deletedBy='" + getDeletedBy() + "'" +
             ", deletedAt='" + getDeletedAt() + "'" +
+            ", rejectedAt='" + getRejectedAt() + "'" +
+            ", rejectReason='" + getRejectReason() + "'" +
             "}";
     }
 }

@@ -170,6 +170,13 @@ public class MaterialRequisition implements Serializable {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    @Column(name = "rejected_at")
+    private Instant rejectedAt;
+
+    @Size(max = 500)
+    @Column(name = "reject_reason", length = 500)
+    private String rejectReason;
+
     @OneToMany(fetch = FetchType.LAZY, mappedBy = "materialRequisition")
     @JsonIgnoreProperties(
         value = { "details", "materialRequisition" },
@@ -712,6 +719,32 @@ public class MaterialRequisition implements Serializable {
         this.deletedAt = deletedAt;
     }
 
+    public Instant getRejectedAt() {
+        return this.rejectedAt;
+    }
+
+    public MaterialRequisition rejectedAt(Instant rejectedAt) {
+        this.setRejectedAt(rejectedAt);
+        return this;
+    }
+
+    public void setRejectedAt(Instant rejectedAt) {
+        this.rejectedAt = rejectedAt;
+    }
+
+    public String getRejectReason() {
+        return this.rejectReason;
+    }
+
+    public MaterialRequisition rejectReason(String rejectReason) {
+        this.setRejectReason(rejectReason);
+        return this;
+    }
+
+    public void setRejectReason(String rejectReason) {
+        this.rejectReason = rejectReason;
+    }
+
     public Set<MaterialRequisitionItem> getItems() {
         return this.items;
     }
@@ -819,6 +852,8 @@ public class MaterialRequisition implements Serializable {
             ", updatedAt='" + getUpdatedAt() + "'" +
             ", deletedBy='" + getDeletedBy() + "'" +
             ", deletedAt='" + getDeletedAt() + "'" +
+            ", rejectedAt='" + getRejectedAt() + "'" +
+            ", rejectReason='" + getRejectReason() + "'" +
             "}";
     }
 }
