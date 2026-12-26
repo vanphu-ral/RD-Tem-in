@@ -67,6 +67,8 @@ export interface TransferSession {
   by: string;
   /** Phiên bấm Hoàn thành (đóng phiếu) */
   closing: boolean;
+  /** Mã các phiếu xuất chung trong phiên */
+  requestCodes: string[];
   lines: TransferSessionLine[];
   extras: TransferExtraLine[];
 }
@@ -81,6 +83,8 @@ export interface TransferRequest {
   toWhs: string;
   toArea: string;
   approver: string;
+  /** Kịch bản duyệt đã chọn ở đề nghị */
+  scenarioId?: number;
   approvedAt: string;
   requestDate: string;
   source: TransferSource;

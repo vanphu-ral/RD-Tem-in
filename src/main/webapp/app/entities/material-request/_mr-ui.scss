@@ -509,3 +509,53 @@ $orange: #ea580c;
     color: #15803d;
   }
 }
+
+/* Mobile: mỗi dòng bảng thành 1 thẻ, nhãn lấy từ data-label của ô. Đặt trên khung bọc .mr-table */
+@mixin mr-table-cards {
+  @media (max-width: 768px) {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+
+    .mr-table,
+    .mr-table tbody {
+      display: block;
+      min-width: 0;
+    }
+
+    .mr-table thead,
+    .mr-table tfoot {
+      display: none;
+    }
+
+    .mr-table tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px 12px;
+      margin-bottom: 10px;
+      padding: 12px;
+      border: 1px solid $border;
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    .mr-table td {
+      padding: 0;
+      border: 0;
+      text-align: left;
+      overflow-wrap: anywhere;
+
+      &[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        color: $muted;
+        font-size: 11px;
+        font-weight: 400;
+      }
+
+      &.wide {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+}

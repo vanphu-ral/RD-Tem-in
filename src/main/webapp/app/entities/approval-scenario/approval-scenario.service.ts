@@ -19,6 +19,7 @@ import {
   AppUser,
   ApprovalScenario,
   ResolvedApprover,
+  ResolvedRequestApprover,
   ScenarioGroup,
   SignGroup,
   Warehouse,
@@ -171,7 +172,7 @@ export class ApprovalScenarioService {
 
   /**
    * Tìm user Keycloak theo mã NV / họ tên / email (Keycloak tự so khớp).
-   * Gọi Admin API bằng token người đăng nhập — tài khoản cần quyền view-users.
+   * Gọi qua gateway bằng token người đăng nhập.
    */
   searchUsers(q: string): Observable<AppUser[]> {
     return this.authServer.getToken().pipe(
@@ -190,10 +191,13 @@ export class ApprovalScenarioService {
       map((list) =>
         (list ?? [])
           .filter((u) => u.enabled !== false)
+          // Gateway bỏ qua tham số max
+          .slice(0, USER_SEARCH_MAX)
           .map((u) => ({
             code: u.username,
+            // Keycloak công ty: họ ở firstName, tên đệm + tên ở lastName
             name:
-              [u.lastName, u.firstName].filter(Boolean).join(" ") || u.username,
+              [u.firstName, u.lastName].filter(Boolean).join(" ") || u.username,
             email: u.email,
           })),
       ),
@@ -382,22 +386,6 @@ export class ApprovalScenarioService {
     ]).pipe(switchMap(() => this.reload()));
   }
 
-  /** Kịch bản đang dùng khác (không phải excludeId) đã có kho + vai trò này chưa */
-  scenarioHolding(
-    warehouseCode: string,
-    role: WarehouseRole,
-    excludeId?: number,
-  ): ApprovalScenario | undefined {
-    return this.scenarios.find(
-      (s) =>
-        s.active &&
-        s.id !== excludeId &&
-        s.warehouses.some(
-          (w) => w.warehouseCode === warehouseCode && w.role === role,
-        ),
-    );
-  }
-
   /** Tra nhóm ký + người duyệt theo kho (mặc định theo kho nhận) */
   resolve(
     warehouseCode: string | null | undefined,
@@ -434,6 +422,40 @@ export class ApprovalScenarioService {
     };
   }
 
+  /** Người duyệt của 1 đề nghị: kịch bản của kho nhận, không có thì kịch bản của kho xuất */
+  resolveRequest(
+    fromWarehouse: string | null | undefined,
+    toWarehouse: string | null | undefined,
+    scenarioId?: number | null,
+  ): ResolvedRequestApprover | null {
+    return (
+      this.resolveRequests(fromWarehouse, toWarehouse, scenarioId)[0] ?? null
+    );
+  }
+
+  /** Như resolveRequest nhưng trả mọi kịch bản khớp (nhiều kịch bản có thể dùng chung 1 kho) */
+  resolveRequests(
+    fromWarehouse: string | null | undefined,
+    toWarehouse: string | null | undefined,
+    scenarioId?: number | null,
+  ): ResolvedRequestApprover[] {
+    const sides: [WarehouseRole, string][] = [
+      ["receive", (toWarehouse ?? "").trim()],
+      ["issue", (fromWarehouse ?? "").trim()],
+    ];
+    for (const [role, warehouseCode] of sides) {
+      const hits = this.scenarios
+        .filter((s) => scenarioId == null || s.id === scenarioId)
+        .map((s) => this.resolve(warehouseCode, role, s.id))
+        .filter((hit): hit is ResolvedApprover => !!hit)
+        .map((hit) => ({ ...hit, role, warehouseCode }));
+      if (hits.length) {
+        return hits;
+      }
+    }
+    return [];
+  }
+
   /** Tải lại toàn bộ cấu hình từ BE */
   reload(): Observable<void> {
     this.loading$ = forkJoin([
@@ -456,7 +478,8 @@ export class ApprovalScenarioService {
     return this.loading$;
   }
 
-  private ensureLoaded(): Observable<void> {
+  /** Chờ cấu hình tải xong; lần tải trước lỗi → tải lại */
+  ensureLoaded(): Observable<void> {
     return this.loading$ ?? this.reload();
   }
 

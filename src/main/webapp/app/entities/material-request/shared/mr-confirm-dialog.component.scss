@@ -38,6 +38,32 @@
   line-height: 1.5;
 }
 
+.mc-reason {
+  display: block;
+  margin: 0 0 18px;
+  font-size: 13px;
+  font-weight: 600;
+
+  i {
+    color: $red;
+  }
+
+  textarea {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font: inherit;
+    // 16px: iOS không tự phóng to khi chạm vào ô
+    font-size: 16px;
+    font-weight: 400;
+    resize: vertical;
+    box-sizing: border-box;
+  }
+}
+
 .mc-foot {
   display: flex;
   justify-content: flex-end;

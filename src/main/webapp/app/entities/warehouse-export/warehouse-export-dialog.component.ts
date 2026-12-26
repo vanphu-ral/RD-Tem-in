@@ -44,10 +44,7 @@ import {
   extractReelIdFromScan,
   normalizeLocationScan,
 } from "app/entities/list-material/services/scan-code.util";
-import {
-  openChoiceDialog,
-  openChoiceDialog3,
-} from "app/entities/info-tem-ncc/shared/choice-dialog/choice-dialog.component";
+import { openChoiceDialog } from "app/entities/info-tem-ncc/shared/choice-dialog/choice-dialog.component";
 import {
   TRANSFER_SESSION_STATUS,
   TRANSFER_SESSION_STATUS_LABELS,
@@ -57,6 +54,7 @@ import {
   TransferSessionDeclare,
   TransferSessionPallet,
   WarehouseExportService,
+  WarehouseTransferSessionDetail,
   sapWhsAreaCode,
   sapWhsLabel,
   REQUISITION_STATUS,
@@ -148,10 +146,12 @@ export interface WarehouseExportDialogData {
   mode?: "request" | "planning";
   /** Tiêu đề màn (vd Xuất chuyển kho / Xuất kho khuyến nghị) */
   title?: string;
+  /** Xuất kho khuyến nghị: ẩn nút Xuất đề nghị lĩnh (đã có nút in ở Tổng hợp nhanh) */
+  hidePrint?: boolean;
 }
 
 /** Mobile: tab dưới đáy */
-type MobileTab = "pick" | "scanned" | "send";
+type MobileTab = "pick" | "scan" | "scanned" | "send";
 
 /** Mobile: chế độ của ô scan duy nhất */
 type MobileScanMode = "box" | "pallet";
@@ -159,6 +159,8 @@ type MobileScanMode = "box" | "pallet";
 /** Số thùng tra song song khi nạp lại phiên */
 const SESSION_BOX_CONCURRENCY = 6;
 
+/** Mobile — Khai báo: số thùng hiện ở mục "Vừa scan" */
+const RECENT_BOX_LIMIT = 5;
 const MOBILE_SCAN_MODE_KEY = "warehouse-export.mobile-scan-mode";
 
 /** Mobile: màn chính (nhập / scan) hoặc Chi tiết thông tin */
@@ -398,6 +400,10 @@ export class WarehouseExportDialogComponent
 
   /** Gợi ý vị trí (IndexedDB) cho ô Vị trí của thùng đã scan */
   locationOptions: CachedWarehouse[] = [];
+  /** Panel gợi ý vị trí: đủ rộng cho tên vị trí dài nhất, không theo bề rộng ô nhập */
+  readonly locationPanelWidth = "min(360px, 92vw)";
+  /** Thùng đang gõ ô vị trí → chưa báo lỗi vị trí cho tới khi rời ô */
+  editingLocation: ExportScannedBox | null = null;
   /** Ô vị trí ở header cột — áp cho mọi thùng đã scan */
   bulkLocation = "";
   /** Yêu cầu đang mở dialog "Vị trí có vật tư" */
@@ -612,7 +618,10 @@ export class WarehouseExportDialogComponent
   }
 
   get declareBoxCount(): number {
-    return this.declareRows.reduce((s, r) => s + (Number(r.boxes) || 0), 0);
+    return this.declareRows.reduce(
+      (s, r) => s + (Number(r.perBox) > 0 ? Number(r.boxes) || 0 : 0),
+      0,
+    );
   }
 
   /** Còn thiếu của vật tư đang chọn = yêu cầu − đã xuất (scannedQty đã gồm SL khai báo) */
@@ -754,6 +763,7 @@ export class WarehouseExportDialogComponent
   editDeclare(d: DeclareEntry): void {
     this.removeDeclare(d);
     this.scanTab = "declare";
+    this.mobileTab = "scan";
     const request = this.ws.requests.find((r) => this.isDeclareOf(d, r));
     this.declareKey = request
       ? `${this.reqKey(request)}|${d.materialCode}`
@@ -808,6 +818,15 @@ export class WarehouseExportDialogComponent
     return this.dialogData?.title ?? "Xuất kho";
   }
 
+  /** Nút Xuất đề nghị lĩnh: có ở Xuất chuyển kho, ẩn ở Xuất kho khuyến nghị */
+  get showPrint(): boolean {
+    return (
+      !this.isPlanning &&
+      !this.dialogData?.hidePrint &&
+      this.ws.requests.length > 0
+    );
+  }
+
   /** Xuất chuyển kho theo phiên: scan xong tự lưu thùng vào phiên (không dùng nút Gửi) */
   get hasSession(): boolean {
     return !this.isPlanning && this.dialogData?.sessionId != null;
@@ -840,18 +859,6 @@ export class WarehouseExportDialogComponent
   /** Số thùng đã lưu ở BE của phiên */
   get savedBoxCount(): number {
     return this.savedDetailIds.size;
-  }
-
-  /**
-   * Được hủy (xoá) phiên: phiên chưa có thùng nào đã lưu và không có thùng đang lưu.
-   * Theo số thùng thực có, không theo status (PUT "đang xuất" có thể lỗi).
-   * Không theo phiên (Gửi / Khuyến nghị) → luôn được hủy như cũ.
-   */
-  get canCancelSession(): boolean {
-    return (
-      !this.hasSession ||
-      (this.savedDetailIds.size === 0 && this.savingBoxes.size === 0)
-    );
   }
 
   /** Mở từ menu cố định 1 chế độ → chỉ hiện tab đó */
@@ -1471,7 +1478,10 @@ export class WarehouseExportDialogComponent
     if (this.isCompleting) {
       return;
     }
-    if (!this.ws.requests.length || !this.ws.boxes.length) {
+    if (
+      !this.ws.requests.length ||
+      (!this.ws.boxes.length && !this.savedDeclareCount)
+    ) {
       this.notificationService.error(
         `Cần nhập mã ${this.codeNoun} và scan ít nhất 1 thùng.`,
       );
@@ -1487,6 +1497,7 @@ export class WarehouseExportDialogComponent
 
   setMobileScanMode(mode: MobileScanMode): void {
     this.mobileScanMode = mode;
+    this.scanTab = mode;
     this.scanRetry = null;
     try {
       sessionStorage.setItem(MOBILE_SCAN_MODE_KEY, mode);
@@ -1521,9 +1532,44 @@ export class WarehouseExportDialogComponent
   setMobileTab(tab: MobileTab): void {
     this.mobileTab = tab;
     this.mobileMenuOpen = false;
-    if (tab !== "send") {
-      this.focus(this.mobileScanInput);
-    }
+    this.focus(this.mobileScanInput);
+  }
+
+  /** Mobile — Cần lấy: chạm 1 vật tư → sang tab Khai báo SL, chọn sẵn vật tư đó */
+  pickDeclare(key: string): void {
+    this.declareKey = key;
+    this.scanTab = "declare";
+    this.setMobileTab("scan");
+  }
+
+  get sessionId(): number | undefined {
+    return this.dialogData?.sessionId;
+  }
+
+  get mobileCodes(): string {
+    return this.ws.requests.map((r) => r.code).join(", ");
+  }
+
+  /** Mobile: "kho xuất → kho nhận" khi mọi vật tư cùng 1 tuyến (khác nhau → rỗng) */
+  get mobileRoute(): string {
+    const routes = new Set(
+      this.ws.requests.flatMap((r) =>
+        r.items.map(
+          (i) =>
+            `${this.whsLabel(i.warehouseCode)} → ${this.whsLabel(i.toWhsCode)}`,
+        ),
+      ),
+    );
+    return !this.isPlanning && routes.size === 1 ? [...routes][0] : "";
+  }
+
+  /** Mobile — Khai báo: các thùng vừa scan, mới nhất trước */
+  get recentBoxes(): ExportScannedBox[] {
+    return this.ws.boxes.slice(-RECENT_BOX_LIMIT).reverse();
+  }
+
+  get mobileDeclaredQty(): number {
+    return this.declarations.reduce((s, d) => s + d.quantity, 0);
   }
 
   /** Tổng SL cần xuất / đã scan của tab đang mở (thanh tiến độ trên cùng) */
@@ -1829,33 +1875,28 @@ export class WarehouseExportDialogComponent
 
   /**
    * Gõ vị trí → tìm trong IndexedDB. Xuất chuyển kho: chỉ gợi ý vị trí thuộc kho chuyển đến
-   * (của thùng b, hoặc kho chung của mọi thùng khi áp cho cả cột).
+   * (của thùng b, hoặc kho chung của mọi thùng khi áp cho cả cột); ô trống → gợi ý luôn kho đó.
    */
   onLocationSearch(term: string, b?: ExportScannedBox): void {
     const keyword = (term ?? "").trim();
-    if (!keyword) {
-      this.locationOptions = [];
-      return;
-    }
+    this.editingLocation = b ?? null;
     const dest = this.isPlanning
       ? null
       : b
         ? this.destAreaOf(b)
         : this.commonDestArea();
+    const inDest =
+      dest && this.areaIndex
+        ? (w: CachedWarehouse): boolean =>
+            this.areaOf(
+              Number(w.locationId),
+              w.locationFullName || w.locationName,
+            )?.areaCode === dest.areaCode
+        : undefined;
     void this.warehouseCache
-      .searchByName(keyword)
+      .searchByName(keyword, inDest)
       .then((list) => {
-        this.locationOptions = (
-          dest && this.areaIndex
-            ? list.filter(
-                (w) =>
-                  this.areaOf(
-                    Number(w.locationId),
-                    w.locationFullName || w.locationName,
-                  )?.areaCode === dest.areaCode,
-              )
-            : list
-        ).slice(0, 30);
+        this.locationOptions = list;
         this.cdr.markForCheck();
       })
       .catch(() => {
@@ -1945,6 +1986,11 @@ export class WarehouseExportDialogComponent
     return null;
   }
 
+  /** Lỗi vị trí để hiển thị — đang gõ dở thì chưa báo */
+  shownLocationIssue(b: ExportScannedBox): string | null {
+    return this.editingLocation === b ? null : this.locationIssue(b);
+  }
+
   /** Rời ô vị trí: sai kho → báo ngay */
   onBoxLocationCommit(b: ExportScannedBox): void {
     const issue = this.locationIssue(b);
@@ -2010,8 +2056,6 @@ export class WarehouseExportDialogComponent
                 .join(", ")}${atDest.length > 3 ? "…" : ""}.`,
           );
         }
-        const skipped =
-          Math.max(pallet.reelCount ?? 0, pallet.boxes.length) - usable.length;
         if (!usable.length) {
           this.notificationService.warning(
             !pallet.boxes.length
@@ -2024,21 +2068,14 @@ export class WarehouseExportDialogComponent
           this.focus(this.palletInput);
           return;
         }
-        this.prepareTransferBoxes(usable);
-        const scannedPallet: ExportScannedPallet = { ...pallet, boxes: usable };
-        this.ws.pallets = [...this.ws.pallets, scannedPallet];
-        this.ws.boxes = [...this.ws.boxes, ...usable];
-        this.scanFeedback(true);
-        this.recalcScanned();
-        this.saveSessionBoxes();
-        this.saveScanPallet(scannedPallet);
-        this.notificationService.success(
-          `Đã thêm pallet "${pallet.palletCode}" (${usable.length} thùng)` +
-            (skipped
-              ? `, bỏ qua ${skipped} thùng đã scan / không thuộc yêu cầu / hết tồn / không có trong kho.`
-              : "."),
-        );
-        this.focus(this.palletInput);
+        this.withoutPriorScans(usable, (kept) => {
+          if (kept.length) {
+            this.addPallet(pallet, kept);
+          } else {
+            this.scanFeedback(false);
+          }
+          this.focus(this.palletInput);
+        });
       },
       error: () => {
         this.isBusy = false;
@@ -2122,7 +2159,14 @@ export class WarehouseExportDialogComponent
           );
           this.scanFeedback(false);
         } else {
-          this.acceptScannedBox(box);
+          this.withoutPriorScans([box], (kept) => {
+            if (kept.length) {
+              this.acceptScannedBox(box);
+            } else {
+              this.scanFeedback(false);
+              this.focus(this.boxInput);
+            }
+          });
           return;
         }
         this.focus(this.boxInput);
@@ -2341,48 +2385,28 @@ export class WarehouseExportDialogComponent
    * (toàn bộ dữ liệu scan bị xóa); không có gì → đóng luôn.
    */
   /**
-   * Nút đóng (X / ←):
-   *  - Phiên chưa có thùng nào → hỏi "Hủy phiên" / "Đóng, giữ phiên".
-   *  - Phiên đã có thùng / không theo phiên → chỉ đóng, giữ nguyên dữ liệu đã lưu.
+   * Nút đóng (X / ←): phiên vừa tạo mà chưa xác nhận xuất → hủy phiên. Không theo phiên, hoặc
+   * mở lại phiên cũ để xem / xuất tiếp → chỉ đóng.
    */
   onClose(): void {
     if (this.isCancelling || this.isDeletingBoxes) {
       return;
     }
-    if (!this.hasSession || !this.canCancelSession) {
+    // Phiên vừa tạo mới được truyền kèm id các phiếu
+    if (!this.hasSession || !this.dialogData?.requisitionIds?.length) {
       this.dialogRef.close(false);
       return;
     }
-    openChoiceDialog3(this.dialog, {
-      title: "Đóng phiên xuất",
-      message:
-        `Phiên #${this.dialogData?.sessionId ?? ""} chưa có thùng nào. ` +
-        "Hủy phiên này hay đóng và giữ phiên để scan sau?",
-      confirmText: "Hủy phiên",
-      extraText: "Đóng, giữ phiên",
-      cancelText: "Ở lại",
-      tone: "warning",
-    }).subscribe((choice) => {
-      if (choice === "confirm") {
-        this.deleteSession();
-      } else if (choice === "extra") {
-        this.dialogRef.close(false);
-      }
-    });
+    this.cancelSession();
   }
 
-  /**
-   * Nút Hủy (cạnh Xác nhận xuất): popup xác nhận hủy → có phiên thì xoá mềm phiên
-   * (PUT deletedAt / deletedBy) rồi đóng.
-   */
+  /** Nút Hủy (cạnh Xác nhận xuất): theo phiên → hủy phiên; không theo phiên → popup xác nhận hủy */
   onCancel(): void {
     if (this.isCompleting || this.isCancelling || this.isDeletingBoxes) {
       return;
     }
-    if (!this.canCancelSession) {
-      this.notificationService.warning(
-        "Phiên đã có thùng — xoá hết thùng trong phiên trước khi hủy phiên.",
-      );
+    if (this.hasSession) {
+      this.cancelSession();
       return;
     }
     const all = [this.workspaces.request, this.workspaces.planning];
@@ -2393,14 +2417,9 @@ export class WarehouseExportDialogComponent
       boxCount: boxes.length,
       scannedQty: boxes.reduce((s, b) => s + b.quantity, 0),
     }).subscribe((ok) => {
-      if (!ok) {
-        return;
-      }
-      if (!this.hasSession) {
+      if (ok) {
         this.dialogRef.close(false);
-        return;
       }
-      this.deleteSession();
     });
   }
 
@@ -2557,6 +2576,139 @@ export class WarehouseExportDialogComponent
   }
 
   // ==================== NỘI BỘ ====================
+
+  /** Thêm pallet + các thùng hợp lệ của nó vào phiên */
+  private addPallet(
+    pallet: ExportScannedPallet,
+    boxes: ExportScannedBox[],
+  ): void {
+    const skipped =
+      Math.max(pallet.reelCount ?? 0, pallet.boxes.length) - boxes.length;
+    this.prepareTransferBoxes(boxes);
+    const scannedPallet: ExportScannedPallet = { ...pallet, boxes };
+    this.ws.pallets = [...this.ws.pallets, scannedPallet];
+    this.ws.boxes = [...this.ws.boxes, ...boxes];
+    this.scanFeedback(true);
+    this.recalcScanned();
+    this.saveSessionBoxes();
+    this.saveScanPallet(scannedPallet);
+    this.notificationService.success(
+      `Đã thêm pallet "${pallet.palletCode}" (${boxes.length} thùng)` +
+        (skipped
+          ? `, bỏ qua ${skipped} thùng đã scan / không thuộc yêu cầu / hết tồn / không có trong kho.`
+          : "."),
+    );
+  }
+
+  /**
+   * Thùng đã scan ở phiên khác của cùng phiếu → không cộng 2 lần: hỏi chuyển thùng sang phiên này
+   * (xoá bản ghi ở phiên cũ) hay bỏ qua. next nhận các thùng được thêm vào phiên này.
+   */
+  private withoutPriorScans(
+    boxes: ExportScannedBox[],
+    next: (kept: ExportScannedBox[]) => void,
+  ): void {
+    const ids = this.ws.requests
+      .filter((r) =>
+        r.items.some((i) =>
+          boxes.some((b) => b.materialCode === i.materialCode),
+        ),
+      )
+      .map((r) => r.requisitionId)
+      .filter((id): id is number => id != null);
+    if (!this.hasSession || !ids.length) {
+      next(boxes);
+      return;
+    }
+    this.isBusy = true;
+    forkJoin(
+      ids.map((id) =>
+        this.exportService.getPriorTransferTotals(
+          id,
+          this.dialogData?.sessionId,
+        ),
+      ),
+    ).subscribe({
+      next: (list) => {
+        this.isBusy = false;
+        const prior = new Map(list.flatMap((t) => [...t.reels]));
+        const priorOf = (
+          b: ExportScannedBox,
+        ): { sessionId: number; detailId: number | null } | undefined =>
+          prior.get(this.reelKey(b.reelId));
+        const dup = boxes.filter((b) => priorOf(b));
+        if (!dup.length) {
+          next(boxes);
+          return;
+        }
+        const fresh = boxes.filter((b) => !priorOf(b));
+        const sessions = [
+          ...new Set(dup.map((b) => `#${priorOf(b)!.sessionId}`)),
+        ].join(", ");
+        openChoiceDialog(this.dialog, {
+          title: "Thùng đã scan ở phiên khác",
+          message:
+            `${dup.length} thùng đã scan ở phiên ${sessions} của cùng đề nghị nhưng chưa chuyển kho. ` +
+            "Chuyển các thùng này sang phiên hiện tại (xoá khỏi phiên cũ)?",
+          confirmText: "Chuyển sang phiên này",
+          cancelText: "Bỏ qua thùng trùng",
+          tone: "warning",
+        }).subscribe((ok) => {
+          if (!ok) {
+            next(fresh);
+            return;
+          }
+          this.moveFromPriorSessions(
+            dup,
+            (b) => priorOf(b)!.detailId,
+            (moved) => next([...fresh, ...moved]),
+          );
+        });
+      },
+      error: () => {
+        this.isBusy = false;
+        this.notificationService.error(
+          "Không kiểm tra được thùng đã scan ở phiên khác — scan lại.",
+        );
+        next([]);
+      },
+    });
+  }
+
+  /** Xoá bản ghi thùng ở phiên cũ; xoá lỗi thì không đưa thùng đó sang phiên này */
+  private moveFromPriorSessions(
+    boxes: ExportScannedBox[],
+    detailIdOf: (b: ExportScannedBox) => number | null,
+    next: (moved: ExportScannedBox[]) => void,
+  ): void {
+    this.isBusy = true;
+    from(boxes)
+      .pipe(
+        mergeMap((box) => {
+          const id = detailIdOf(box);
+          return id == null
+            ? of({ box, ok: false })
+            : this.exportService.deleteTransferDetail(id).pipe(
+                map(() => ({ box, ok: true })),
+                catchError(() => of({ box, ok: false })),
+              );
+        }, SESSION_BOX_CONCURRENCY),
+        toArray(),
+      )
+      .subscribe((results) => {
+        this.isBusy = false;
+        const failed = results.filter((r) => !r.ok);
+        if (failed.length) {
+          this.notificationService.error(
+            `Không chuyển được ${failed.length} thùng khỏi phiên cũ — chưa thêm vào phiên này.`,
+          );
+        }
+        // SL các phiên khác đã đổi → tính lại
+        this.priorFromSessions.clear();
+        this.loadRequestSummaries(this.ws.requests);
+        next(results.filter((r) => r.ok).map((r) => r.box));
+      });
+  }
 
   private addDeclareEntry(entry: DeclareEntry): void {
     this.declarations = [...this.declarations, entry];
@@ -2848,7 +3000,7 @@ export class WarehouseExportDialogComponent
   }
 
   /** Số thùng khai báo SL đã lưu vào phiên */
-  private get savedDeclareCount(): number {
+  get savedDeclareCount(): number {
     return this.declarations.reduce((s, d) => s + d.ids.length, 0);
   }
 
@@ -3232,7 +3384,9 @@ export class WarehouseExportDialogComponent
     return forkJoin([
       session$,
       this.reportPlanningScans(true),
-      closeAll ? this.markRequisitionsDone() : of(null),
+      this.markRequisitionsExporting().pipe(
+        switchMap(() => (closeAll ? this.markRequisitionsDone() : of(null))),
+      ),
     ]);
   }
 
@@ -3346,39 +3500,165 @@ export class WarehouseExportDialogComponent
     return reels$;
   }
 
-  /** Hủy phiên: xoá mềm (deletedAt / deletedBy) rồi đóng màn hình */
-  private deleteSession(): void {
-    if (!this.session) {
-      this.notificationService.error(
-        "Chưa tải được thông tin phiên — không hủy được, thử lại.",
-      );
+  /** Hủy phiên: phiên trống thì hủy luôn, đã có thay đổi thì hỏi trước */
+  private cancelSession(): void {
+    if (this.isCompleting || this.savingBoxes.size || this.savingDeclare) {
+      this.notificationService.info("Đang lưu — đợi lưu xong rồi đóng.");
       return;
     }
+    // Phiên có thùng đã xuất (chuyển kho rồi) → giữ lịch sử, không hủy
+    if (
+      this.unrestoredReelKeys.size ||
+      this.ws.boxes.some((b) => this.isBoxExported(b))
+    ) {
+      this.notificationService.info("Phiên đã có thùng xuất — giữ lại phiên.");
+      this.dialogRef.close(false);
+      return;
+    }
+    if (!this.hasSessionChanges) {
+      this.deleteSession(true);
+      return;
+    }
+    openChoiceDialog(this.dialog, {
+      title: "Hủy phiên xuất?",
+      message:
+        `Các thay đổi trong phiên #${this.dialogData?.sessionId ?? ""} sẽ không được lưu lại.` +
+        (this.ws.boxes.some((b) => b.split)
+          ? " Tem đã tách vẫn giữ nguyên, không gộp lại."
+          : "") +
+        " Bạn có xác nhận hủy phiên không?",
+      confirmText: "Hủy phiên",
+      cancelText: "Không, tiếp tục xuất",
+      tone: "warning",
+    }).subscribe((ok) => {
+      if (ok) {
+        this.deleteSession(false);
+      }
+    });
+  }
+
+  /** Phiên đã có thùng / pallet / khai báo / vật tư phát sinh */
+  private get hasSessionChanges(): boolean {
+    return (
+      this.savedDetailIds.size > 0 ||
+      this.ws.boxes.length > 0 ||
+      this.ws.pallets.length > 0 ||
+      this.declarations.length > 0 ||
+      this.extras.length > 0
+    );
+  }
+
+  /**
+   * Hủy phiên: xoá mềm phiên (deletedAt / deletedBy) rồi xoá thùng, khai báo, pallet đã lưu của nó
+   * để không còn bị cộng vào SL đã scan của phiếu, xong đóng màn hình.
+   * empty: phiên trống → không báo thành công, lỗi vẫn cho đóng.
+   */
+  private deleteSession(empty: boolean): void {
+    const sessionId = this.dialogData!.sessionId!;
     this.isCancelling = true;
-    this.accountService
-      .identity()
+    this.exportService
+      .getTransferSessionDetail(sessionId)
       .pipe(
-        take(1),
-        switchMap((account) =>
-          this.updateSession({
-            deletedAt: new Date().toISOString(),
-            deletedBy: account?.login ?? "unknown",
-          }),
-        ),
+        switchMap((detail) => {
+          this.session = detail.session as TransferSessionRecord | null;
+          if (!this.session) {
+            return throwError(() => new Error("session not found"));
+          }
+          return this.accountService.identity().pipe(
+            take(1),
+            switchMap((account) =>
+              this.updateSession({
+                deletedAt: new Date().toISOString(),
+                deletedBy: account?.login ?? "unknown",
+              }),
+            ),
+            switchMap(() => this.deleteSessionRecords(detail)),
+          );
+        }),
       )
       .subscribe({
-        next: () => {
+        next: (failed) => {
           this.isCancelling = false;
-          this.notificationService.success(
-            `Đã hủy phiên xuất chuyển kho #${this.session?.id ?? ""}.`,
-          );
+          if (failed) {
+            this.notificationService.warning(
+              `Đã hủy phiên #${sessionId} nhưng còn ${failed} bản ghi thùng / pallet chưa xoá được.`,
+            );
+          } else if (!empty) {
+            this.notificationService.success(`Đã hủy phiên #${sessionId}.`);
+          }
           this.dialogRef.close(true);
         },
         error: () => {
           this.isCancelling = false;
           this.notificationService.error("Hủy phiên thất bại — thử lại.");
+          if (empty) {
+            this.dialogRef.close(false);
+          }
+          this.cdr.markForCheck();
         },
       });
+  }
+
+  /** Xoá các bản ghi thùng / khai báo / pallet của phiên vừa hủy → số bản ghi xoá lỗi */
+  private deleteSessionRecords(
+    detail: WarehouseTransferSessionDetail,
+  ): Observable<number> {
+    const idsOf = (list: { id: number | null }[]): number[] =>
+      list.map((x) => x.id).filter((id): id is number => id != null);
+    const calls = [
+      ...idsOf([...detail.boxes, ...detail.declares]).map((id) =>
+        this.exportService.deleteTransferDetail(id),
+      ),
+      ...idsOf(detail.pallets).map((id) =>
+        this.exportService.deleteScanPallet(id),
+      ),
+    ];
+    return from(calls).pipe(
+      mergeMap(
+        (call) =>
+          call.pipe(
+            map(() => true),
+            catchError(() => of(false)),
+          ),
+        SESSION_BOX_CONCURRENCY,
+      ),
+      toArray(),
+      map((results) => results.filter((ok) => !ok).length),
+    );
+  }
+
+  /** Đã xác nhận xuất → các phiếu của phiên sang Đang xuất (bỏ qua phiếu người khác vừa hoàn thành) */
+  private markRequisitionsExporting(): Observable<unknown> {
+    const ids = this.ws.requests
+      .map((r) => r.requisitionId)
+      .filter((id): id is number => id != null);
+    if (!ids.length) {
+      return of(null);
+    }
+    return forkJoin([
+      this.accountService.identity().pipe(take(1)),
+      this.exportService
+        .getDoneRequisitionCodes(ids)
+        .pipe(catchError(() => of([] as string[]))),
+    ]).pipe(
+      switchMap(([account, done]) =>
+        this.exportService.setRequisitionStatus(
+          this.ws.requests
+            .filter((r) => !done.includes(r.code))
+            .map((r) => r.requisitionId)
+            .filter((id): id is number => id != null),
+          REQUISITION_STATUS.EXPORTING,
+          account?.login ?? "unknown",
+        ),
+      ),
+      tap((failed) => {
+        if (failed) {
+          this.notificationService.warning(
+            `Chưa chuyển được ${failed} phiếu sang "Đang xuất".`,
+          );
+        }
+      }),
+    );
   }
 
   /**
@@ -3963,7 +4243,7 @@ export class WarehouseExportDialogComponent
     const empty = pending.filter((b) => !b.location.trim());
     if (empty.length) {
       this.notificationService.warning(
-        `Chưa nhập vị trí cho ${empty.length} thùng (${empty
+        `Chưa nhập "Vị trí chuyển đến" cho ${empty.length} thùng (${empty
           .slice(0, 3)
           .map((b) => b.reelId)
           .join(", ")}${empty.length > 3 ? "…" : ""}).`,
@@ -4937,7 +5217,7 @@ export class WarehouseExportDialogComponent
           {
             id: split.reelId,
             reelId: split.reelId,
-            qrCode: split.reelId,
+            qrCode: this.splitQrCode(box, null, split.reelId, split.quantity),
             sapCode: box.materialCode,
             partNumber: box.partNumber ?? "",
             vendorItemName:
@@ -5190,7 +5470,6 @@ export class WarehouseExportDialogComponent
   }
 
   private focus(ref?: ElementRef<HTMLInputElement>): void {
-    // Mobile chỉ có 1 ô scan → luôn focus về ô đó (trừ khi đang mở bottom sheet / tab Gửi)
     // Desktop: chỉ ô của tab đang mở mới hiện → focus theo tab (tab Khai báo thì không giành focus)
     const desktopRef =
       this.scanTab === "declare"
@@ -5198,10 +5477,14 @@ export class WarehouseExportDialogComponent
         : this.scanTab === "pallet"
           ? this.palletInput
           : this.boxInput;
-    const target =
-      this.isMobile && !this.sheet && this.mobileTab !== "send"
-        ? (this.mobileScanInput ?? ref)
+    // Mobile: ô scan chỉ có ở tab Khai báo, vừa chuyển tab thì phải đợi vẽ xong mới lấy được ô
+    setTimeout(() => {
+      const target = this.isMobile
+        ? !this.sheet && this.mobileTab === "scan" && this.scanTab !== "declare"
+          ? this.mobileScanInput
+          : undefined
         : ref && desktopRef;
-    setTimeout(() => target?.nativeElement.focus(), 0);
+      target?.nativeElement.focus();
+    }, 0);
   }
 }

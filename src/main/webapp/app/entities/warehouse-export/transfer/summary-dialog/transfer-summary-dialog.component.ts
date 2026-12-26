@@ -16,21 +16,34 @@ import {
   TransferSession,
 } from "../transfer.models";
 import { TransferService } from "../transfer.service";
-import { ExportRequestListRow } from "../../warehouse-export.service";
+import {
+  ExportRequestListRow,
+  SAP_CLOSE_NOTE,
+} from "../../warehouse-export.service";
+import { NotViewOnlyDirective } from "app/shared/auth/not-view-only.directive";
+
+/** Mobile: thao tác chọn ở chân màn hình, danh sách thực hiện sau khi đóng */
+export type TransferSummaryResult = "complete" | "export";
 
 type LineState = "full" | "partial" | "none";
 
 const STATE_LABEL: Record<LineState, string> = {
   full: "Đủ SL",
-  partial: "Xuất 1 phần",
-  none: "Chưa xuất",
+  partial: "Scan 1 phần",
+  none: "Chưa scan",
 };
 
 /** Tổng hợp nhanh 1 phiếu (chỉ xem): tiến độ, từng mã vật tư, lịch sử các phiên */
 @Component({
   selector: "jhi-transfer-summary-dialog",
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, MatIconModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatDialogModule,
+    MatIconModule,
+    NotViewOnlyDirective,
+  ],
   templateUrl: "./transfer-summary-dialog.component.html",
   styleUrls: ["./transfer-summary-dialog.component.scss"],
 })
@@ -38,6 +51,13 @@ export class TransferSummaryDialogComponent implements OnInit {
   readonly statusLabel = TRANSFER_STATUS_LABEL;
   readonly sourceLabel = TRANSFER_SOURCE_LABEL;
   readonly stateLabel = STATE_LABEL;
+  readonly isMobile = window.innerWidth <= 768;
+  readonly sapCloseNote = SAP_CLOSE_NOTE;
+  /** Mobile: tab ở đáy */
+  mobileTab: "items" | "history" = "history";
+  /** Mobile, đang xem 1 lần xuất: chỉ mã của lần đó / mọi mã của phiếu */
+  sessionTab: "session" | "all" = "session";
+  confirmComplete = false;
   readonly stateOptions = Object.entries(STATE_LABEL) as [LineState, string][];
   /** Lọc ở header bảng vật tư (chỉ lọc hiển thị, dòng tổng vẫn tính cả phiếu) */
   filters = { code: "", name: "", partNumber: "", uom: "", state: "" };
@@ -50,7 +70,10 @@ export class TransferSummaryDialogComponent implements OnInit {
 
   constructor(
     @Inject(MAT_DIALOG_DATA) public row: ExportRequestListRow,
-    private ref: MatDialogRef<TransferSummaryDialogComponent>,
+    private ref: MatDialogRef<
+      TransferSummaryDialogComponent,
+      TransferSummaryResult
+    >,
     public svc: TransferService,
   ) {}
 
@@ -197,6 +220,63 @@ export class TransferSummaryDialogComponent implements OnInit {
     this.session = this.session === s ? null : s;
   }
 
+  // ---------- mobile ----------
+  /** Lần xuất mới nhất lên đầu */
+  get sessionsDesc(): TransferSession[] {
+    return this.r.sessions.slice().reverse();
+  }
+
+  sessionNo(s: TransferSession): number {
+    return this.r.sessions.indexOf(s) + 1;
+  }
+
+  /** "3 mã · Scan thùng: 3 thùng · Khai báo: 2 thùng" */
+  sessionText(s: TransferSession): string {
+    const boxes = new Map<string, number>();
+    s.lines.forEach((l) => {
+      const label = EXPORT_METHOD_LABEL[l.method];
+      boxes.set(label, (boxes.get(label) ?? 0) + l.boxes);
+    });
+    return [
+      `${this.sessionCodes(s)} mã`,
+      ...[...boxes].map(([label, n]) => `${label}: ${n} thùng`),
+    ].join(" · ");
+  }
+
+  openSession(s: TransferSession): void {
+    this.session = s;
+    this.sessionTab = "session";
+  }
+
+  get sessionItems(): TransferItem[] {
+    return this.sessionTab === "all"
+      ? this.r.items
+      : this.r.items.filter((i) => this.inSession(i) > 0);
+  }
+
+  itemBoxes(i: TransferItem): number {
+    return this.r.sessions
+      .flatMap((s) => s.lines)
+      .filter((l) => l.code === i.code)
+      .reduce((n, l) => n + l.boxes, 0);
+  }
+
+  get shortItems(): TransferItem[] {
+    return this.r.items.filter((i) => this.remain(i) > 0);
+  }
+
+  /** Cùng điều kiện nút Hoàn thành ở danh sách */
+  get canComplete(): boolean {
+    return (
+      this.row.requisitionId != null &&
+      this.row.status === TRANSFER_STATUS_LABEL.exporting
+    );
+  }
+
+  finish(action: TransferSummaryResult): void {
+    this.ref.close(action);
+  }
+
   /** Dòng tổng của bảng vật tư */
   get totals(): {
     done: number;
@@ -216,6 +296,11 @@ export class TransferSummaryDialogComponent implements OnInit {
 
   print(): void {
     this.svc.print(this.r);
+  }
+
+  /** Đang xem 1 phiên → chỉ xuất phần của phiên đó */
+  exportExcel(): void {
+    this.svc.exportExcel(this.r, this.session);
   }
 
   close(): void {

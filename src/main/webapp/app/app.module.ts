@@ -28,6 +28,7 @@ import { fontAwesomeIcons } from "./config/font-awesome-icons";
 import { httpInterceptorProviders } from "app/core/interceptor/index";
 import { MainComponent } from "./layouts/main/main.component";
 import { NavbarComponent } from "./layouts/navbar/navbar.component";
+import { ApprovalBellComponent } from "./layouts/navbar/approval-bell/approval-bell.component";
 import { FooterComponent } from "./layouts/footer/footer.component";
 import { PageRibbonComponent } from "./layouts/profiles/page-ribbon.component";
 import { ErrorComponent } from "./layouts/error/error.component";
@@ -54,6 +55,7 @@ import { HttpLink } from "apollo-angular/http";
 import { InMemoryCache } from "@apollo/client/cache";
 import { environment } from "./environments/environment";
 import { TabBarComponent } from "./layouts/tab-bar/tab-bar.component";
+import { NZ_I18N, vi_VN } from "ng-zorro-antd/i18n";
 
 export const MY_DATE_FORMATS = {
   parse: { dateInput: "DD/MM/YYYY" },
@@ -91,6 +93,7 @@ export const MY_DATE_FORMATS = {
     HttpClientModule,
     NgMultiSelectDropDownModule,
     MatMenuModule,
+    ApprovalBellComponent,
     // HttpLinkModule,
     GraphQLModule,
     // ApolloAngularModule,
@@ -108,6 +111,7 @@ export const MY_DATE_FORMATS = {
     Title,
     DatePipe,
     { provide: LOCALE_ID, useValue: "vi" },
+    { provide: NZ_I18N, useValue: vi_VN },
     { provide: NgbDateAdapter, useClass: NgbDateDayjsAdapter },
     httpInterceptorProviders,
     { provide: MAT_DATE_LOCALE, useValue: "en-GB" },

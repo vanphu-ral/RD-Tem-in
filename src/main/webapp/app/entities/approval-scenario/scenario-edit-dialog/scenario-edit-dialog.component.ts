@@ -311,15 +311,6 @@ export class ScenarioEditDialogComponent {
         );
         if (dupIdx >= 0) {
           e.warehouse = `Trùng với dòng ${dupIdx + 1}`;
-        } else {
-          const other = this.service.scenarioHolding(
-            w.warehouseCode,
-            w.role,
-            this.model.id,
-          );
-          if (other) {
-            e.warehouse = `Kho đã có ở kịch bản ${other.name}`;
-          }
         }
       }
       if (!w.groups.length) {

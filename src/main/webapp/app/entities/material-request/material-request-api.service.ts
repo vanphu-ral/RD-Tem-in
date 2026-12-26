@@ -4,12 +4,7 @@ import { Observable, of, throwError } from "rxjs";
 import { catchError, map } from "rxjs/operators";
 import { ApplicationConfigService } from "app/core/config/application-config.service";
 import { PartWarehouseStock } from "./material-request.models";
-import {
-  ApiDef,
-  GATEWAY,
-  MR_API,
-  QMS_API_KEY,
-} from "./material-request-api.config";
+import { ApiDef, GATEWAY, MR_API } from "./material-request-api.config";
 
 export interface QmsBomResponse {
   success: boolean;
@@ -60,6 +55,8 @@ export interface MaterialRequisitionDto {
   source?: string | null;
   approverScenarioId?: number | null;
   approver?: string | null;
+  /** Lý do từ chối */
+  reasonRefuse?: string | null;
   description?: string | null;
   /** NEW / PENDING / APPROVED */
   status?: string | null;
@@ -81,7 +78,7 @@ export interface MaterialRequisitionItemDto {
   materialRequisition?: { id?: number } | null;
 }
 
-/** Phiếu yêu cầu chuyển kho SAP — GET /owtq/{docEntry} (chỉ các trường dùng tới) */
+/** Phiếu yêu cầu chuyển kho SAP — GET /owtq, /owtq/{docEntry} (chỉ các trường dùng tới) */
 export interface OwtqDto {
   docEntry: number;
   docDate?: string | null;
@@ -93,6 +90,8 @@ export interface OwtqDto {
   uPurNvGiao?: string | null;
   uPurNvNhan?: string | null;
   remark?: string | null;
+  totalQuantity?: number | string | null;
+  /** Chỉ có ở GET /owtq/{docEntry} */
   lines?: Array<{
     itemCode?: string | null;
     dscription?: string | null;
@@ -101,6 +100,16 @@ export interface OwtqDto {
     uomCode?: string | null;
   } | null> | null;
 }
+
+/** Spring Page của GET /owtq */
+export interface OwtqPageDto {
+  content?: OwtqDto[] | null;
+  totalElements?: number;
+  last?: boolean;
+}
+
+/** Số phiếu SAP mỗi lần tải — API /owtq giới hạn tối đa 200 */
+const OWTQ_PAGE_SIZE = 200;
 
 /** Số bản ghi tối đa lấy 1 lần cho danh sách đề nghị */
 const REQUISITION_PAGE_SIZE = 1000;
@@ -130,7 +139,6 @@ export class MaterialRequestApiService {
       .set("version", version.trim());
     return this.http.get<QmsBomResponse>(this.url(MR_API.qmsBomDetails), {
       params,
-      headers: { "X-API-Key": QMS_API_KEY },
     });
   }
 
@@ -188,8 +196,18 @@ export class MaterialRequestApiService {
     return this.http
       .get<
         MaterialRequisitionDto[] | null
-      >(this.url(MR_API.materialRequisitions), { params: { ...criteria, page: 0, size: 20 } })
+      >(this.url(MR_API.materialRequisitions), { params: { page: 0, size: 20, ...criteria } })
       .pipe(map((rows) => rows ?? []));
+  }
+
+  /** 1 trang phiếu SAP, mới nhất trước (page từ 0); filters: docEntry, docDate, filler, toWhsCode, remark */
+  getOwtqPage(
+    page: number,
+    filters: Record<string, string>,
+  ): Observable<OwtqPageDto> {
+    return this.http.get<OwtqPageDto>(this.url(MR_API.owtq), {
+      params: { ...filters, page, size: OWTQ_PAGE_SIZE },
+    });
   }
 
   /** Phiếu SAP theo docEntry — không có (404) → null */
@@ -262,6 +280,16 @@ export class MaterialRequestApiService {
         | null
       >(`${this.url(MR_API.materialRequisitions)}/${requisitionId}/full`)
       .pipe(map((full) => full?.items ?? []));
+  }
+
+  /** Tạo phiếu kèm dòng vật tư trong 1 lần gọi — POST /material-requisitions/full */
+  createRequisitionFull(
+    body: MaterialRequisitionDto & { items: MaterialRequisitionItemDto[] },
+  ): Observable<MaterialRequisitionDto> {
+    return this.http.post<MaterialRequisitionDto>(
+      `${this.url(MR_API.materialRequisitions)}/full`,
+      body,
+    );
   }
 
   createRequisitionItem(

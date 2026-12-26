@@ -40,10 +40,6 @@ $muted: #64748b;
   }
 }
 
-.mono {
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-}
-
 .sr-info {
   display: flex;
   flex-direction: column;
@@ -354,7 +350,104 @@ $muted: #64748b;
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sr-right {
-    position: static;
+  // Theo thiết kế mobile: không xem trước tem
+  .sr-right,
+  .sr-head > mat-icon {
+    display: none;
+  }
+
+  .sr {
+    max-height: 92vh;
+    padding: 8px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+
+    &::before {
+      content: "";
+      flex-shrink: 0;
+      align-self: center;
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: #cbd5e1;
+    }
+  }
+
+  .sr-body {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .sr-head {
+    display: block;
+
+    p {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #fff7ed;
+      color: #9a3412;
+    }
+  }
+
+  .sr-field input,
+  .sr-btn {
+    border-radius: 12px;
+  }
+
+  .sr-print {
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 12px;
+    background: #e9edf2;
+
+    .lbl {
+      width: calc(100% + 6px);
+      margin: -3px;
+      padding-bottom: 6px;
+      background: #fff;
+      font-size: 13px;
+    }
+
+    label {
+      justify-content: center;
+      min-height: 36px;
+      border-color: transparent;
+      border-radius: 9px;
+      color: #64748b;
+      font-weight: 600;
+
+      &.on {
+        border-color: transparent;
+        background: #fff;
+        color: #0f172a;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+      }
+    }
+
+    input {
+      position: absolute;
+      opacity: 0;
+    }
+  }
+
+  .sr-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sr-btn.primary {
+    border-color: #2563eb;
+    background: #2563eb;
+  }
+
+  // Popup trượt từ đáy, kín chiều ngang
+  ::ng-deep .split-reel-dialog-panel {
+    align-self: flex-end;
+    width: 100vw !important;
+    max-width: 100vw !important;
+
+    .mat-mdc-dialog-surface {
+      border-radius: 20px 20px 0 0 !important;
+    }
   }
 }

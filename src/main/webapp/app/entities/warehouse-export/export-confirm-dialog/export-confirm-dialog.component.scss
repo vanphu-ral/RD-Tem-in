@@ -1,7 +1,6 @@
 $text: #1e293b;
 $muted: #64748b;
 $red: #c62828;
-$mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 
 .ec {
   display: flex;
@@ -116,7 +115,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 .mono {
-  font-family: $mono;
   font-weight: 700;
 }
 

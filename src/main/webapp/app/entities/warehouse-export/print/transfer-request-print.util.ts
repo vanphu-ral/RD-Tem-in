@@ -43,7 +43,7 @@ export interface TransferPrintSigner {
 }
 
 /** Ô ký mặc định khi phiếu không có kịch bản người duyệt */
-const DEFAULT_SIGNERS: TransferPrintSigner[] = [
+export const DEFAULT_SIGNERS: TransferPrintSigner[] = [
   { title: "Trưởng ngành" },
   { title: "Thủ kho ngành" },
   { title: "Vật tư ngành" },

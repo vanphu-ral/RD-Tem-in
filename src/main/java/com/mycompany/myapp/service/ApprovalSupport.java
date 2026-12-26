@@ -74,6 +74,11 @@ public class ApprovalSupport {
         return applyAs == ApprovalApplyAs.EXPORT ? "kho xuất" : "kho nhận";
     }
 
+    /** areaId cua kich ban = ma kho ERP dang so (5 -> "05"), khong phai id bang areas. */
+    public static String whsCode(Long areaId) {
+        return String.format("%02d", areaId);
+    }
+
     public static BadRequestAlertException badRequest(
         String message,
         String entityName,

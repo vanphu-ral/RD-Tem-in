@@ -1,0 +1,558 @@
+// Giao diện mobile (≤ 768px) theo thiết kế: Đề nghị lĩnh / Phê duyệt + danh sách Xuất chuyển kho
+$m-bg: #f5f7fa;
+$m-ink: #0f172a;
+$m-text: #334155;
+$m-sub: #64748b;
+$m-faint: #94a3b8;
+$m-line: #e2e8f0;
+$m-blue: #2563eb;
+$m-green: #16a34a;
+$m-amber: #f59e0b;
+$m-red: #dc2626;
+
+.m-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 100%;
+  padding: 12px 16px 20px;
+  background: $m-bg;
+  color: $m-ink;
+  font-size: 13px;
+  box-sizing: border-box;
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+}
+
+.m-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  &.sub h2 {
+    font-size: 17px;
+  }
+}
+
+.m-head-main {
+  flex: 1;
+  min-width: 0;
+
+  > span {
+    display: block;
+    color: $m-sub;
+    font-size: 12px;
+  }
+}
+
+.m-back,
+.m-sq {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  color: $m-ink;
+}
+
+.m-back {
+  width: 36px;
+  height: 40px;
+  margin-left: -8px;
+  border: 0;
+  background: none;
+}
+
+.m-sq {
+  width: 40px;
+  height: 40px;
+  border: 1px solid $m-line;
+  border-radius: 10px;
+  background: #fff;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+
+  &.sm {
+    width: 34px;
+    height: 34px;
+  }
+
+  // Đang có bộ lọc
+  .dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: $m-red;
+  }
+
+  .cnt {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: $m-red;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    text-align: center;
+    box-sizing: border-box;
+  }
+}
+
+.m-link {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: $m-blue;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.m-search {
+  display: flex;
+  gap: 8px;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid $m-line;
+    border-radius: 12px;
+    background: #fff;
+    box-sizing: border-box;
+  }
+
+  mat-icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    color: $m-faint;
+    font-size: 18px;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: $m-ink;
+    // 16px: tránh iOS tự phóng to khi chạm vào ô
+    font-size: 16px;
+
+    &::placeholder {
+      color: $m-faint;
+      font-size: 14px;
+    }
+  }
+
+  .m-sq {
+    width: 42px;
+    height: 42px;
+
+    mat-icon {
+      color: $m-ink;
+    }
+  }
+}
+
+.m-chips {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  button {
+    flex-shrink: 0;
+    height: 34px;
+    padding: 0 13px;
+    border: 1px solid $m-line;
+    border-radius: 999px;
+    background: #fff;
+    color: $m-text;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+
+    span {
+      margin-left: 4px;
+      font-size: 12px;
+      opacity: 0.75;
+    }
+
+    &.on {
+      border-color: $m-ink;
+      background: $m-ink;
+      color: #fff;
+    }
+  }
+}
+
+// 2 tab dạng nút gạt
+.m-seg {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 10px;
+  background: #e9edf2;
+
+  button {
+    height: 32px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: $m-sub;
+    font: inherit;
+    font-weight: 600;
+
+    &.on {
+      background: #fff;
+      color: $m-ink;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+  }
+}
+
+.m-card {
+  padding: 13px 14px;
+  border: 1px solid $m-line;
+  border-radius: 14px;
+  background: #fff;
+
+  &.selected {
+    border-color: $m-blue;
+  }
+}
+
+.m-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &.line {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #f1f5f9;
+  }
+}
+
+.m-code {
+  min-width: 0;
+  color: $m-ink;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.m-sub {
+  color: $m-sub;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+
+  &.sm {
+    font-size: 12px;
+  }
+}
+
+.m-one {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-route {
+  margin-top: 6px;
+  color: $m-text;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+
+  i {
+    color: $m-faint;
+    font-style: normal;
+    font-weight: 400;
+  }
+}
+
+// Nhãn nguồn phiếu
+.m-src {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &.sap {
+    background: #eef2ff;
+    color: #4338ca;
+  }
+
+  &.planning {
+    background: #fdf4ff;
+    color: #a21caf;
+  }
+}
+
+// Trạng thái phiếu: chấm tròn + nhãn
+.m-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &.pending {
+    background: #fef3c7;
+    color: #b45309;
+  }
+
+  &.approved,
+  &.waiting {
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+
+  &.exporting,
+  &.doing {
+    background: #e0e7ff;
+    color: #4338ca;
+  }
+
+  &.done {
+    background: #dcfce7;
+    color: #15803d;
+  }
+
+  &.rejected {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+}
+
+.m-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid $m-line;
+  border-radius: 12px;
+  background: #fff;
+  color: $m-ink;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &.sm {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 13px;
+  }
+
+  &.primary {
+    border-color: $m-blue;
+    background: $m-blue;
+    color: #fff;
+  }
+
+  &.success {
+    border-color: $m-green;
+    background: $m-green;
+    color: #fff;
+  }
+
+  &.danger {
+    border-color: #fca5a5;
+    color: $m-red;
+  }
+}
+
+.m-empty {
+  padding: 28px 12px;
+  color: $m-sub;
+  text-align: center;
+}
+
+.m-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  span {
+    color: $m-sub;
+  }
+}
+
+// Bộ lọc trượt từ đáy
+.m-sheet-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.m-sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1201;
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+  padding: 8px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-radius: 20px 20px 0 0;
+  background: #fff;
+  box-sizing: border-box;
+
+  &::before {
+    content: "";
+    flex-shrink: 0;
+    align-self: center;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: #cbd5e1;
+  }
+}
+
+.m-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0 10px;
+
+  h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+  }
+}
+
+.m-sheet-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 10px;
+  min-height: 0;
+  overflow-y: auto;
+
+  label {
+    display: block;
+    grid-column: 1 / -1;
+    margin: 0;
+    color: $m-text;
+    font-size: 12px;
+    font-weight: 600;
+
+    &.half {
+      grid-column: auto;
+    }
+  }
+
+  input,
+  select {
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin-top: 5px;
+    padding: 0 12px;
+    border: 1px solid $m-line;
+    border-radius: 12px;
+    background: #fff;
+    color: $m-ink;
+    font-size: 16px;
+    font-weight: 400;
+    box-sizing: border-box;
+
+    &:focus {
+      border-color: $m-blue;
+      outline: 0;
+    }
+
+    &::placeholder {
+      color: $m-faint;
+      font-size: 14px;
+    }
+  }
+}
+
+.m-sheet-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}

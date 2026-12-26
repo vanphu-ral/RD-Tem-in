@@ -4,6 +4,8 @@ $border: #e5e7eb;
 $text: #111827;
 $muted: #6b7280;
 
+@import "../../material-request/m-ui";
+
 :host {
   display: block;
 }
@@ -148,6 +150,10 @@ $muted: #6b7280;
   td {
     text-align: left;
     padding: 0 12px;
+  }
+
+  td.mat-column-actions {
+    white-space: nowrap;
   }
 
   .col-select {
@@ -351,66 +357,12 @@ $muted: #6b7280;
 }
 
 .wcard-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 16px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.wcard-status {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  background: #fef3c7;
-  color: #b45309;
-
-  &.doing {
-    background: #dbeafe;
-    color: #1d4ed8;
-  }
-
-  &.done {
-    background: #dcfce7;
-    color: #15803d;
-  }
-}
-
 /* Kho xuất → kho nhận */
-.wcard-route {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-
-  mat-icon {
-    flex-shrink: 0;
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-    color: $muted;
-  }
-}
-
-.wcard-wh {
-  min-width: 0;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: #334155;
-  font-size: 12px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  &.to {
-    background: #e0e7ff;
-    color: #3730a3;
-  }
-}
-
 .wcard-line {
   display: flex;
   align-items: center;
@@ -430,13 +382,6 @@ $muted: #6b7280;
     font-size: 15px;
     color: $muted;
   }
-}
-
-.wcard-ellipsis {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .wcard-dot {
@@ -463,7 +408,6 @@ $muted: #6b7280;
   border-radius: 6px;
   background: #eef2ff;
   color: #3730a3;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   font-weight: 600;
 }
@@ -956,5 +900,143 @@ $muted: #6b7280;
     border-color: #86efac;
     background: #f0fdf4;
     color: #15803d;
+  }
+}
+
+/* ===== Mobile ===== */
+.wel-m {
+  gap: 10px;
+  min-height: 100%;
+  padding: 12px 16px 20px;
+  background: $m-bg;
+  color: $m-ink;
+  font-size: 13px;
+}
+
+/* Tiêu đề + giỏ hàng dính dưới thanh header cố định của app (cao 40px, từ 600px là 50px) */
+.wel-m > .m-head {
+  position: sticky;
+  top: 40px;
+  z-index: 10;
+  margin: -12px -16px 0;
+  padding: 10px 16px 8px;
+  background: $m-bg;
+
+  @media (min-width: 600px) {
+    top: 50px;
+  }
+}
+
+.wel-mcards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wel-tick {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid $m-blue;
+  border-radius: 6px;
+  background: #fff;
+  box-sizing: border-box;
+
+  &.on {
+    background: $m-blue;
+    color: #fff;
+  }
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+.wel-mdesc {
+  margin-top: 5px;
+}
+
+.wel-mqty {
+  justify-content: space-between;
+  margin-top: 8px;
+
+  b {
+    font-size: 15px;
+  }
+}
+
+.wel-mpct {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wel-mbar {
+  height: 6px;
+  margin: 5px 0 8px;
+  border-radius: 999px;
+  background: #eef0f3;
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: $m-amber;
+  }
+
+  &.full span {
+    background: $m-green;
+  }
+}
+
+.wel-mfoot .grow {
+  line-height: 1.5;
+}
+
+/* Giỏ xuất: thanh dính đáy màn hình */
+.wel-mcart {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid $m-line;
+  background: #fff;
+
+  > div {
+    min-width: 0;
+  }
+
+  b {
+    display: block;
+    font-size: 15px;
+  }
+
+  span {
+    color: $m-sub;
+    font-size: 12px;
+  }
+}
+
+.wel-m:has(.wel-mcart) {
+  padding-bottom: 90px;
+}
+
+/* Các đợt xuất trên mobile: kín màn hình (dvh: không bị thanh địa chỉ che nút) */
+::ng-deep .m-full-dialog {
+  height: 100vh !important;
+  height: 100dvh !important;
+
+  .mat-mdc-dialog-surface {
+    border-radius: 0 !important;
   }
 }

@@ -280,6 +280,15 @@
             type="button"
             class="eh-page"
             [disabled]="pageIndex === 0"
+            (click)="goPage(0)"
+            aria-label="Trang đầu"
+          >
+            «
+          </button>
+          <button
+            type="button"
+            class="eh-page"
+            [disabled]="pageIndex === 0"
             (click)="goPage(pageIndex - 1)"
             aria-label="Trang trước"
           >
@@ -305,6 +314,15 @@
             aria-label="Trang sau"
           >
             ›
+          </button>
+          <button
+            type="button"
+            class="eh-page"
+            [disabled]="pageIndex >= pageCount - 1"
+            (click)="goPage(pageCount - 1)"
+            aria-label="Trang cuối"
+          >
+            »
           </button>
         </div>
       </div>

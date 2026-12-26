@@ -1,4 +1,10 @@
-import { Component, Inject, OnInit } from "@angular/core";
+import {
+  Component,
+  ElementRef,
+  Inject,
+  OnInit,
+  ViewChild,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import {
@@ -18,7 +24,6 @@ import {
 } from "app/entities/approval-scenario/approval-scenario.models";
 import {
   MaterialRequestService,
-  SapRequestDraft,
   splitParts,
 } from "../material-request.service";
 import {
@@ -52,6 +57,9 @@ type EditCol = 0 | 1;
 
 const START_ROWS = 10;
 
+/** Chuỗi QR tem Rạng Đông: 15 trường ngăn bởi #, trường cuối là mã vật tư */
+const RD_QR_SAP_INDEX = 14;
+
 @Component({
   selector: "jhi-material-request-create-dialog",
   standalone: true,
@@ -75,16 +83,14 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
   rows: GridRow[] = [];
   scenarioList: ApprovalScenario[] = [];
   submitted = false;
-  /** Lấy từ phiếu SAP: thanh nhập mã đang mở / mã / đang tải / lỗi */
-  sapOpen = false;
-  sapCode = "";
-  sapLoading = false;
-  sapError = "";
-  /** Đã lấy phiếu SAP → form chỉ xem, Xác nhận lưu = PENDING */
-  sapDocEntry: number | null = null;
   saving = false;
-  private isEdit = false;
-  private sapDocDate = "";
+  isEdit = false;
+  readonly isMobile = window.innerWidth <= 768;
+  /** Mobile: 1 = Thông tin chung, 2 = Danh sách vật tư */
+  step: 1 | 2 = 1;
+  scanCode = "";
+  sourceMenu = false;
+  @ViewChild("scanInput") scanInput?: ElementRef<HTMLInputElement>;
 
   constructor(
     private dialogRef: MatDialogRef<
@@ -148,9 +154,6 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
   }
 
   get title(): string {
-    if (this.isSap) {
-      return `Tạo đề nghị lĩnh từ phiếu SAP ${this.sapDocEntry}`;
-    }
     if (!this.isEdit) {
       return "Tạo đề nghị lĩnh vật tư";
     }
@@ -159,28 +162,34 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
 
   // ---------- người duyệt theo kịch bản ----------
   get approver(): ResolvedApprover | null {
-    return this.scenarios.resolve(
+    return this.scenarios.resolveRequest(
+      this.form.fromWarehouse,
       this.form.toWarehouse,
-      "receive",
       this.form.scenarioId,
     );
   }
 
-  /** Kịch bản có kho nhận đang chọn — đưa lên đầu dropdown */
+  /** Kịch bản áp dụng cho kho nhận / kho xuất đang chọn — đưa lên đầu dropdown */
   get scenarioOptions(): { s: ApprovalScenario; match: boolean }[] {
     return this.scenarioList
       .map((s) => ({
         s,
         match: s.warehouses.some(
           (w) =>
-            w.warehouseCode === this.form.toWarehouse && w.role === "receive",
+            w.warehouseCode ===
+            (w.role === "receive"
+              ? this.form.toWarehouse
+              : this.form.fromWarehouse),
         ),
       }))
       .sort((a, b) => Number(b.match) - Number(a.match));
   }
 
-  onToWarehouseChange(): void {
-    const hit = this.scenarios.resolve(this.form.toWarehouse, "receive");
+  onWarehouseChange(): void {
+    const hit = this.scenarios.resolveRequest(
+      this.form.fromWarehouse,
+      this.form.toWarehouse,
+    );
     this.form.scenarioId = hit?.scenario.id ?? null;
     this.refreshStock();
   }
@@ -306,6 +315,29 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
     }
   }
 
+  /** Mobile: scan / gõ 1 mã → thêm dòng rồi nhảy vào ô SL (Enter quay lại ô scan) */
+  addScanned(): void {
+    const raw = this.scanCode.trim();
+    const code = (raw.split("#")[RD_QR_SAP_INDEX] ?? raw).trim();
+    this.scanCode = "";
+    if (!code) {
+      return;
+    }
+    const dup = this.rows.findIndex((r) => r.code.trim() === code);
+    if (dup >= 0) {
+      this.notify.warning(`Mã ${code} đã có trong danh sách`);
+      this.focusCell(dup, 1);
+      return;
+    }
+    const i = this.firstEmptyRow();
+    this.applyPaste([[code]], i, 0);
+    this.focusCell(i, 1);
+  }
+
+  focusScan(): void {
+    this.scanInput?.nativeElement.focus();
+  }
+
   removeRow(i: number): void {
     this.rows.splice(i, 1);
     this.padRows();
@@ -394,56 +426,6 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
   }
 
   // ---------- nguồn khác ----------
-  /** Đã lấy phiếu SAP → chỉ xem (khoá sửa) */
-  get isSap(): boolean {
-    return this.sapDocEntry != null;
-  }
-
-  /** Nút "Lấy phiếu SAP": mở / đóng thanh nhập mã yêu cầu */
-  toggleSap(): void {
-    this.sapOpen = !this.sapOpen;
-    this.sapError = "";
-  }
-
-  /** Nhập mã yêu cầu SAP → lấy phiếu (OWTQ) → điền form chỉ xem */
-  fetchSap(): void {
-    const code = this.sapCode.trim();
-    if (!/^\d+$/.test(code)) {
-      this.sapError = "Nhập mã yêu cầu SAP (số)";
-      return;
-    }
-    const run = (): void => {
-      this.sapLoading = true;
-      this.sapError = "";
-      this.service.getSapRequest(code).subscribe({
-        next: (d) => {
-          this.sapLoading = false;
-          this.applySap(d);
-        },
-        error: (e: { message?: string; status?: number }) => {
-          this.sapLoading = false;
-          this.sapError =
-            e.status !== undefined
-              ? `Không lấy được phiếu SAP ${code}`
-              : (e.message ?? `Không lấy được phiếu SAP ${code}`);
-        },
-      });
-    };
-    if (!this.filledCount || this.isSap) {
-      run();
-      return;
-    }
-    this.confirm
-      .ask({
-        title: "Thay bằng phiếu SAP?",
-        message:
-          "Dữ liệu đã nhập trong đề nghị này sẽ được thay bằng phiếu SAP.",
-        confirmText: "Thay",
-        cancelText: "Giữ lại",
-      })
-      .subscribe((ok) => ok && run());
-  }
-
   openSource(kind: "bom" | "wo"): void {
     this.dialog
       .open<
@@ -508,8 +490,7 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
   // ---------- lưu ----------
   get headerErrors(): string[] {
     const e: string[] = [];
-    // Phiếu SAP: chỉ xem — đơn vị lĩnh / ngày yêu cầu lấy theo SAP, có thể trống
-    if (!this.isSap && !this.form.unit.trim()) {
+    if (!this.form.unit.trim()) {
       e.push("đơn vị lĩnh");
     }
     if (!this.form.fromWarehouse) {
@@ -518,7 +499,7 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
     if (!this.form.toWarehouse) {
       e.push("kho nhận");
     }
-    if (!this.isSap && !this.form.requiredDate) {
+    if (!this.form.requiredDate) {
       e.push("ngày yêu cầu");
     }
     return e;
@@ -550,14 +531,12 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
       return `${this.errorCount} dòng lỗi cần xử lý`;
     }
     if (this.form.toWarehouse && !this.approver) {
-      return `Kho ${this.form.toWarehouse} chưa có kịch bản người duyệt — chỉ lưu nháp được`;
+      return `Kho nhận ${this.form.toWarehouse} và kho xuất ${this.form.fromWarehouse} chưa có kịch bản người duyệt — chỉ lưu nháp được`;
     }
     return "";
   }
 
   save(send: boolean): void {
-    // Phiếu SAP: chỉ có Xác nhận lưu → PENDING (chờ duyệt)
-    send = send || this.isSap;
     this.submitted = true;
     if (send && !this.canSubmit) {
       this.notify.error(this.blockReason || "Đề nghị chưa hợp lệ");
@@ -573,12 +552,9 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
     const request: MaterialRequest = {
       id: this.data.request?.id ?? null,
       oldItemIds: this.data.request?.oldItemIds,
-      raw:
-        this.data.request?.raw ??
-        (this.isSap ? { docDate: this.sapDocDate || null } : undefined),
+      raw: this.data.request?.raw,
       code: this.form.code,
-      docEntry: this.sapDocEntry,
-      source: this.isSap ? "SAP" : "WMS",
+      source: "WMS",
       requesterCode: this.form.requesterCode,
       requesterName: this.form.requesterName,
       unit: this.form.unit.trim(),
@@ -651,37 +627,6 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
   }
 
   /** Dòng từ BOM / WO đã có sẵn thông tin vật tư → ghi thẳng, không tra lại */
-  /** Điền form + bảng vật tư từ phiếu SAP; dòng chỉ xem (không chọn part, không thêm dòng trống) */
-  private applySap(d: SapRequestDraft): void {
-    this.sapDocEntry = d.docEntry;
-    this.sapDocDate = d.docDate;
-    this.sapOpen = false;
-    this.form.code = String(d.docEntry);
-    if (d.requesterName) {
-      this.form.requesterName = d.requesterName;
-    }
-    this.form.unit = d.unit;
-    this.form.fromWarehouse = d.fromWarehouse || null;
-    this.form.toWarehouse = d.toWarehouse || null;
-    this.form.requiredDate = d.requiredDate;
-    this.form.description = d.description;
-    if (d.docDate) {
-      this.form.createdAt = toDisplayDate(new Date(d.docDate));
-    }
-    this.rows = d.items.map((i) => ({
-      code: i.code,
-      qty: i.qty,
-      state: "ok" as const,
-      partOptions: [],
-      info: { ...i },
-    }));
-    // Kịch bản duyệt theo kho nhận + tồn kho (onToWarehouseChange gọi refreshStock)
-    this.onToWarehouseChange();
-    this.notify.success(
-      `Đã lấy phiếu SAP ${d.docEntry} (${d.items.length} mã) — kiểm tra rồi bấm Xác nhận lưu.`,
-    );
-  }
-
   private appendLines(lines: SourceLine[]): void {
     let i = this.firstEmptyRow();
     for (const l of lines) {

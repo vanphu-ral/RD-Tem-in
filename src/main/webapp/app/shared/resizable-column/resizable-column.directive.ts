@@ -16,6 +16,9 @@ const MIN_WIDTH = 48;
  * nhấp đúp vào tay kéo → về mặc định. Độ rộng đã kéo lưu theo trình duyệt (localStorage) nếu có
  * `resizeStorageKey`. Đặt biến CSS `--col-w-<tên cột>` trên bảng để ô dữ liệu (vd max-width) theo kịp.
  *
+ * Cột khai báo `--col-weight` trong CSS: chia lại `--col-scale` trên bảng để các cột đang hiện và chưa
+ * kéo luôn đủ 100% — ẩn cột / kéo cột không làm phần thừa dồn vào cột cố định px (STT, Thao tác).
+ *
  * `<th mat-header-cell jhiResizableColumn="vendorName" resizeStorageKey="info-tem-ncc">`
  */
 @Directive({
@@ -58,6 +61,8 @@ export class ResizableColumnDirective implements OnInit, OnDestroy {
     const saved = this.loadWidth();
     if (saved) {
       this.applyWidth(saved);
+    } else {
+      this.rescale();
     }
 
     this.zone.runOutsideAngular(() => {
@@ -129,6 +134,7 @@ export class ResizableColumnDirective implements OnInit, OnDestroy {
     if (table && this.columnName) {
       table.style.setProperty(`--col-w-${this.columnName}`, px);
     }
+    this.rescale();
   }
 
   private resetWidth(): void {
@@ -140,7 +146,22 @@ export class ResizableColumnDirective implements OnInit, OnDestroy {
     if (table && this.columnName) {
       table.style.removeProperty(`--col-w-${this.columnName}`);
     }
+    this.rescale();
     this.saveWidth(null);
+  }
+
+  private rescale(): void {
+    const th = this.el.nativeElement;
+    const total = Array.from(th.parentElement?.children ?? [])
+      .filter((c) => !(c as HTMLElement).style.width)
+      .reduce(
+        (sum, c) =>
+          sum + Number(getComputedStyle(c).getPropertyValue("--col-weight")),
+        0,
+      );
+    if (total) {
+      th.closest("table")?.style.setProperty("--col-scale", `${100 / total}`);
+    }
   }
 
   private storageId(): string | null {

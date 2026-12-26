@@ -1,5 +1,94 @@
-<div class="wel">
-  <div class="wel-toolbar">
+<div class="wel" [class.wel-m]="isMobile">
+  <!-- ===== Mobile: tiêu đề + tìm kiếm + tab trạng thái ===== -->
+  <ng-container *ngIf="isMobile">
+    <div class="m-head" *ngIf="!cartView">
+      <div class="m-head-main">
+        <span>{{
+          config.codeLabel === "Mã lệnh"
+            ? "Xuất kho theo lệnh sản xuất"
+            : "Theo phiếu đề nghị"
+        }}</span>
+        <h2>{{ config.title }}</h2>
+      </div>
+      <button
+        type="button"
+        class="m-sq"
+        aria-label="Phiếu đã chọn"
+        (click)="onCartButton()"
+      >
+        <mat-icon>shopping_cart</mat-icon>
+        <span class="cnt" *ngIf="selectedCount">{{ selectedCount }}</span>
+      </button>
+      <button
+        type="button"
+        class="m-sq"
+        aria-label="Làm mới"
+        [disabled]="isLoading"
+        (click)="refresh()"
+      >
+        <mat-icon [class.spin]="listLoading">sync</mat-icon>
+      </button>
+    </div>
+    <div class="m-head sub" *ngIf="cartView">
+      <button
+        type="button"
+        class="m-back"
+        aria-label="Quay lại danh sách"
+        (click)="closeCart()"
+      >
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <div class="m-head-main">
+        <h2>Đã chọn {{ selectedCount }} phiếu</h2>
+        <span>Chạm để chọn / bỏ chọn</span>
+      </div>
+      <button
+        type="button"
+        class="m-link"
+        (click)="toggleAllPage(!allPageSelected)"
+      >
+        {{ allPageSelected ? "Bỏ chọn tất cả" : "Chọn tất cả" }}
+      </button>
+    </div>
+
+    <ng-container *ngIf="showRequestFilters && !cartView">
+      <div class="m-search">
+        <label>
+          <mat-icon>search</mat-icon>
+          <input
+            [(ngModel)]="requestFilters.docEntry"
+            (ngModelChange)="onRequestFilterChange()"
+            [placeholder]="'Tìm ' + config.codeLabel.toLowerCase()"
+            autocomplete="off"
+          />
+        </label>
+        <button
+          type="button"
+          class="m-sq"
+          aria-label="Bộ lọc"
+          (click)="openFilter()"
+        >
+          <mat-icon>tune</mat-icon>
+          <span class="dot" *ngIf="hasSheetFilter"></span>
+        </button>
+      </div>
+      <div class="m-chips">
+        <button
+          type="button"
+          *ngFor="let t of requestStatusTabs"
+          [class.on]="requestFilters.status === t.value"
+          (click)="selectStatus(t.value)"
+        >
+          {{ t.value ? t.label : "Tất cả"
+          }}<span *ngIf="statusCounts[t.value] !== undefined">{{
+            statusCounts[t.value] | number
+          }}</span>
+        </button>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <div class="wel-toolbar" *ngIf="!isMobile">
     <button
       *ngIf="cartView"
       type="button"
@@ -420,7 +509,14 @@
         </ng-container>
 
         <ng-container matColumnDef="progress">
-          <th mat-header-cell *matHeaderCellDef mat-sort-header>Tiến độ</th>
+          <th
+            mat-header-cell
+            *matHeaderCellDef
+            mat-sort-header
+            matTooltip="SL đã scan vào các phiên, gồm cả thùng chưa Xác nhận xuất"
+          >
+            Tiến độ scan
+          </th>
           <td mat-cell *matCellDef="let row">
             <div
               class="wel-progress"
@@ -455,7 +551,7 @@
                 >
               </div>
               <div class="wel-progress-sub" *ngIf="row.scannedBoxes">
-                {{ row.scannedBoxes | number }} thùng đã xuất
+                {{ row.scannedBoxes | number }} thùng đã scan
               </div>
             </div>
           </td>
@@ -736,106 +832,94 @@
       </table>
 
       <!-- Mobile: phiếu yêu cầu dạng card -->
-      <div class="wcards" *ngIf="isMobile && tab !== 'processing'">
+      <div class="wel-mcards" *ngIf="isMobile && tab !== 'processing'">
         <div
-          class="wcard"
+          class="m-card"
           *ngFor="let row of dataSource.data; trackBy: trackRow"
           [class.selected]="isSelected(row)"
+          (click)="toggleRow(row, !isSelected(row))"
         >
-          <div class="wcard-head">
-            <mat-checkbox
-              *ngIf="!isDone(row)"
-              color="primary"
-              [checked]="isSelected(row)"
-              (change)="toggleRow(row, $event.checked)"
-            ></mat-checkbox>
-            <div class="wcard-title">
-              <span class="wcard-label">{{ config.codeLabel }}</span>
-              <span class="wcard-code">{{ row.code }}</span>
-            </div>
+          <div class="m-row">
             <span
-              *ngIf="hasColumn('status')"
-              class="wcard-status"
-              [ngClass]="statusClass(row.status)"
-              >{{ row.status }}</span
-            >
-            <button
+              class="wel-tick"
               *ngIf="!isDone(row)"
-              type="button"
-              class="wel-view"
-              aria-label="Chi tiết xuất"
-              [disabled]="creatingSession"
-              (click)="openRowDetail(row)"
+              [class.on]="isSelected(row)"
+              ><mat-icon *ngIf="isSelected(row)">check</mat-icon></span
             >
-              <mat-icon>visibility</mat-icon>
-            </button>
-            <button
-              *ngIf="useCart"
-              type="button"
-              class="wel-view"
-              aria-label="Tổng hợp nhanh"
-              (click)="openSummary(row)"
+            <span class="m-code">{{ row.code }}</span>
+            <span
+              class="m-src"
+              *ngIf="row.source"
+              [class.sap]="row.source === 'SAP'"
+              [class.planning]="row.source === 'PLANNING'"
+              >{{
+                row.source === "SAP"
+                  ? "ERP / SAP"
+                  : row.source === "PLANNING"
+                    ? "Planning"
+                    : "Tem-in"
+              }}</span
             >
-              <mat-icon>summarize</mat-icon>
-            </button>
-            <ng-container *jhiNotViewOnly>
+            <span class="m-st" [ngClass]="statusClass(row.status)">{{
+              row.status
+            }}</span>
+          </div>
+          <div class="m-sub wel-mdesc">
+            {{ row.description || row.proposer || "—"
+            }}{{ row.receivingUnit ? " · " + row.receivingUnit : "" }}
+          </div>
+          <div class="m-route">
+            {{ row.issuingUnit || "—" }} <i>→</i> {{ row.warehouse || "—" }}
+          </div>
+          <div class="m-row wel-mqty">
+            <span
+              ><b>{{ row.scannedQty ?? 0 | number }}</b>
+              <span class="m-sub"> / {{ row.requiredQty | number }}</span></span
+            >
+            <span class="wel-mpct">{{ row.progress }}%</span>
+          </div>
+          <div class="wel-mbar" [class.full]="row.progress >= 100">
+            <span [style.width.%]="row.progress"></span>
+          </div>
+          <div class="m-row wel-mfoot">
+            <span class="m-sub sm grow"
+              >{{ row.sessionCount ?? 0 }} lần xuất ·
+              {{ row.scannedBoxes ?? 0 | number }} thùng<br />Tạo
+              {{ row.createdDate || "—" }} · YC
+              {{ row.requestDate || "—" }}</span
+            >
+            <ng-container *ngIf="!cartView">
+              <ng-container *jhiNotViewOnly>
+                <button
+                  *ngIf="canComplete(row)"
+                  type="button"
+                  class="m-sq sm"
+                  aria-label="Hoàn thành đề nghị"
+                  [disabled]="completingIds.has(row.requisitionId!)"
+                  (click)="$event.stopPropagation(); completeRequest(row)"
+                >
+                  <mat-icon>task_alt</mat-icon>
+                </button>
+              </ng-container>
               <button
-                *ngIf="canComplete(row)"
                 type="button"
-                class="wel-view"
-                matTooltip="Hoàn thành đề nghị"
-                aria-label="Hoàn thành đề nghị"
-                [disabled]="completingIds.has(row.requisitionId!)"
-                (click)="completeRequest(row)"
+                class="m-sq sm"
+                aria-label="Tổng hợp nhanh"
+                (click)="$event.stopPropagation(); openSummary(row)"
               >
-                <mat-icon>task_alt</mat-icon>
+                <mat-icon>summarize</mat-icon>
+              </button>
+              <button
+                *ngIf="!isDone(row)"
+                type="button"
+                class="m-sq sm"
+                aria-label="Chi tiết xuất"
+                [disabled]="creatingSession"
+                (click)="$event.stopPropagation(); openRowDetail(row)"
+              >
+                <mat-icon>visibility</mat-icon>
               </button>
             </ng-container>
-          </div>
-
-          <div class="wcard-route">
-            <span class="wcard-wh" [title]="row.issuingUnit">{{
-              row.issuingUnit || "—"
-            }}</span>
-            <mat-icon>arrow_forward</mat-icon>
-            <span class="wcard-wh to" [title]="row.warehouse">{{
-              row.warehouse || "—"
-            }}</span>
-          </div>
-
-          <div class="wcard-line" *ngIf="row.proposer || row.receivingUnit">
-            <mat-icon>person_outline</mat-icon>
-            <span class="wcard-ellipsis"
-              >{{ row.proposer || "—"
-              }}<ng-container *ngIf="row.receivingUnit">
-                · {{ row.receivingUnit }}</ng-container
-              ></span
-            >
-          </div>
-
-          <div class="wcard-line">
-            <mat-icon>event</mat-icon>
-            <span>Tạo {{ row.createdDate || "—" }}</span>
-            <span class="wcard-dot">·</span>
-            <span>Yêu cầu {{ row.requestDate || "—" }}</span>
-          </div>
-
-          <div class="wcard-desc" *ngIf="row.description">
-            {{ row.description }}
-          </div>
-
-          <div class="wel-progress" *ngIf="hasColumn('progress')">
-            <div class="wel-track">
-              <span [style.width.%]="row.progress"></span>
-            </div>
-            <span class="wel-pct"
-              >{{ row.progress }}%<ng-container
-                *ngIf="row.scannedQty !== undefined"
-              >
-                · {{ row.scannedQty | number }}/{{ row.requiredQty | number }} ·
-                {{ row.scannedBoxes }} thùng</ng-container
-              ></span
-            >
           </div>
         </div>
       </div>
@@ -901,7 +985,9 @@
             ? "Không có phiếu nào đang xử lý."
             : tab === "exported"
               ? "Chưa có phiếu nào đã xuất."
-              : "Không có dữ liệu."
+              : noWarehouse
+                ? "Tài khoản chưa được gán kho nên không có phiếu để xuất."
+                : "Không có dữ liệu."
         }}
       </div>
       <div class="wel-empty" *ngIf="isLoading">Đang tải...</div>
@@ -918,4 +1004,73 @@
       showFirstLastButtons
     ></mat-paginator>
   </div>
+
+  <!-- Mobile: thanh thực hiện xuất ở giỏ -->
+  <div class="wel-mcart" *ngIf="isMobile && cartView">
+    <div>
+      <b>{{ selectedCount }} phiếu · SL {{ pickedQty | number }}</b>
+      <span *ngIf="pickedFrom">cùng kho xuất {{ pickedFrom }}</span>
+    </div>
+    <button
+      type="button"
+      class="m-btn primary"
+      [disabled]="creatingSession || !selectedCount"
+      (click)="onCartButton()"
+    >
+      <mat-icon>local_shipping</mat-icon>
+      {{ creatingSession ? "Đang tạo phiên..." : "Thực hiện xuất" }}
+    </button>
+  </div>
+
+  <!-- Mobile: bộ lọc (cùng điều kiện với ô lọc ở header bảng) -->
+  <ng-container *ngIf="filterDraft as f">
+    <div class="m-sheet-bg" (click)="filterDraft = null"></div>
+    <div class="m-sheet">
+      <div class="m-sheet-head">
+        <h3>Bộ lọc</h3>
+        <button type="button" class="m-link" (click)="resetFilterDraft()">
+          Đặt lại
+        </button>
+      </div>
+      <div class="m-sheet-body">
+        <label class="half"
+          >Kho xuất
+          <input [(ngModel)]="f.filler" placeholder="Mã kho, vd 17" />
+        </label>
+        <label class="half"
+          >Kho nhận
+          <input [(ngModel)]="f.toWhsCode" placeholder="Mã kho, vd 05" />
+        </label>
+        <label
+          >Người đề nghị
+          <input [(ngModel)]="f.uPurNvGiao" placeholder="Người đề nghị..." />
+        </label>
+        <label
+          >Đơn vị lĩnh
+          <input [(ngModel)]="f.uPurNvNhan" placeholder="Đơn vị lĩnh..." />
+        </label>
+        <label
+          >Người duyệt
+          <input [(ngModel)]="f.approver" placeholder="Người duyệt..." />
+        </label>
+        <label class="half"
+          >Ngày tạo <input type="date" [(ngModel)]="f.docDate" />
+        </label>
+        <label class="half"
+          >Ngày yêu cầu <input type="date" [(ngModel)]="f.docDueDate" />
+        </label>
+        <label
+          >Mô tả <input [(ngModel)]="f.remark" placeholder="Ghi chú..." />
+        </label>
+      </div>
+      <div class="m-sheet-foot">
+        <button type="button" class="m-btn" (click)="filterDraft = null">
+          Huỷ
+        </button>
+        <button type="button" class="m-btn primary" (click)="applyFilter()">
+          Áp dụng
+        </button>
+      </div>
+    </div>
+  </ng-container>
 </div>

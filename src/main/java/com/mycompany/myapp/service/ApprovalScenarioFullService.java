@@ -5,7 +5,6 @@ import com.mycompany.myapp.domain.ApprovalGroupMember;
 import com.mycompany.myapp.domain.ApprovalScenario;
 import com.mycompany.myapp.domain.ApprovalScenarioArea;
 import com.mycompany.myapp.domain.ApprovalScenarioStep;
-import com.mycompany.myapp.domain.Area;
 import com.mycompany.myapp.domain.enumeration.ApprovalApplyAs;
 import com.mycompany.myapp.domain.enumeration.ApprovalScenarioStatus;
 import com.mycompany.myapp.repository.ApprovalGroupMemberRepository;
@@ -13,7 +12,6 @@ import com.mycompany.myapp.repository.ApprovalGroupRepository;
 import com.mycompany.myapp.repository.ApprovalScenarioAreaRepository;
 import com.mycompany.myapp.repository.ApprovalScenarioRepository;
 import com.mycompany.myapp.repository.ApprovalScenarioStepRepository;
-import com.mycompany.myapp.repository.partner3.AreaRepository;
 import com.mycompany.myapp.service.dto.ApprovalScenarioFullDTO;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,7 +50,6 @@ public class ApprovalScenarioFullService {
     private final ApprovalGroupRepository groupRepository;
     private final ApprovalGroupMemberRepository memberRepository;
     /** Bang areas nam tren datasource partner3. */
-    private final AreaRepository areaRepository;
     private final ApprovalSupport approvalSupport;
 
     public ApprovalScenarioFullService(
@@ -61,7 +58,6 @@ public class ApprovalScenarioFullService {
         ApprovalScenarioStepRepository stepRepository,
         ApprovalGroupRepository groupRepository,
         ApprovalGroupMemberRepository memberRepository,
-        AreaRepository areaRepository,
         ApprovalSupport approvalSupport
     ) {
         this.scenarioRepository = scenarioRepository;
@@ -69,7 +65,6 @@ public class ApprovalScenarioFullService {
         this.stepRepository = stepRepository;
         this.groupRepository = groupRepository;
         this.memberRepository = memberRepository;
-        this.areaRepository = areaRepository;
         this.approvalSupport = approvalSupport;
     }
 
@@ -118,7 +113,6 @@ public class ApprovalScenarioFullService {
             throw bad("Tên kịch bản '" + name + "' đã tồn tại", "nameexists");
         }
 
-        Set<Long> areaIds = new HashSet<>();
         Set<Long> groupIds = new HashSet<>();
         for (ApprovalScenarioFullDTO.Area a : requestAreas) {
             if (a.getAreaId() == null) {
@@ -130,7 +124,6 @@ public class ApprovalScenarioFullService {
                     "applyasrequired"
                 );
             }
-            areaIds.add(a.getAreaId());
             if (a.getSteps() != null) {
                 a
                     .getSteps()
@@ -141,10 +134,6 @@ public class ApprovalScenarioFullService {
             }
         }
 
-        Map<Long, Area> areaInfo = areaRepository
-            .findAllById(areaIds)
-            .stream()
-            .collect(Collectors.toMap(Area::getId, Function.identity()));
         Map<Long, ApprovalGroup> groups = groupRepository
             .findAllById(groupIds)
             .stream()
@@ -168,13 +157,7 @@ public class ApprovalScenarioFullService {
         Map<String, ApprovalScenarioFullDTO.Area> requestByKey =
             new LinkedHashMap<>();
         for (ApprovalScenarioFullDTO.Area a : requestAreas) {
-            String label = areaLabel(a.getAreaId(), a.getApplyAs(), areaInfo);
-            if (!areaInfo.containsKey(a.getAreaId())) {
-                throw bad(
-                    "Kho id " + a.getAreaId() + " không tồn tại",
-                    "areanotfound"
-                );
-            }
+            String label = areaLabel(a.getAreaId(), a.getApplyAs());
             if (
                 requestByKey.putIfAbsent(
                     key(a.getAreaId(), a.getApplyAs()),
@@ -184,21 +167,6 @@ public class ApprovalScenarioFullService {
             ) {
                 throw bad(label + " bị lặp trong kịch bản", "areaduplicated");
             }
-            scenarioAreaRepository
-                .findFirstByAreaIdAndApplyAsAndApprovalScenarioIdNot(
-                    a.getAreaId(),
-                    a.getApplyAs(),
-                    ApprovalSupport.idOrNone(scenarioId)
-                )
-                .ifPresent(other -> {
-                    throw ApprovalSupport.conflict(
-                        label +
-                        " đã thuộc kịch bản '" +
-                        other.getApprovalScenario().getName() +
-                        "'"
-                    );
-                });
-
             List<ApprovalScenarioFullDTO.Step> steps = a.getSteps() == null
                 ? List.of()
                 : a.getSteps();
@@ -333,13 +301,12 @@ public class ApprovalScenarioFullService {
         }
         stepRepository.flush();
 
-        return toDto(scenario, saved, areaInfo);
+        return toDto(scenario, saved);
     }
 
     private ApprovalScenarioFullDTO toDto(
         ApprovalScenario scenario,
-        List<SavedArea> saved,
-        Map<Long, Area> areaInfo
+        List<SavedArea> saved
     ) {
         ApprovalScenarioFullDTO dto = new ApprovalScenarioFullDTO();
         dto.setId(scenario.getId());
@@ -355,11 +322,7 @@ public class ApprovalScenarioFullService {
             a.setId(sa.area.getId());
             a.setAreaId(sa.area.getAreaId());
             a.setApplyAs(sa.area.getApplyAs());
-            Area info = areaInfo.get(sa.area.getAreaId());
-            if (info != null) {
-                a.setAreaCode(info.getCode());
-                a.setAreaName(info.getName());
-            }
+            a.setAreaCode(ApprovalSupport.whsCode(sa.area.getAreaId()));
             List<ApprovalScenarioFullDTO.Step> steps = new ArrayList<>();
             for (ApprovalScenarioStep step : sa.steps) {
                 ApprovalScenarioFullDTO.Step s =
@@ -384,17 +347,13 @@ public class ApprovalScenarioFullService {
         return areaId + "|" + applyAs;
     }
 
-    private static String areaLabel(
-        Long areaId,
-        ApprovalApplyAs applyAs,
-        Map<Long, Area> areaInfo
-    ) {
-        Area info = areaInfo.get(areaId);
-        String name = info == null
-            ? "id " + areaId
-            : info.getCode() + " - " + info.getName();
+    private static String areaLabel(Long areaId, ApprovalApplyAs applyAs) {
         return (
-            "Kho " + name + " (" + ApprovalSupport.applyAsLabel(applyAs) + ")"
+            "Kho " +
+            ApprovalSupport.whsCode(areaId) +
+            " (" +
+            ApprovalSupport.applyAsLabel(applyAs) +
+            ")"
         );
     }
 

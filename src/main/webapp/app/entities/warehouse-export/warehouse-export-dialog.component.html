@@ -47,11 +47,11 @@
     >
       Lịch sử xuất kho
     </button> -->
-    <!-- Xuất chuyển kho: in phiếu Đề nghị lĩnh vật tư (mỗi yêu cầu 1 phiếu) -->
+    <!-- Xuất chuyển kho (Khuyến nghị thì ẩn): in phiếu Đề nghị lĩnh vật tư (mỗi yêu cầu 1 phiếu) -->
     <button
       type="button"
       class="we-history we-print-btn"
-      *ngIf="!isPlanning && ws.requests.length"
+      *ngIf="showPrint"
       [disabled]="isPrinting"
       (click)="onPrintRequests()"
     >
@@ -128,112 +128,10 @@
         quả hiển thị ở vùng bên phải.
       </p>
 
-      <!-- Khai báo SL: hàng không có QR (vd hàng chưa có tem) -->
-      <div class="we-declare" *ngIf="scanTab === 'declare'">
-        <label class="we-label" for="weDeclareItem">Vật tư</label>
-        <select id="weDeclareItem" class="we-field" [(ngModel)]="declareKey">
-          <option value="">— Chọn vật tư —</option>
-          <option
-            *ngFor="let o of declareOptions; trackBy: trackDeclareOption"
-            [value]="o.key"
-          >
-            {{ o.item.materialCode }} · {{ o.item.materialName }} ({{
-              o.requestCode
-            }}{{ o.source ? " · " + o.source : "" }})
-          </option>
-        </select>
-        <small class="we-muted" *ngIf="declareRemain !== null"
-          >Còn thiếu
-          <b class="we-orange">{{ declareRemain | number }}</b></small
-        >
-
-        <!-- Tạm ẩn (chưa chốt có cần nhập Lô / Ngày SX) — bật lại khi cần:
-        <div class="we-declare-lot">
-          <div>
-            <label class="we-label" for="weDeclareLot"
-              >Lô <b class="we-orange">*</b></label
-            >
-            <input
-              id="weDeclareLot"
-              class="we-field"
-              [(ngModel)]="declareLot"
-              maxlength="50"
-              placeholder="Số lô..."
-              autocomplete="off"
-            />
-          </div>
-          <div>
-            <label class="we-label" for="weDeclareMfg"
-              >Ngày sản xuất <b class="we-orange">*</b></label
-            >
-            <input
-              id="weDeclareMfg"
-              class="we-field"
-              type="date"
-              [(ngModel)]="declareMfgDate"
-            />
-          </div>
-        </div>
-        -->
-
-        <div class="we-declare-head">
-          <span class="we-label">Khai báo số lượng xuất</span>
-          <button type="button" class="we-mini-btn" (click)="addDeclareRow()">
-            + Thêm dòng
-          </button>
-        </div>
-        <div
-          class="we-declare-row"
-          *ngFor="let r of declareRows; let i = index"
-        >
-          <input
-            class="we-field"
-            type="number"
-            min="0"
-            [(ngModel)]="r.perBox"
-            aria-label="SL mỗi thùng"
-          />
-          <span>/thùng ×</span>
-          <input
-            class="we-field"
-            type="number"
-            min="0"
-            [(ngModel)]="r.boxes"
-            aria-label="Số thùng"
-          />
-          <span>thùng</span>
-          <button type="button" class="we-x" (click)="removeDeclareRow(i)">
-            <mat-icon>close</mat-icon>
-          </button>
-        </div>
-        <small class="we-orange" *ngIf="declareInvalid"
-          >Số lượng không hợp lệ: SL mỗi thùng và số thùng phải lớn hơn 0, số
-          thùng là số nguyên.</small
-        >
-        <div class="we-declare-total">
-          <span>Tổng khai báo · {{ declareBoxCount | number }} thùng</span>
-          <b>{{ declareTotal | number }}</b>
-        </div>
-        <label class="we-label" for="weDeclareNote">Ghi chú</label>
-        <input
-          id="weDeclareNote"
-          class="we-field"
-          [(ngModel)]="declareNote"
-          maxlength="50"
-          [placeholder]="declareAutoNote || 'Hàng chưa có tem...'"
-        />
-        <button
-          *jhiNotViewOnly
-          type="button"
-          class="we-btn complete we-declare-save"
-          [disabled]="
-            !declareKey || !declareTotal || declareInvalid || savingDeclare
-          "
-          (click)="saveDeclare()"
-        >
-          {{ savingDeclare ? "Đang lưu..." : "Thêm khai báo" }}
-        </button>
-      </div>
+      <ng-container
+        *ngIf="scanTab === 'declare'"
+        [ngTemplateOutlet]="declareForm"
+      ></ng-container>
 
       <!-- Tổng quan phiên: nhìn nhanh các phiếu, kho chuyển, tiến độ -->
       <div class="we-ov" *ngIf="showOverview">
@@ -1032,7 +930,8 @@
           <!-- Ô vị trí ở header: chọn gợi ý → áp cả cột -->
           <mat-autocomplete
             #bulkLocAuto="matAutocomplete"
-            panelWidth="280px"
+            class="loc-ac-panel"
+            [panelWidth]="locationPanelWidth"
             (optionSelected)="applyLocationToAll($event.option.value)"
           >
             <mat-option
@@ -1043,7 +942,11 @@
             </mat-option>
           </mat-autocomplete>
 
-          <mat-autocomplete #locAuto="matAutocomplete" panelWidth="280px">
+          <mat-autocomplete
+            #locAuto="matAutocomplete"
+            class="loc-ac-panel"
+            [panelWidth]="locationPanelWidth"
+          >
             <mat-option
               *ngFor="let w of locationOptions"
               [value]="w.locationFullName || w.locationName"
@@ -1175,12 +1078,28 @@
                 <th>Pallet</th>
                 <th>Vị trí hiện tại</th>
                 <th>Kho chuyển đến</th>
+                <th class="col-loc">
+                  <div class="th-loc">
+                    <span>Vị trí chuyển đến</span>
+                    <input
+                      class="we-cell-input loc head"
+                      [(ngModel)]="bulkLocation"
+                      [matAutocomplete]="bulkLocAuto"
+                      (ngModelChange)="onLocationSearch($event)"
+                      (focus)="onLocationSearch(bulkLocation)"
+                      (keydown.enter)="applyLocationToAll()"
+                      [disabled]="!ws.boxes.length"
+                      placeholder="Vị trí..."
+                      matTooltip="Nhập / chọn vị trí rồi Enter để áp cho mọi thùng"
+                    />
+                  </div>
+                </th>
                 <th class="col-del"></th>
               </tr>
             </thead>
             <tbody>
               <tr *ngIf="!ws.boxes.length">
-                <td colspan="14" class="we-empty-cell">Chưa scan thùng nào.</td>
+                <td colspan="15" class="we-empty-cell">Chưa scan thùng nào.</td>
               </tr>
               <ng-container
                 *ngFor="let b of ws.boxes; let idx = index; trackBy: trackBox"
@@ -1273,6 +1192,27 @@
                       >{{ destAreaLabel(b) }}</span
                     >
                   </td>
+                  <td>
+                    <input
+                      class="we-cell-input loc"
+                      [class.invalid]="shownLocationIssue(b)"
+                      [disabled]="isBoxExported(b)"
+                      [(ngModel)]="b.location"
+                      [matAutocomplete]="locAuto"
+                      (ngModelChange)="onLocationSearch($event, b)"
+                      (focus)="onLocationSearch(b.location, b)"
+                      (blur)="editingLocation = null"
+                      (change)="onBoxLocationCommit(b)"
+                      [matTooltip]="shownLocationIssue(b) ?? ''"
+                      placeholder="Vị trí"
+                    />
+                    <div
+                      class="loc-error"
+                      *ngIf="shownLocationIssue(b) as issue"
+                    >
+                      {{ issue }}
+                    </div>
+                  </td>
                   <td class="col-del">
                     <button
                       *jhiNotViewOnly
@@ -1293,7 +1233,7 @@
                 <!-- Mã tách (phần ở lại kho) — dòng con của thùng cha -->
                 <tr class="we-split-row" *ngIf="b.split as sp">
                   <td class="col-no"></td>
-                  <td colspan="13">
+                  <td colspan="14">
                     <span class="we-split-tree">↳</span>
                     <span class="mono we-split-reel">{{ sp.reelId }}</span>
                     <span class="we-split-tag">Tách từ {{ b.reelId }}</span>
@@ -1499,6 +1439,7 @@
                           <th class="num">SL xuất</th>
                           <th>Số lô</th>
                           <th>HSD</th>
+                          <th>Vị trí chuyển đến</th>
                           <th class="col-del"></th>
                         </tr>
                       </thead>
@@ -1532,6 +1473,7 @@
                           <td class="num">{{ b.quantity | number }}</td>
                           <td>{{ b.lot || "—" }}</td>
                           <td>{{ b.expirationDate || "—" }}</td>
+                          <td>{{ b.location || "—" }}</td>
                           <td class="col-del">
                             <button
                               *jhiNotViewOnly
@@ -1619,10 +1561,8 @@
 
   <!-- Footer -->
   <div class="we-footer">
-    <!-- Phiên đã có thùng → ẩn Hủy (xoá hết thùng mới hủy được phiên) -->
     <ng-container *jhiNotViewOnly>
       <button
-        *ngIf="canCancelSession"
         type="button"
         class="we-btn cancel"
         [disabled]="isCompleting || isCancelling || isDeletingBoxes"
@@ -1678,9 +1618,15 @@
     >
       <mat-icon>chevron_left</mat-icon>
     </button>
-    <h2>{{ dialogTitle }}</h2>
+    <div class="mx-title">
+      <h2>{{ dialogTitle }}</h2>
+      <span class="mx-one"
+        >{{ hasSession ? "Phiên " + sessionId + " · " : ""
+        }}{{ mobileCodes }}</span
+      >
+    </div>
     <button
-      *ngIf="isPlanning && ws.requests.length"
+      *ngIf="ws.requests.length"
       type="button"
       class="mx-icon-btn"
       (click)="toggleMobileMenu()"
@@ -1696,11 +1642,16 @@
       >
         <mat-icon>place</mat-icon> Gợi ý lấy hàng
       </button>
-      <button
-        type="button"
-        *ngIf="!isPlanning && ws.requests.length"
-        (click)="onPrintRequests()"
-      >
+      <ng-container *ngIf="!isPlanning">
+        <button
+          type="button"
+          *ngFor="let r of ws.requests"
+          (click)="mobileMenuOpen = false; openItemLocations(r)"
+        >
+          <mat-icon>place</mat-icon> Vị trí có vật tư · {{ r.code }}
+        </button>
+      </ng-container>
+      <button type="button" *ngIf="showPrint" (click)="onPrintRequests()">
         <mat-icon>print</mat-icon> Xuất đề nghị lĩnh
       </button>
       <!-- <button
@@ -1713,19 +1664,16 @@
     </div>
   </div>
 
-  <!-- Mã đang xuất + tiến độ tổng (luôn hiện) -->
-  <div class="mx-summary">
-    <div class="mx-codes">
-      <span class="mx-code-chip" *ngFor="let r of ws.requests">{{
-        r.code
-      }}</span>
-      <span class="mx-muted" *ngIf="!ws.requests.length"
-        >Chưa có {{ codeNoun }} — mở từ danh sách</span
-      >
-    </div>
-    <div class="mx-progress">
-      <div class="mx-track">
-        <span [style.width.%]="mobilePercent"></span>
+  <!-- Mã đang xuất + tiến độ tổng -->
+  <div class="mx-summary" *ngIf="mobileTab === 'pick' || mobileTab === 'scan'">
+    <div class="mx-sum-top">
+      <div class="mx-codes">
+        <span class="mx-code-chip" *ngFor="let r of ws.requests">{{
+          r.code
+        }}</span>
+        <span class="mx-muted" *ngIf="!ws.requests.length"
+          >Chưa có {{ codeNoun }} — mở từ danh sách</span
+        >
       </div>
       <span class="mx-progress-text"
         >{{ mobileScannedTotal | number }}/{{
@@ -1733,51 +1681,94 @@
         }}</span
       >
     </div>
-  </div>
-
-  <!-- Ô scan duy nhất + chọn chế độ -->
-  <div class="mx-scan" *ngIf="mobileTab !== 'send'">
-    <div class="mx-modes">
-      <button
-        type="button"
-        [class.active]="mobileScanMode === 'box'"
-        (click)="setMobileScanMode('box')"
-      >
-        Thùng
-      </button>
-      <button
-        type="button"
-        [class.active]="mobileScanMode === 'pallet'"
-        (click)="setMobileScanMode('pallet')"
-      >
-        Pallet
-      </button>
-    </div>
-    <div class="mx-scan-input" [attr.data-mode]="mobileScanMode">
-      <mat-icon>qr_code_scanner</mat-icon>
-      <input
-        *jhiNotViewOnly
-        #mobileScanInput
-        [(ngModel)]="mobileScanCode"
-        (keydown.enter)="onMobileScanEnter()"
-        [placeholder]="
-          mobileScanMode === 'pallet' ? 'Scan mã pallet…' : 'Scan mã thùng…'
-        "
-        autocomplete="off"
-      />
-    </div>
-    <div class="mx-retry" *ngIf="scanRetry">
-      <span
-        >Không tìm thấy "{{ scanRetry.code }}" — có phải mã
-        {{ scanRetry.mode === "pallet" ? "pallet" : "thùng" }}?</span
-      >
-      <button type="button" (click)="retryScanAsOther()">
-        Thử như {{ scanRetry.mode === "pallet" ? "Pallet" : "Thùng" }}
-      </button>
+    <div class="mx-muted mx-route" *ngIf="mobileRoute">{{ mobileRoute }}</div>
+    <div class="mx-track">
+      <span [style.width.%]="mobilePercent"></span>
     </div>
   </div>
 
   <div class="mx-body">
+    <!-- ===== Tab: Khai báo (scan thùng / scan pallet / khai báo SL) ===== -->
+    <ng-container *ngIf="mobileTab === 'scan'">
+      <div class="mx-seg">
+        <button
+          type="button"
+          [class.active]="scanTab !== 'declare' && mobileScanMode === 'box'"
+          (click)="setMobileScanMode('box')"
+        >
+          <mat-icon>inventory_2</mat-icon> Thùng
+        </button>
+        <button
+          type="button"
+          [class.active]="scanTab !== 'declare' && mobileScanMode === 'pallet'"
+          (click)="setMobileScanMode('pallet')"
+        >
+          <mat-icon>layers</mat-icon> Pallet
+        </button>
+        <button
+          *ngIf="!isPlanning"
+          type="button"
+          [class.active]="scanTab === 'declare'"
+          (click)="scanTab = 'declare'"
+        >
+          <mat-icon>keyboard</mat-icon> Khai báo SL
+        </button>
+      </div>
+      <ng-container
+        *ngIf="scanTab === 'declare'"
+        [ngTemplateOutlet]="declareForm"
+      ></ng-container>
+      <div
+        class="mx-scan-input"
+        [attr.data-mode]="mobileScanMode"
+        [hidden]="scanTab === 'declare'"
+      >
+        <mat-icon>qr_code_scanner</mat-icon>
+        <input
+          *jhiNotViewOnly
+          #mobileScanInput
+          [(ngModel)]="mobileScanCode"
+          (keydown.enter)="onMobileScanEnter()"
+          [placeholder]="
+            mobileScanMode === 'pallet'
+              ? 'Scan mã pallet…'
+              : 'Scan mã thùng (ReelID)…'
+          "
+          autocomplete="off"
+        />
+      </div>
+      <div class="mx-retry" *ngIf="scanRetry">
+        <span
+          >Không tìm thấy "{{ scanRetry.code }}" — có phải mã
+          {{ scanRetry.mode === "pallet" ? "pallet" : "thùng" }}?</span
+        >
+        <button type="button" (click)="retryScanAsOther()">
+          Thử như {{ scanRetry.mode === "pallet" ? "Pallet" : "Thùng" }}
+        </button>
+      </div>
+      <ng-container *ngIf="scanTab !== 'declare' && ws.boxes.length">
+        <div class="mx-sec"><span>Vừa scan</span></div>
+        <div class="mx-list">
+          <div class="mx-line" *ngFor="let b of recentBoxes; trackBy: trackBox">
+            <span class="mx-part-main">
+              <span class="mx-mono">{{ b.reelId }}</span>
+              <span class="mx-sub"
+                >{{ b.materialCode }} · Lô {{ b.lot || "—"
+                }}{{ b.mfgDate ? " · NSX " + b.mfgDate : "" }}</span
+              >
+            </span>
+            <span class="mx-line-side">
+              <strong>{{ b.quantity | number }}</strong>
+              <span class="mx-saved" *ngIf="b.sent">Đã lưu</span>
+              <span class="mx-sub" *ngIf="!b.sent && isBoxSaving(b)"
+                >Đang lưu...</span
+              >
+            </span>
+          </div>
+        </div>
+      </ng-container>
+    </ng-container>
+
     <!-- ===== Tab: Cần lấy ===== -->
     <ng-container *ngIf="mobileTab === 'pick'">
       <!-- Khuyến nghị Planning: thẻ theo vị trí -->
@@ -1877,219 +1868,202 @@
         </ng-container>
       </ng-container>
 
-      <!-- Yêu cầu lĩnh vật tư: thẻ theo yêu cầu → từng vật tư (mở ra: vị trí có hàng + thùng đã scan) -->
-      <ng-container *ngIf="!isPlanning">
-        <div class="mx-card" *ngFor="let r of ws.requests">
-          <div class="mx-card-head" (click)="toggleRequest(r)">
-            <div class="mx-card-main">
-              <div class="mx-loc">{{ r.code }}</div>
-              <div class="mx-sub">
-                {{ r.items.length }} vật tư ·
-                {{ progressScanned(r) | number }}/{{
-                  requiredTotal(r) | number
-                }}
-              </div>
-            </div>
-            <button
-              type="button"
-              class="mx-icon-btn"
-              aria-label="Tra vị trí tất cả vật tư"
-              (click)="refreshItemStocks(r, $event)"
-            >
-              <mat-icon>refresh</mat-icon>
-            </button>
-            <button
-              type="button"
-              class="mx-icon-btn"
-              aria-label="Vị trí có vật tư"
-              (click)="openItemLocations(r, $event)"
-            >
-              <mat-icon>place</mat-icon>
-            </button>
-            <span class="mx-status" [class.ok]="isEnough(r)">{{
-              isEnough(r) ? "Đủ" : "Chưa đủ"
-            }}</span>
-            <mat-icon class="mx-chev">{{
-              isExpanded(r) ? "expand_less" : "expand_more"
-            }}</mat-icon>
-          </div>
-          <div class="mx-req-bar">
-            <span [style.width.%]="progressPercent(r)"></span>
-          </div>
-
-          <div class="mx-items" *ngIf="isExpanded(r)">
-            <div
-              class="mx-item"
-              *ngFor="let i of r.items"
-              [class.open]="isNodeOpen(r, itemKey(i))"
-            >
-              <!-- Dòng vật tư (chạm để mở) -->
-              <div class="mx-item-head" (click)="toggleItem(r, i)">
-                <span class="mx-state" [attr.data-state]="itemState(i)"></span>
-                <span class="mx-mono mx-item-code">{{ i.materialCode }}</span>
-                <span class="mx-item-qty" [attr.data-state]="itemState(i)"
-                  >{{ i.scannedQty | number
-                  }}<small
-                    >/{{ targetQty(i) | number
-                    }}{{ i.uom ? " " + i.uom : "" }}</small
-                  ></span
-                >
-                <mat-icon class="mx-chev">{{
-                  isNodeOpen(r, itemKey(i)) ? "expand_less" : "expand_more"
-                }}</mat-icon>
-              </div>
-              <div class="mx-item-name">{{ i.materialName }}</div>
-              <div class="mx-item-part" *ngIf="i.partNumbers">
-                {{ i.partNumbers }}
-              </div>
-
-              <div class="mx-box-tags">
-                <span
-                  class="we-badge"
-                  [ngClass]="itemState(i) === 'done' ? 'ok' : 'warn'"
-                  >{{
-                    itemState(i) === "done"
-                      ? "Đủ"
-                      : "Thiếu " + (targetQty(i) - i.scannedQty | number)
-                  }}</span
-                >
-                <span class="mx-tag">{{ itemBoxCount(r, i) }} thùng</span>
-                <span class="mx-tag" *ngIf="i.warehouseCode || i.toWhsCode"
-                  >Kho {{ i.warehouseCode || "?" }} →
-                  {{ i.toWhsCode || "?" }}</span
-                >
-                <ng-container *ngIf="itemStock(i) as st; else noStock">
-                  <span class="mx-tag" *ngIf="st.loading">Đang tra tồn…</span>
-                  <span class="we-badge bad" *ngIf="!st.loading && st.error"
-                    >Lỗi tra tồn</span
+      <!-- Yêu cầu lĩnh vật tư: mỗi dòng = 1 vật tư của 1 phiếu (cùng dữ liệu bảng PC).
+           Chạm dòng → khai báo SL vật tư đó; mũi tên → vị trí có hàng + thùng đã scan -->
+      <ng-container *ngIf="!isPlanning && ws.requests.length">
+        <div class="mx-sec">
+          <span>Cần lấy · {{ itemRows.length }} mã</span>
+          <button
+            type="button"
+            class="mx-link"
+            (click)="refreshAllItemStocks($event)"
+          >
+            Tra lại tồn
+          </button>
+        </div>
+        <div class="mx-list">
+          <ng-container *ngFor="let row of itemRows; trackBy: trackItemRow">
+            <ng-container *ngIf="row.r as r">
+              <div class="mx-item" *ngIf="row.i as i">
+                <div class="mx-item-head" (click)="pickDeclare(row.key)">
+                  <span
+                    class="mx-state"
+                    [attr.data-state]="itemState(i)"
+                  ></span>
+                  <span class="mx-item-code"
+                    ><span class="mx-mono">{{ i.materialCode }}</span> - Mã YC:
+                    {{ r.code }}</span
                   >
-                  <span class="mx-tag strong" *ngIf="!st.loading && !st.error"
-                    >Tồn kho xuất {{ itemStockQty(i) | number }}</span
+                  <span class="mx-item-qty" [attr.data-state]="itemState(i)"
+                    >{{ i.scannedQty | number
+                    }}<small
+                      >/{{ targetQty(i) | number
+                      }}{{ i.uom ? " " + i.uom : "" }}</small
+                    ></span
                   >
-                </ng-container>
-                <ng-template #noStock>
                   <button
                     type="button"
-                    class="mx-tag link"
-                    (click)="lookupItemStock(i, $event)"
+                    class="mx-more"
+                    aria-label="Vị trí có hàng và thùng đã scan"
+                    (click)="$event.stopPropagation(); toggleItem(r, i)"
                   >
-                    Tra vị trí
+                    <mat-icon>{{
+                      isNodeOpen(r, itemKey(i)) ? "expand_less" : "expand_more"
+                    }}</mat-icon>
                   </button>
-                </ng-template>
-              </div>
+                </div>
+                <div class="mx-item-name" (click)="pickDeclare(row.key)">
+                  {{ i.materialName }}
+                </div>
+                <div class="mx-item-part" *ngIf="i.partNumbers">
+                  {{ i.partNumbers }}
+                </div>
 
-              <!-- Vị trí đang có hàng (rút gọn) -->
-              <div
-                class="mx-loc-chips"
-                *ngIf="
-                  itemStock(i) &&
-                  !itemStock(i)?.loading &&
-                  !itemStock(i)?.error &&
-                  !isNodeOpen(r, itemKey(i))
-                "
-              >
-                <span
-                  class="mx-loc-chip"
-                  *ngFor="
-                    let loc of itemStockLocations(i)
-                      | slice: 0 : LOCATION_CHIP_LIMIT
+                <div class="mx-box-tags">
+                  <span class="mx-tag">{{ itemBoxCount(r, i) }} thùng</span>
+                  <span class="mx-tag" *ngIf="i.warehouseCode || i.toWhsCode"
+                    >Kho {{ i.warehouseCode || "?" }} →
+                    {{ i.toWhsCode || "?" }}</span
+                  >
+                  <ng-container *ngIf="itemStock(i) as st; else noStock">
+                    <span class="mx-tag" *ngIf="st.loading">Đang tra tồn…</span>
+                    <span class="we-badge bad" *ngIf="!st.loading && st.error"
+                      >Lỗi tra tồn</span
+                    >
+                    <span class="mx-tag strong" *ngIf="!st.loading && !st.error"
+                      >Tồn kho xuất {{ itemStockQty(i) | number }}</span
+                    >
+                  </ng-container>
+                  <ng-template #noStock>
+                    <button
+                      type="button"
+                      class="mx-tag link"
+                      (click)="lookupItemStock(i, $event)"
+                    >
+                      Tra vị trí
+                    </button>
+                  </ng-template>
+                </div>
+
+                <!-- Vị trí đang có hàng (rút gọn) -->
+                <div
+                  class="mx-loc-chips"
+                  *ngIf="
+                    itemStock(i) &&
+                    !itemStock(i)?.loading &&
+                    !itemStock(i)?.error &&
+                    !isNodeOpen(r, itemKey(i))
                   "
-                  ><b>{{ loc.areaCode || "?" }}</b> · {{ loc.location }}</span
                 >
-                <span
-                  class="mx-sub"
-                  *ngIf="itemStockLocations(i).length > LOCATION_CHIP_LIMIT"
-                  >+{{ itemStockLocations(i).length - LOCATION_CHIP_LIMIT }} vị
-                  trí</span
-                >
-                <span class="mx-sub" *ngIf="!itemStockLocations(i).length"
-                  >Hết hàng trong kho</span
-                >
-              </div>
+                  <span
+                    class="mx-loc-chip"
+                    *ngFor="
+                      let loc of itemStockLocations(i)
+                        | slice: 0 : LOCATION_CHIP_LIMIT
+                    "
+                    ><b>{{ loc.areaCode || "?" }}</b> · {{ loc.location }}</span
+                  >
+                  <span
+                    class="mx-sub"
+                    *ngIf="itemStockLocations(i).length > LOCATION_CHIP_LIMIT"
+                    >+{{
+                      itemStockLocations(i).length - LOCATION_CHIP_LIMIT
+                    }}
+                    vị trí</span
+                  >
+                  <span class="mx-sub" *ngIf="!itemStockLocations(i).length"
+                    >Hết hàng trong kho</span
+                  >
+                </div>
 
-              <!-- Mở rộng: vị trí có hàng + thùng đã scan -->
-              <div class="mx-item-detail" *ngIf="isNodeOpen(r, itemKey(i))">
-                <div class="mx-detail-caption">
-                  Vị trí tại kho xuất {{ i.warehouseCode }}
-                  <span *ngIf="itemStock(i)?.fetchedAt"
-                    >· {{ itemStock(i)?.fetchedAt | date: "HH:mm" }}</span
-                  >
-                  <button
-                    type="button"
-                    class="mx-icon-btn sm"
-                    aria-label="Tra lại"
-                    *ngIf="itemStock(i) && !itemStock(i)?.loading"
-                    (click)="lookupItemStock(i, $event, true)"
-                  >
-                    <mat-icon>refresh</mat-icon>
-                  </button>
-                </div>
-                <div class="mx-sub" *ngIf="itemStock(i)?.failedAreas">
-                  {{ itemStock(i)?.failedAreas }} kho tra lỗi, kết quả có thể
-                  thiếu
-                </div>
-                <div class="mx-sub" *ngIf="itemStock(i)?.loading">
-                  Đang tra vị trí…
-                </div>
-                <ng-container *ngIf="!itemStock(i)?.loading">
+                <!-- Mở rộng: vị trí có hàng + thùng đã scan -->
+                <div class="mx-item-detail" *ngIf="isNodeOpen(r, itemKey(i))">
+                  <div class="mx-detail-caption">
+                    Vị trí tại kho xuất {{ i.warehouseCode }}
+                    <span *ngIf="itemStock(i)?.fetchedAt"
+                      >· {{ itemStock(i)?.fetchedAt | date: "HH:mm" }}</span
+                    >
+                    <button
+                      type="button"
+                      class="mx-icon-btn sm"
+                      aria-label="Tra lại"
+                      *ngIf="itemStock(i) && !itemStock(i)?.loading"
+                      (click)="lookupItemStock(i, $event, true)"
+                    >
+                      <mat-icon>refresh</mat-icon>
+                    </button>
+                  </div>
+                  <div class="mx-sub" *ngIf="itemStock(i)?.failedAreas">
+                    {{ itemStock(i)?.failedAreas }} kho tra lỗi, kết quả có thể
+                    thiếu
+                  </div>
+                  <div class="mx-sub" *ngIf="itemStock(i)?.loading">
+                    Đang tra vị trí…
+                  </div>
+                  <ng-container *ngIf="!itemStock(i)?.loading">
+                    <div
+                      class="mx-detail-row"
+                      *ngFor="let loc of itemStockLocations(i)"
+                    >
+                      <span class="mx-detail-main">
+                        <span class="mx-mono">{{ loc.location }}</span>
+                        <span class="mx-sub"
+                          >{{ loc.areaCode || "—"
+                          }}<ng-container
+                            *ngIf="
+                              loc.areaName && loc.areaName !== loc.areaCode
+                            "
+                          >
+                            · {{ loc.areaName }}</ng-container
+                          ></span
+                        >
+                      </span>
+                      <span class="mx-detail-side">
+                        <strong>{{ loc.qty | number }}</strong>
+                        <span class="mx-sub"
+                          >{{ loc.reels | number }} cuộn</span
+                        >
+                      </span>
+                    </div>
+                    <div class="mx-sub" *ngIf="!itemStockLocations(i).length">
+                      Không còn cuộn khả dụng trong kho.
+                    </div>
+                  </ng-container>
+
+                  <div class="mx-detail-caption">
+                    Thùng đã scan ({{ boxesOf(i).length }})
+                  </div>
+                  <div class="mx-sub" *ngIf="!boxesOf(i).length">
+                    Chưa scan thùng nào của vật tư này.
+                  </div>
                   <div
                     class="mx-detail-row"
-                    *ngFor="let loc of itemStockLocations(i)"
+                    *ngFor="let b of boxesOf(i); trackBy: trackBox"
                   >
                     <span class="mx-detail-main">
-                      <span class="mx-mono">{{ loc.location }}</span>
+                      <span class="mx-mono" [title]="b.reelId">{{
+                        b.reelId
+                      }}</span>
                       <span class="mx-sub"
-                        >{{ loc.areaCode || "—"
-                        }}<ng-container
-                          *ngIf="loc.areaName && loc.areaName !== loc.areaCode"
-                        >
-                          · {{ loc.areaName }}</ng-container
+                        >Lô {{ b.lot || "—"
+                        }}<ng-container *ngIf="b.expirationDate">
+                          · HSD {{ b.expirationDate }}</ng-container
+                        ><ng-container *ngIf="b.sourceLocation ?? b.location">
+                          · {{ b.sourceLocation ?? b.location }}</ng-container
                         ></span
                       >
                     </span>
                     <span class="mx-detail-side">
-                      <strong>{{ loc.qty | number }}</strong>
-                      <span class="mx-sub">{{ loc.reels | number }} cuộn</span>
+                      <strong>{{ b.quantity | number }}</strong>
+                      <span class="mx-sub" *ngIf="b.inventoryQty !== undefined"
+                        >/ {{ b.inventoryQty | number }}</span
+                      >
                     </span>
                   </div>
-                  <div class="mx-sub" *ngIf="!itemStockLocations(i).length">
-                    Không còn cuộn khả dụng trong kho.
-                  </div>
-                </ng-container>
-
-                <div class="mx-detail-caption">
-                  Thùng đã scan ({{ boxesOf(i).length }})
-                </div>
-                <div class="mx-sub" *ngIf="!boxesOf(i).length">
-                  Chưa scan thùng nào của vật tư này.
-                </div>
-                <div
-                  class="mx-detail-row"
-                  *ngFor="let b of boxesOf(i); trackBy: trackBox"
-                >
-                  <span class="mx-detail-main">
-                    <span class="mx-mono" [title]="b.reelId">{{
-                      b.reelId
-                    }}</span>
-                    <span class="mx-sub"
-                      >Lô {{ b.lot || "—"
-                      }}<ng-container *ngIf="b.expirationDate">
-                        · HSD {{ b.expirationDate }}</ng-container
-                      ><ng-container *ngIf="b.sourceLocation ?? b.location">
-                        · {{ b.sourceLocation ?? b.location }}</ng-container
-                      ></span
-                    >
-                  </span>
-                  <span class="mx-detail-side">
-                    <strong>{{ b.quantity | number }}</strong>
-                    <span class="mx-sub" *ngIf="b.inventoryQty !== undefined"
-                      >/ {{ b.inventoryQty | number }}</span
-                    >
-                  </span>
                 </div>
               </div>
-            </div>
-          </div>
+            </ng-container>
+          </ng-container>
         </div>
       </ng-container>
 
@@ -2100,31 +2074,81 @@
 
     <!-- ===== Tab: Đã scan ===== -->
     <ng-container *ngIf="mobileTab === 'scanned'">
-      <ng-container *jhiNotViewOnly>
+      <div class="mx-seg">
         <button
-          *ngIf="hasSession && (ws.boxes.length || savedBoxCount)"
           type="button"
-          class="mx-del-all"
-          [disabled]="isDeletingBoxes || isCompleting || isCancelling"
-          (click)="onDeleteAllBoxes()"
+          [class.active]="scannedTab === 'box'"
+          (click)="scannedTab = 'box'"
         >
-          <mat-icon>delete_sweep</mat-icon>
-          {{ isDeletingBoxes ? "Đang xoá..." : "Xoá tất cả thùng" }}
+          Thùng <b>{{ ws.boxes.length }}</b>
         </button>
-      </ng-container>
-      <div class="mx-bulk" *ngIf="ws.boxes.length">
-        <input
-          [(ngModel)]="bulkLocation"
-          [matAutocomplete]="bulkLocAutoM"
-          (ngModelChange)="onLocationSearch($event)"
-          (keydown.enter)="applyLocationToAll()"
-          placeholder="Áp vị trí cho tất cả thùng"
-          autocomplete="off"
-        />
-        <button type="button" (click)="applyLocationToAll()">Áp</button>
+        <button
+          type="button"
+          [class.active]="scannedTab === 'pallet'"
+          (click)="scannedTab = 'pallet'"
+        >
+          Pallet <b>{{ ws.pallets.length }}</b>
+        </button>
+        <button
+          *ngIf="!isPlanning"
+          type="button"
+          [class.active]="scannedTab === 'declare'"
+          (click)="scannedTab = 'declare'"
+        >
+          Khai báo <b>{{ declarations.length }}</b>
+        </button>
+      </div>
+      <div class="mx-sec">
+        <span
+          >Lần này · {{ mobileScannedQty + mobileDeclaredQty | number }}</span
+        >
+        <ng-container *jhiNotViewOnly>
+          <button
+            *ngIf="
+              scannedTab === 'box' &&
+              hasSession &&
+              (ws.boxes.length || savedBoxCount)
+            "
+            type="button"
+            class="mx-link danger"
+            [disabled]="isDeletingBoxes || isCompleting || isCancelling"
+            (click)="onDeleteAllBoxes()"
+          >
+            <mat-icon>delete_outline</mat-icon>
+            {{ isDeletingBoxes ? "Đang xoá..." : "Xoá tất cả" }}
+          </button>
+        </ng-container>
+      </div>
+
+      <ng-container *ngIf="scannedTab === 'box'">
+        <div class="mx-bulk" *ngIf="ws.boxes.length">
+          <input
+            [(ngModel)]="bulkLocation"
+            [matAutocomplete]="bulkLocAutoM"
+            (ngModelChange)="onLocationSearch($event)"
+            (focus)="onLocationSearch(bulkLocation)"
+            (keydown.enter)="applyLocationToAll()"
+            placeholder="Áp vị trí cho tất cả thùng"
+            autocomplete="off"
+          />
+          <button type="button" (click)="applyLocationToAll()">Áp dụng</button>
+          <mat-autocomplete
+            #bulkLocAutoM="matAutocomplete"
+            class="loc-ac-panel"
+            [panelWidth]="locationPanelWidth"
+            (optionSelected)="applyLocationToAll($event.option.value)"
+          >
+            <mat-option
+              *ngFor="let w of locationOptions"
+              [value]="w.locationFullName || w.locationName"
+              >{{ w.locationFullName || w.locationName }}</mat-option
+            >
+          </mat-autocomplete>
+        </div>
         <mat-autocomplete
-          #bulkLocAutoM="matAutocomplete"
-          (optionSelected)="applyLocationToAll($event.option.value)"
+          #locAutoM="matAutocomplete"
+          class="loc-ac-panel"
+          [panelWidth]="locationPanelWidth"
         >
           <mat-option
             *ngFor="let w of locationOptions"
@@ -2132,168 +2156,241 @@
             >{{ w.locationFullName || w.locationName }}</mat-option
           >
         </mat-autocomplete>
-      </div>
-      <mat-autocomplete #locAutoM="matAutocomplete">
-        <mat-option
-          *ngFor="let w of locationOptions"
-          [value]="w.locationFullName || w.locationName"
-          >{{ w.locationFullName || w.locationName }}</mat-option
+
+        <div
+          class="mx-box"
+          *ngFor="let b of ws.boxes; trackBy: trackBox"
+          [class.has-error]="shownLocationIssue(b) || qtyError(b)"
         >
-      </mat-autocomplete>
-
-      <div
-        class="mx-box"
-        *ngFor="let b of ws.boxes; trackBy: trackBox"
-        [class.has-error]="locationIssue(b) || qtyError(b)"
-      >
-        <!-- ReelID + trạng thái lưu/gửi + xoá -->
-        <div class="mx-box-top">
-          <span class="mx-mono mx-reel" [title]="b.reelId">{{ b.reelId }}</span>
-          <span
-            class="mx-kind"
-            *ngIf="isPlanning"
-            [class.extra]="b.supplementary"
-            >{{ b.supplementary ? "Bổ sung" : "Khuyến nghị" }}</span
-          >
-          <span class="pl-before" *ngIf="isPlanning && b.sent">Đã gửi</span>
-          <span class="pl-unsent" *ngIf="isPlanning && !b.sent">Chưa gửi</span>
-          <ng-container *ngIf="hasSession">
-            <span class="pl-before" *ngIf="b.sent">Đã lưu</span>
-            <span class="pl-exported" *ngIf="isBoxExported(b)">Đã xuất</span>
-            <span class="pl-unsent" *ngIf="!b.sent && isBoxSaving(b)"
-              >Đang lưu...</span
-            >
-          </ng-container>
-          <button
-            *jhiNotViewOnly
-            type="button"
-            class="mx-del"
-            [disabled]="isDeletingBoxes || isBoxExported(b)"
-            (click)="removeBox(b)"
-            aria-label="Bỏ thùng"
-          >
-            <mat-icon>delete_outline</mat-icon>
-          </button>
-        </div>
-
-        <!-- Mã vật tư · part number -->
-        <div class="mx-box-mat">
-          <span class="mx-mono">{{ b.materialCode || "—" }}</span>
-          <span
-            class="mx-box-part"
-            *ngIf="b.partNumber"
-            [title]="b.partNumber"
-            >{{ b.partNumber }}</span
-          >
-        </div>
-
-        <!-- Lô / HSD / pallet / trạng thái tồn -->
-        <div class="mx-box-tags">
-          <span class="mx-tag">Lô {{ b.lot || "—" }}</span>
-          <span class="mx-tag" *ngIf="b.expirationDate"
-            >HSD {{ b.expirationDate }}</span
-          >
-          <span class="mx-tag" *ngIf="b.palletCode"
-            >Pallet {{ b.palletCode }}</span
-          >
-          <span
-            class="we-badge"
-            *ngIf="b.inventoryStatus"
-            [ngClass]="stockStatusTone(b.inventoryStatus)"
-            >{{ b.inventoryStatus }}</span
-          >
-        </div>
-
-        <!-- Xuất chuyển kho: vị trí hiện tại → kho chuyển đến -->
-        <div class="mx-box-route" *ngIf="!isPlanning">
-          <span class="we-badge loc" [title]="b.sourceLocation || ''">{{
-            b.sourceLocation || "—"
-          }}</span>
-          <mat-icon>arrow_forward</mat-icon>
-          <span
-            class="we-badge dest"
-            [class.unknown]="!destAreaOf(b)"
-            [title]="destAreaLabel(b)"
-            >{{ destAreaLabel(b) }}</span
-          >
-        </div>
-
-        <!-- SL xuất + vị trí -->
-        <div class="mx-box-edit">
-          <label class="qty">
+          <!-- ReelID + trạng thái lưu/gửi + xoá -->
+          <div class="mx-box-top">
+            <span class="mx-kind" *ngIf="!isPlanning">Thùng</span>
+            <span class="mx-mono mx-reel" [title]="b.reelId">{{
+              b.reelId
+            }}</span>
             <span
-              >SL xuất<ng-container *ngIf="b.inventoryQty !== undefined">
-                / {{ b.inventoryQty | number }}</ng-container
-              ></span
+              class="mx-kind"
+              *ngIf="isPlanning"
+              [class.extra]="b.supplementary"
+              >{{ b.supplementary ? "Bổ sung" : "Khuyến nghị" }}</span
             >
-            <input
-              type="number"
-              inputmode="numeric"
-              min="1"
-              [class.invalid]="qtyError(b)"
-              [disabled]="isBoxExported(b)"
-              [ngModel]="b.quantity"
-              (ngModelChange)="onBoxQtyChange(b, $event)"
-            />
-          </label>
-          <label>
-            <span>{{ isPlanning ? "Vị trí" : "Vị trí chuyển đến" }}</span>
-            <input
-              [class.invalid]="locationIssue(b)"
-              [disabled]="isBoxExported(b)"
-              [(ngModel)]="b.location"
-              [matAutocomplete]="locAutoM"
-              (ngModelChange)="onLocationSearch($event, b)"
-              (change)="onBoxLocationCommit(b)"
-              placeholder="Nhập vị trí"
-            />
-          </label>
-        </div>
-        <div class="loc-error mx-box-error" *ngIf="qtyError(b) as e">
-          SL xuất: {{ e }}
-        </div>
-        <div class="we-split" *ngIf="b.split as sp">
-          <mat-icon>content_cut</mat-icon>
-          Tem tách <b>{{ sp.reelId }}</b> · {{ sp.quantity | number }} ở lại
-          <span class="we-split-st queued" *ngIf="sp.printStatus === 'queued'"
-            >Chờ in</span
-          >
-          <span class="we-split-print">
+            <span class="pl-before" *ngIf="isPlanning && b.sent">Đã gửi</span>
+            <span class="pl-unsent" *ngIf="isPlanning && !b.sent"
+              >Chưa gửi</span
+            >
+            <ng-container *ngIf="hasSession">
+              <span class="pl-before" *ngIf="b.sent">Đã lưu</span>
+              <span class="pl-exported" *ngIf="isBoxExported(b)">Đã xuất</span>
+              <span class="pl-unsent" *ngIf="!b.sent && isBoxSaving(b)"
+                >Đang lưu...</span
+              >
+            </ng-container>
             <button
               *jhiNotViewOnly
               type="button"
-              [disabled]="isBusy"
-              (click)="reprintSplit(b, 'rd')"
+              class="mx-del"
+              [disabled]="isDeletingBoxes || isBoxExported(b)"
+              (click)="removeBox(b)"
+              aria-label="Bỏ thùng"
             >
-              <mat-icon>print</mat-icon> Tem RĐ
+              <mat-icon>delete_outline</mat-icon>
             </button>
-            <button
-              *jhiNotViewOnly
-              type="button"
-              [disabled]="isBusy"
-              (click)="reprintSplit(b, 'vendor')"
+          </div>
+
+          <!-- Mã vật tư · part number -->
+          <div class="mx-box-mat">
+            <span class="mx-mono">{{ b.materialCode || "—" }}</span>
+            <span
+              class="mx-box-part"
+              *ngIf="b.partNumber"
+              [title]="b.partNumber"
+              >{{ b.partNumber }}</span
             >
-              <mat-icon>print</mat-icon> Tem NCC
-            </button>
-          </span>
-        </div>
-        <ng-container *jhiNotViewOnly>
-          <button
-            type="button"
-            class="we-split-btn wide"
-            *ngIf="canSplit(b)"
-            [class.warn]="needsSplit(b)"
-            (click)="onSplitBox(b)"
-          >
+            <strong class="mx-box-qty">{{ b.quantity | number }}</strong>
+          </div>
+
+          <!-- Lô / HSD / pallet / trạng thái tồn -->
+          <div class="mx-box-tags">
+            <span class="mx-tag">Lô {{ b.lot || "—" }}</span>
+            <span class="mx-tag" *ngIf="b.expirationDate"
+              >HSD {{ b.expirationDate }}</span
+            >
+            <span class="mx-tag" *ngIf="b.palletCode"
+              >Pallet {{ b.palletCode }}</span
+            >
+            <span
+              class="we-badge"
+              *ngIf="b.inventoryStatus"
+              [ngClass]="stockStatusTone(b.inventoryStatus)"
+              >{{ b.inventoryStatus }}</span
+            >
+          </div>
+
+          <!-- Xuất chuyển kho: vị trí hiện tại → kho chuyển đến -->
+          <div class="mx-box-route" *ngIf="!isPlanning">
+            <span class="we-badge loc" [title]="b.sourceLocation || ''">{{
+              b.sourceLocation || "—"
+            }}</span>
+            <mat-icon>arrow_forward</mat-icon>
+            <span
+              class="we-badge dest"
+              [class.unknown]="!destAreaOf(b)"
+              [title]="destAreaLabel(b)"
+              >{{ destAreaLabel(b) }}</span
+            >
+          </div>
+
+          <!-- SL xuất + vị trí -->
+          <div class="mx-box-edit">
+            <label class="qty">
+              <span
+                >SL xuất<ng-container *ngIf="b.inventoryQty !== undefined">
+                  / {{ b.inventoryQty | number }}</ng-container
+                ></span
+              >
+              <input
+                type="number"
+                inputmode="numeric"
+                min="1"
+                [class.invalid]="qtyError(b)"
+                [disabled]="isBoxExported(b)"
+                [ngModel]="b.quantity"
+                (ngModelChange)="onBoxQtyChange(b, $event)"
+              />
+            </label>
+            <label>
+              <span>{{ isPlanning ? "Vị trí" : "Vị trí chuyển đến" }}</span>
+              <input
+                [class.invalid]="shownLocationIssue(b)"
+                [disabled]="isBoxExported(b)"
+                [(ngModel)]="b.location"
+                [matAutocomplete]="locAutoM"
+                (ngModelChange)="onLocationSearch($event, b)"
+                (focus)="onLocationSearch(b.location, b)"
+                (blur)="editingLocation = null"
+                (change)="onBoxLocationCommit(b)"
+                placeholder="Nhập vị trí"
+              />
+            </label>
+          </div>
+          <div class="loc-error mx-box-error" *ngIf="qtyError(b) as e">
+            SL xuất: {{ e }}
+          </div>
+          <div class="we-split" *ngIf="b.split as sp">
             <mat-icon>content_cut</mat-icon>
-            {{ needsSplit(b) ? "Tách tem phần dư (bắt buộc)" : "Tách tem" }}
-          </button>
-        </ng-container>
-        <div class="loc-error mx-box-error" *ngIf="locationIssue(b) as issue">
-          {{ issue }}
+            Tem tách <b>{{ sp.reelId }}</b> · {{ sp.quantity | number }} ở lại
+            <span class="we-split-st queued" *ngIf="sp.printStatus === 'queued'"
+              >Chờ in</span
+            >
+            <span class="we-split-print">
+              <button
+                *jhiNotViewOnly
+                type="button"
+                [disabled]="isBusy"
+                (click)="reprintSplit(b, 'rd')"
+              >
+                <mat-icon>print</mat-icon> Tem RĐ
+              </button>
+              <button
+                *jhiNotViewOnly
+                type="button"
+                [disabled]="isBusy"
+                (click)="reprintSplit(b, 'vendor')"
+              >
+                <mat-icon>print</mat-icon> Tem NCC
+              </button>
+            </span>
+          </div>
+          <ng-container *jhiNotViewOnly>
+            <button
+              type="button"
+              class="we-split-btn wide"
+              *ngIf="canSplit(b)"
+              [class.warn]="needsSplit(b)"
+              (click)="onSplitBox(b)"
+            >
+              <mat-icon>content_cut</mat-icon>
+              {{ needsSplit(b) ? "Tách tem phần dư (bắt buộc)" : "Tách tem" }}
+            </button>
+          </ng-container>
+          <div
+            class="loc-error mx-box-error"
+            *ngIf="shownLocationIssue(b) as issue"
+          >
+            {{ issue }}
+          </div>
         </div>
-      </div>
-      <div class="mx-empty" *ngIf="!ws.boxes.length">Chưa scan thùng nào.</div>
+        <div class="mx-empty" *ngIf="!ws.boxes.length">
+          Chưa scan thùng nào.
+        </div>
+      </ng-container>
+
+      <ng-container *ngIf="scannedTab === 'pallet'">
+        <div class="mx-box" *ngFor="let p of ws.pallets">
+          <div class="mx-box-top">
+            <span class="mx-kind">Pallet</span>
+            <span class="mx-mono mx-reel">{{ p.palletCode }}</span>
+            <strong>{{ palletQty(p) | number }}</strong>
+            <button
+              *jhiNotViewOnly
+              type="button"
+              class="mx-del"
+              aria-label="Bỏ pallet (và các thùng trên pallet)"
+              [disabled]="isDeletingBoxes"
+              (click)="removePallet(p)"
+            >
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </div>
+          <div class="mx-box-tags">
+            <span class="mx-tag">{{ p.boxes.length }} thùng</span>
+            <span class="mx-tag" *ngIf="p.location">{{ p.location }}</span>
+          </div>
+        </div>
+        <div class="mx-empty" *ngIf="!ws.pallets.length">
+          Chưa scan pallet nào.
+        </div>
+      </ng-container>
+
+      <!-- Khai báo SL đã lưu vào phiên -->
+      <ng-container *ngIf="scannedTab === 'declare'">
+        <div class="mx-empty" *ngIf="!declarations.length">
+          Chưa có khai báo nào.
+        </div>
+        <div class="mx-box" *ngFor="let d of declarations">
+          <div class="mx-box-top">
+            <span class="mx-mono mx-reel">{{ d.materialCode }}</span>
+            <strong>{{ d.quantity | number }}</strong>
+            <ng-container *jhiNotViewOnly>
+              <button
+                type="button"
+                class="mx-del"
+                aria-label="Sửa khai báo"
+                (click)="editDeclare(d)"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                type="button"
+                class="mx-del"
+                aria-label="Xoá khai báo"
+                (click)="removeDeclare(d)"
+              >
+                <mat-icon>delete_outline</mat-icon>
+              </button>
+            </ng-container>
+          </div>
+          <div class="mx-sub">{{ d.materialName }}</div>
+          <div class="mx-box-tags">
+            <span class="mx-tag">Đề nghị {{ d.requestCode }}</span>
+            <span class="mx-tag">{{ declareSpec(d) }}</span>
+          </div>
+          <div class="mx-sub">
+            {{ d.by }} · {{ d.at | date: "dd/MM HH:mm"
+            }}{{ d.note ? " · " + d.note : "" }}
+          </div>
+        </div>
+      </ng-container>
     </ng-container>
 
     <!-- ===== Tab: Gửi ===== -->
@@ -2311,63 +2408,95 @@
           <span class="mx-sub">Tiến độ</span
           ><strong>{{ mobilePercent }}%</strong>
         </div>
-      </div>
-
-      <div class="mx-missing" *ngIf="mobileMissing.length">
-        <div class="mx-missing-title">
-          Chưa đủ số lượng (vẫn xuất được các thùng đã scan):
-        </div>
-        <div class="mx-missing-row" *ngFor="let m of mobileMissing">
-          <span class="mx-mono">{{ m.part }}</span>
-          <span>{{ m.scanned | number }}/{{ m.need | number }}</span>
+        <div *ngIf="savedDeclareCount">
+          <span class="mx-sub">Khai báo SL</span
+          ><strong>{{ savedDeclareCount | number }} thùng</strong>
         </div>
       </div>
 
-      <div class="mx-submit-row">
-        <ng-container *jhiNotViewOnly>
-          <button
-            *ngIf="!hasSession"
-            type="button"
-            class="mx-submit send"
-            [disabled]="isSending || isCompleting || !ws.boxes.length"
-            (click)="onSend()"
-          >
-            {{ isSending ? "Đang gửi..." : "Gửi" }}
-          </button>
-        </ng-container>
-        <ng-container *jhiNotViewOnly>
-          <button
-            *ngIf="hasSession && canCancelSession"
-            type="button"
-            class="mx-submit cancel"
-            [disabled]="isCompleting || isCancelling || isDeletingBoxes"
-            (click)="onCancel()"
-          >
-            {{ isCancelling ? "Đang hủy..." : "Hủy" }}
-          </button>
-        </ng-container>
-        <ng-container *jhiNotViewOnly>
-          <button
-            *ngIf="hasSession && !canCancelSession"
-            type="button"
-            class="mx-submit send"
-            [disabled]="isCompleting || isCancelling || !ws.boxes.length"
-            (click)="onMobileComplete(true)"
-          >
-            Hoàn thành
-          </button>
-        </ng-container>
-        <button
-          *jhiNotViewOnly
-          type="button"
-          class="mx-submit"
-          [disabled]="isCompleting || isCancelling || !ws.boxes.length"
-          (click)="onMobileComplete()"
+      <div class="mx-warn" *ngIf="mobileMissing.length">
+        <mat-icon>warning_amber</mat-icon>
+        <span
+          >Chưa đủ số lượng: vẫn xác nhận được các thùng đã scan. Phần còn lại
+          xuất ở lần sau.</span
         >
-          {{ isCompleting ? "Đang lưu..." : "Xác nhận xuất" }}
-        </button>
+      </div>
+
+      <div class="mx-list">
+        <div
+          class="mx-line"
+          *ngFor="let row of itemRows; trackBy: trackItemRow"
+        >
+          <span class="mx-state" [attr.data-state]="itemState(row.i)"></span>
+          <span class="mx-part-main">
+            <span class="mx-mono">{{ row.i.materialCode }}</span>
+            <span class="mx-sub" *ngIf="ws.requests.length > 1"
+              >Mã YC: {{ row.r.code }}</span
+            >
+          </span>
+          <strong
+            >{{ row.i.scannedQty | number }} /
+            {{ targetQty(row.i) | number }}</strong
+          >
+        </div>
+      </div>
+
+      <div class="mx-note" *ngIf="hasSession">
+        Xác nhận xong: lưu thành 1 lần xuất của phiếu, phiếu vẫn mở để xuất
+        tiếp. Muốn đóng phiếu dùng “Xuất và hoàn thành đề nghị”.
       </div>
     </ng-container>
+  </div>
+
+  <div class="mx-submit-row" *ngIf="mobileTab === 'send'">
+    <ng-container *jhiNotViewOnly>
+      <button
+        *ngIf="!hasSession"
+        type="button"
+        class="mx-submit send"
+        [disabled]="isSending || isCompleting || !ws.boxes.length"
+        (click)="onSend()"
+      >
+        {{ isSending ? "Đang gửi..." : "Gửi" }}
+      </button>
+    </ng-container>
+    <ng-container *jhiNotViewOnly>
+      <button
+        *ngIf="hasSession"
+        type="button"
+        class="mx-submit cancel"
+        [disabled]="isCompleting || isCancelling || isDeletingBoxes"
+        (click)="onCancel()"
+      >
+        {{ isCancelling ? "Đang hủy..." : "Huỷ phiên" }}
+      </button>
+    </ng-container>
+    <ng-container *jhiNotViewOnly>
+      <button
+        *ngIf="hasSession"
+        type="button"
+        class="mx-submit send full"
+        [disabled]="
+          isCompleting ||
+          isCancelling ||
+          (!ws.boxes.length && !savedDeclareCount)
+        "
+        (click)="onMobileComplete(true)"
+      >
+        Xuất và hoàn thành đề nghị
+      </button>
+    </ng-container>
+    <button
+      *jhiNotViewOnly
+      type="button"
+      class="mx-submit"
+      [disabled]="
+        isCompleting || isCancelling || (!ws.boxes.length && !savedDeclareCount)
+      "
+      (click)="onMobileComplete()"
+    >
+      {{ isCompleting ? "Đang lưu..." : "Xác nhận xuất" }}
+    </button>
   </div>
 
   <!-- Thanh tab dưới đáy -->
@@ -2377,8 +2506,16 @@
       [class.active]="mobileTab === 'pick'"
       (click)="setMobileTab('pick')"
     >
-      <mat-icon>{{ isPlanning ? "place" : "list_alt" }}</mat-icon>
+      <mat-icon>{{ isPlanning ? "place" : "content_paste" }}</mat-icon>
       Cần lấy
+    </button>
+    <button
+      type="button"
+      [class.active]="mobileTab === 'scan'"
+      (click)="setMobileTab('scan')"
+    >
+      <mat-icon>qr_code_scanner</mat-icon>
+      Khai báo
     </button>
     <button
       type="button"
@@ -2387,9 +2524,11 @@
     >
       <mat-icon>inventory_2</mat-icon>
       Đã scan
-      <span class="mx-badge" *ngIf="ws.boxes.length">{{
-        ws.boxes.length
-      }}</span>
+      <span
+        class="mx-badge"
+        *ngIf="ws.boxes.length + declarations.length as n"
+        >{{ n }}</span
+      >
     </button>
     <button
       type="button"
@@ -2397,7 +2536,7 @@
       (click)="setMobileTab('send')"
     >
       <mat-icon>send</mat-icon>
-      Gửi
+      Lưu
     </button>
   </div>
 
@@ -2560,3 +2699,107 @@
     </div>
   </div>
 </div>
+
+<!-- Khai báo SL: hàng không có QR (vd hàng chưa có tem) — dùng chung desktop + mobile -->
+<ng-template #declareForm>
+  <div class="we-declare">
+    <label class="we-label" for="weDeclareItem">Vật tư</label>
+    <select id="weDeclareItem" class="we-field" [(ngModel)]="declareKey">
+      <option value="">— Chọn vật tư —</option>
+      <option
+        *ngFor="let o of declareOptions; trackBy: trackDeclareOption"
+        [value]="o.key"
+      >
+        {{ o.item.materialCode }} · {{ o.item.materialName }} ({{ o.requestCode
+        }}{{ o.source ? " · " + o.source : "" }})
+      </option>
+    </select>
+    <small class="we-muted" *ngIf="declareRemain !== null"
+      >Còn thiếu <b class="we-orange">{{ declareRemain | number }}</b></small
+    >
+
+    <!-- Tạm ẩn (chưa chốt có cần nhập Lô / Ngày SX) — bật lại khi cần:
+    <div class="we-declare-lot">
+      <div>
+        <label class="we-label" for="weDeclareLot"
+          >Lô <b class="we-orange">*</b></label
+        >
+        <input
+          id="weDeclareLot"
+          class="we-field"
+          [(ngModel)]="declareLot"
+          maxlength="50"
+          placeholder="Số lô..."
+          autocomplete="off"
+        />
+      </div>
+      <div>
+        <label class="we-label" for="weDeclareMfg"
+          >Ngày sản xuất <b class="we-orange">*</b></label
+        >
+        <input
+          id="weDeclareMfg"
+          class="we-field"
+          type="date"
+          [(ngModel)]="declareMfgDate"
+        />
+      </div>
+    </div>
+    -->
+
+    <div class="we-declare-head">
+      <span class="we-label">Khai báo số lượng xuất</span>
+      <button type="button" class="we-mini-btn" (click)="addDeclareRow()">
+        + Thêm dòng
+      </button>
+    </div>
+    <div class="we-declare-row" *ngFor="let r of declareRows; let i = index">
+      <input
+        class="we-field"
+        type="number"
+        min="0"
+        [(ngModel)]="r.perBox"
+        aria-label="SL mỗi thùng"
+      />
+      <span>/thùng ×</span>
+      <input
+        class="we-field"
+        type="number"
+        min="0"
+        [(ngModel)]="r.boxes"
+        aria-label="Số thùng"
+      />
+      <span>thùng</span>
+      <button type="button" class="we-x" (click)="removeDeclareRow(i)">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <small class="we-orange" *ngIf="declareInvalid"
+      >Số lượng không hợp lệ: SL mỗi thùng và số thùng phải lớn hơn 0, số thùng
+      là số nguyên.</small
+    >
+    <div class="we-declare-total">
+      <span>Tổng khai báo · {{ declareBoxCount | number }} thùng</span>
+      <b>{{ declareTotal | number }}</b>
+    </div>
+    <label class="we-label" for="weDeclareNote">Ghi chú</label>
+    <input
+      id="weDeclareNote"
+      class="we-field"
+      [(ngModel)]="declareNote"
+      maxlength="50"
+      [placeholder]="declareAutoNote || 'Hàng chưa có tem...'"
+    />
+    <button
+      *jhiNotViewOnly
+      type="button"
+      class="we-btn complete we-declare-save"
+      [disabled]="
+        !declareKey || !declareTotal || declareInvalid || savingDeclare
+      "
+      (click)="saveDeclare()"
+    >
+      {{ savingDeclare ? "Đang lưu..." : "Thêm khai báo" }}
+    </button>
+  </div>
+</ng-template>

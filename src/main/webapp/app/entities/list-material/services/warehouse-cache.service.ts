@@ -94,17 +94,22 @@ export class WarehouseCacheService {
   /**
    * Contains + không phân biệt hoa thường trên index RAM.
    * Ví dụ: "zone" khớp "SMT-ZONE-01". Ưu tiên kết quả bắt đầu bằng keyword.
+   * accept: chỉ lấy vị trí thoả điều kiện (lọc trước khi cắt 50 kết quả); có accept thì
+   * keyword trống vẫn trả các vị trí đầu danh sách.
    */
-  async searchByName(keyword: string): Promise<CachedWarehouse[]> {
+  async searchByName(
+    keyword: string,
+    accept?: (w: CachedWarehouse) => boolean,
+  ): Promise<CachedWarehouse[]> {
     const trimmed = keyword.trim();
-    if (!trimmed) {
+    if (!trimmed && !accept) {
       return [];
     }
     await this.ensureSearchIndex();
 
     const lowerKeyword = trimmed.toLowerCase();
-    const matched = this.searchIndex.filter((w) =>
-      w.searchText.includes(lowerKeyword),
+    const matched = this.searchIndex.filter(
+      (w) => w.searchText.includes(lowerKeyword) && (!accept || accept(w)),
     );
 
     matched.sort((a, b) => {

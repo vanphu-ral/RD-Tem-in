@@ -1,10 +1,8 @@
 package com.mycompany.myapp.repository;
 
 import com.mycompany.myapp.domain.ApprovalScenarioArea;
-import com.mycompany.myapp.domain.enumeration.ApprovalApplyAs;
 import java.util.List;
 import java.util.Optional;
-import javax.persistence.QueryHint;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.*;
@@ -52,24 +50,6 @@ public interface ApprovalScenarioAreaRepository
     );
 
     List<ApprovalScenarioArea> findByApprovalScenarioId(
-        Long approvalScenarioId
-    );
-
-    /** Kho (areaId + applyAs) da duoc gan cho mot ban ghi khac (bo qua ban ghi id). */
-    @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
-    Optional<ApprovalScenarioArea> findFirstByAreaIdAndApplyAsAndIdNot(
-        Long areaId,
-        ApprovalApplyAs applyAs,
-        Long id
-    );
-
-    /** Kho (areaId + applyAs) da thuoc mot kich ban khac. */
-    @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
-    Optional<
-        ApprovalScenarioArea
-    > findFirstByAreaIdAndApplyAsAndApprovalScenarioIdNot(
-        Long areaId,
-        ApprovalApplyAs applyAs,
         Long approvalScenarioId
     );
 }

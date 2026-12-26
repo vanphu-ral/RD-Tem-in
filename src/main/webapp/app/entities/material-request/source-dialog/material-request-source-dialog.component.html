@@ -28,7 +28,7 @@
             <span class="req">*</span></label
           >
           <input
-            class="mr-input cd-mono"
+            class="mr-input"
             [(ngModel)]="code"
             (keydown.enter)="fetch()"
             [placeholder]="isWo ? 'VD: WO-227188-1' : 'VD: 00039374'"
@@ -136,15 +136,13 @@
           </thead>
           <tbody>
             <tr *ngFor="let l of lines; let i = index">
-              <td>{{ i + 1 }}</td>
-              <td class="sd-sap">{{ l.code }}</td>
-              <td>{{ l.name }}</td>
-              <td>
-                <span
-                  class="cd-mono mr-muted"
-                  *ngIf="l.partOptions.length <= 1"
-                  >{{ l.partNumber || "—" }}</span
-                >
+              <td class="sd-stt">{{ i + 1 }}</td>
+              <td class="sd-sap wide">{{ l.code }}</td>
+              <td class="wide">{{ l.name }}</td>
+              <td class="wide" data-label="Part number">
+                <span class="mr-muted" *ngIf="l.partOptions.length <= 1">{{
+                  l.partNumber || "—"
+                }}</span>
                 <select
                   *ngIf="l.partOptions.length > 1"
                   class="mr-select sd-part"
@@ -163,24 +161,28 @@
                   </option>
                 </select>
               </td>
-              <td class="num">
+              <td class="num" data-label="Định mức">
                 <b>{{ l.norm }}</b>
               </td>
-              <td *ngIf="!isWo">{{ l.unit }}</td>
-              <td>
+              <td *ngIf="!isWo" data-label="ĐVT">{{ l.unit }}</td>
+              <td data-label="Vật tư thay thế">
                 <span class="sd-alt" *ngFor="let a of l.altCodes">{{ a }}</span>
                 <span class="mr-muted" *ngIf="!l.altCodes.length">—</span>
               </td>
-              <td class="num">
+              <td class="num" data-label="Cần cho SX">
                 <b>{{ l.needQty | number: "1.0-4" }}</b>
               </td>
-              <td class="num" [ngClass]="stockClass(l)">
+              <td
+                class="num"
+                data-label="Tồn kho xuất"
+                [ngClass]="stockClass(l)"
+              >
                 {{ l.stockIssue == null ? "—" : (l.stockIssue | number) }}
               </td>
-              <td class="num">
+              <td class="num" data-label="Tồn kho nhận">
                 {{ l.stockReceive == null ? "—" : (l.stockReceive | number) }}
               </td>
-              <td class="num">
+              <td class="num wide" data-label="Dự kiến SL cần nhận">
                 <input
                   class="mr-input sd-expect"
                   type="number"
