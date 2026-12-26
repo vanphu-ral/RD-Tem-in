@@ -267,6 +267,16 @@ public class MaterialRequisitionAsserts {
                 assertThat(e.getDeletedAt())
                     .as("check deletedAt")
                     .isEqualTo(actual.getDeletedAt())
+            )
+            .satisfies(e ->
+                assertThat(e.getRejectedAt())
+                    .as("check rejectedAt")
+                    .isEqualTo(actual.getRejectedAt())
+            )
+            .satisfies(e ->
+                assertThat(e.getRejectReason())
+                    .as("check rejectReason")
+                    .isEqualTo(actual.getRejectReason())
             );
     }
 

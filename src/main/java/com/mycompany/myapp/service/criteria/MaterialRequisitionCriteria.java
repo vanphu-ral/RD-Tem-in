@@ -104,6 +104,10 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
 
     private InstantFilter deletedAt;
 
+    private InstantFilter rejectedAt;
+
+    private StringFilter rejectReason;
+
     private LongFilter itemsId;
 
     private Boolean distinct;
@@ -268,6 +272,14 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
         this.deletedAt = other
             .optionalDeletedAt()
             .map(InstantFilter::copy)
+            .orElse(null);
+        this.rejectedAt = other
+            .optionalRejectedAt()
+            .map(InstantFilter::copy)
+            .orElse(null);
+        this.rejectReason = other
+            .optionalRejectReason()
+            .map(StringFilter::copy)
             .orElse(null);
         this.itemsId = other
             .optionalItemsId()
@@ -1060,6 +1072,44 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
         this.deletedAt = deletedAt;
     }
 
+    public InstantFilter getRejectedAt() {
+        return rejectedAt;
+    }
+
+    public Optional<InstantFilter> optionalRejectedAt() {
+        return Optional.ofNullable(rejectedAt);
+    }
+
+    public InstantFilter rejectedAt() {
+        if (rejectedAt == null) {
+            setRejectedAt(new InstantFilter());
+        }
+        return rejectedAt;
+    }
+
+    public void setRejectedAt(InstantFilter rejectedAt) {
+        this.rejectedAt = rejectedAt;
+    }
+
+    public StringFilter getRejectReason() {
+        return rejectReason;
+    }
+
+    public Optional<StringFilter> optionalRejectReason() {
+        return Optional.ofNullable(rejectReason);
+    }
+
+    public StringFilter rejectReason() {
+        if (rejectReason == null) {
+            setRejectReason(new StringFilter());
+        }
+        return rejectReason;
+    }
+
+    public void setRejectReason(StringFilter rejectReason) {
+        this.rejectReason = rejectReason;
+    }
+
     public LongFilter getItemsId() {
         return itemsId;
     }
@@ -1150,6 +1200,8 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
             Objects.equals(updatedAt, that.updatedAt) &&
             Objects.equals(deletedBy, that.deletedBy) &&
             Objects.equals(deletedAt, that.deletedAt) &&
+            Objects.equals(rejectedAt, that.rejectedAt) &&
+            Objects.equals(rejectReason, that.rejectReason) &&
             Objects.equals(itemsId, that.itemsId) &&
             Objects.equals(distinct, that.distinct)
         );
@@ -1199,6 +1251,8 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
             updatedAt,
             deletedBy,
             deletedAt,
+            rejectedAt,
+            rejectReason,
             itemsId,
             distinct
         );
@@ -1249,6 +1303,8 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
             optionalUpdatedAt().map(f -> "updatedAt=" + f + ", ").orElse("") +
             optionalDeletedBy().map(f -> "deletedBy=" + f + ", ").orElse("") +
             optionalDeletedAt().map(f -> "deletedAt=" + f + ", ").orElse("") +
+            optionalRejectedAt().map(f -> "rejectedAt=" + f + ", ").orElse("") +
+            optionalRejectReason().map(f -> "rejectReason=" + f + ", ").orElse("") +
             optionalItemsId().map(f -> "itemsId=" + f + ", ").orElse("") +
             optionalDistinct().map(f -> "distinct=" + f + ", ").orElse("") +
         "}";

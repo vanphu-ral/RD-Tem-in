@@ -139,6 +139,8 @@ class MaterialRequisitionCriteriaTest {
         materialRequisitionCriteria.updatedAt();
         materialRequisitionCriteria.deletedBy();
         materialRequisitionCriteria.deletedAt();
+        materialRequisitionCriteria.rejectedAt();
+        materialRequisitionCriteria.rejectReason();
         materialRequisitionCriteria.itemsId();
         materialRequisitionCriteria.distinct();
     }
@@ -189,6 +191,8 @@ class MaterialRequisitionCriteriaTest {
                 condition.apply(criteria.getUpdatedAt()) &&
                 condition.apply(criteria.getDeletedBy()) &&
                 condition.apply(criteria.getDeletedAt()) &&
+                condition.apply(criteria.getRejectedAt()) &&
+                condition.apply(criteria.getRejectReason()) &&
                 condition.apply(criteria.getItemsId()) &&
                 condition.apply(criteria.getDistinct()),
             "every filter matches"
@@ -275,6 +279,14 @@ class MaterialRequisitionCriteriaTest {
                 condition.apply(criteria.getUpdatedAt(), copy.getUpdatedAt()) &&
                 condition.apply(criteria.getDeletedBy(), copy.getDeletedBy()) &&
                 condition.apply(criteria.getDeletedAt(), copy.getDeletedAt()) &&
+                condition.apply(
+                    criteria.getRejectedAt(),
+                    copy.getRejectedAt()
+                ) &&
+                condition.apply(
+                    criteria.getRejectReason(),
+                    copy.getRejectReason()
+                ) &&
                 condition.apply(criteria.getItemsId(), copy.getItemsId()) &&
                 condition.apply(criteria.getDistinct(), copy.getDistinct()),
             "every filter matches"

@@ -421,6 +421,22 @@ public class MaterialRequisitionQueryService
                     )
                 );
             }
+            if (criteria.getRejectedAt() != null) {
+                specification = specification.and(
+                    buildRangeSpecification(
+                        criteria.getRejectedAt(),
+                        MaterialRequisition_.rejectedAt
+                    )
+                );
+            }
+            if (criteria.getRejectReason() != null) {
+                specification = specification.and(
+                    buildStringSpecification(
+                        criteria.getRejectReason(),
+                        MaterialRequisition_.rejectReason
+                    )
+                );
+            }
             if (criteria.getItemsId() != null) {
                 specification = specification.and(
                     buildSpecification(criteria.getItemsId(), root ->
