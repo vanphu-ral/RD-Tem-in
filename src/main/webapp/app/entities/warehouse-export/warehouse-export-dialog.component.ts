@@ -50,6 +50,7 @@ import {
   TRANSFER_SESSION_STATUS_LABELS,
   splitFromComment,
   TransferSessionBox,
+  TransferPriorLine,
   TransferPriorTotals,
   TransferSessionDeclare,
   TransferSessionPallet,
@@ -66,6 +67,12 @@ import {
 } from "./print/transfer-request-print.util";
 import { openSplitReelDialog } from "./split-reel-dialog/split-reel-dialog.component";
 import { VendorNccPrintDialogComponent } from "app/entities/generate-tem-in/receiving-supplies/vendor-ncc-print-dialog/vendor-ncc-print-dialog.component";
+import type { VendorNccLabelData } from "app/entities/generate-tem-in/receiving-supplies/vendor-ncc-label-print.util";
+import {
+  InfoTemNccService,
+  VendorLabelInfoDto,
+} from "app/entities/info-tem-ncc/services/info-tem-ncc.service";
+import { buildNccSplitQrCode } from "app/entities/info-tem-ncc/shared/split-label-print.util";
 import {
   buildSplitInventoryPayload,
   SPLIT_BUSINESS_TYPE,
@@ -486,6 +493,10 @@ export class WarehouseExportDialogComponent
   >();
   /** SL đã xuất ở các phiên trước (tự tính khi summary BE chưa có) — tính 1 lần / phiếu khi mở màn */
   private priorFromSessions = new Map<string, TransferPriorTotals>();
+  /** Phiếu đang tải thùng ở phiên khác (mở rộng dòng vật tư) */
+  private priorLoading = new Set<string>();
+  /** Bản ghi tem NCC gốc của thùng (không có → null), key = reelId viết thường */
+  private vendorLabels = new Map<string, VendorLabelInfoDto | null>();
 
   private readonly workspaces: Record<MainTab, ExportWorkspace> = {
     request: this.emptyWorkspace(),
@@ -511,6 +522,7 @@ export class WarehouseExportDialogComponent
     private listMaterialService: ListMaterialService,
     private splitInventoryService: SplitInventoryService,
     private unknownRegisterService: UnknownRegisterService,
+    private infoTemNccService: InfoTemNccService,
     @Optional()
     @Inject(MAT_DIALOG_DATA)
     private dialogData: WarehouseExportDialogData | null,
@@ -1247,6 +1259,26 @@ export class WarehouseExportDialogComponent
     if (this.isNodeOpen(r, this.itemKey(i)) && !this.itemStock(i)) {
       this.loadItemStocks([i.materialCode]);
     }
+    if (this.isNodeOpen(r, this.itemKey(i))) {
+      this.loadPriorLines(r);
+    }
+  }
+
+  /** Thùng / khai báo SL của vật tư đã lưu ở các phiên khác của phiếu */
+  priorLinesOf(r: ExportRequest, i: ExportRequestItem): TransferPriorLine[] {
+    return (
+      this.priorFromSessions
+        .get(this.reqKey(r))
+        ?.lines.filter((l) => l.materialCode === i.materialCode) ?? []
+    );
+  }
+
+  isPriorLoading(r: ExportRequest): boolean {
+    return this.priorLoading.has(this.reqKey(r));
+  }
+
+  trackPriorLine(_: number, line: TransferPriorLine): number {
+    return line.id;
   }
 
   /** Tra vị trí 1 mã vật tư (nút ở dòng, không mở rộng dòng) */
@@ -2227,7 +2259,12 @@ export class WarehouseExportDialogComponent
       return;
     }
     if (template === "vendor") {
-      this.printSplitLabel(box);
+      this.isBusy = true;
+      this.loadVendorLabel(box).subscribe(() => {
+        this.isBusy = false;
+        this.printSplitLabel(box);
+        this.cdr.markForCheck();
+      });
       return;
     }
     this.isBusy = true;
@@ -2704,7 +2741,11 @@ export class WarehouseExportDialogComponent
           );
         }
         // SL các phiên khác đã đổi → tính lại
+        const loaded = this.ws.requests.filter((r) =>
+          this.priorFromSessions.has(this.reqKey(r)),
+        );
         this.priorFromSessions.clear();
+        loaded.forEach((r) => this.loadPriorLines(r));
         this.loadRequestSummaries(this.ws.requests);
         next(results.filter((r) => r.ok).map((r) => r.box));
       });
@@ -3090,6 +3131,36 @@ export class WarehouseExportDialogComponent
         error: () => {
           this.priorScans.delete(key);
           this.recalcScanned();
+        },
+      });
+  }
+
+  /** Tải thùng đã scan ở phiên khác — 1 lần / phiếu, khi mở rộng dòng vật tư */
+  private loadPriorLines(r: ExportRequest): void {
+    const key = this.reqKey(r);
+    if (
+      this.isPlanning ||
+      r.requisitionId == null ||
+      this.priorFromSessions.has(key) ||
+      this.priorLoading.has(key)
+    ) {
+      return;
+    }
+    this.priorLoading.add(key);
+    this.exportService
+      .getPriorTransferTotals(r.requisitionId, this.dialogData?.sessionId)
+      .subscribe({
+        next: (totals) => {
+          this.priorLoading.delete(key);
+          this.priorFromSessions.set(key, totals);
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.priorLoading.delete(key);
+          this.notificationService.error(
+            "Không tải được thùng đã scan ở phiên khác — đóng rồi mở lại dòng để thử lại.",
+          );
+          this.cdr.markForCheck();
         },
       });
   }
@@ -4891,6 +4962,21 @@ export class WarehouseExportDialogComponent
     onAccepted: () => void,
     needQty = suggestedQty,
   ): void {
+    // Tem NCC gốc (QR, nhà cung cấp, hóa đơn) → dựng tem tách mẫu NCC
+    this.isBusy = true;
+    this.loadVendorLabel(box).subscribe(() => {
+      this.isBusy = false;
+      this.openSplitDialog(box, suggestedQty, onAccepted, needQty);
+      this.cdr.markForCheck();
+    });
+  }
+
+  private openSplitDialog(
+    box: ExportScannedBox,
+    suggestedQty: number,
+    onAccepted: () => void,
+    needQty: number,
+  ): void {
     const boxQty = box.inventoryQty ?? box.quantity;
     const location = box.sourceLocation ?? box.location;
     openSplitReelDialog(this.dialog, {
@@ -4908,6 +4994,8 @@ export class WarehouseExportDialogComponent
         b.split ? [b.reelId, b.split.reelId] : [b.reelId],
       ),
       rdLabel: this.buildRdLabel(box, null, "", 0),
+      nccLabelOf: (reelId, quantity) =>
+        this.buildNccLabel(box, reelId, quantity),
     }).subscribe(
       (
         res:
@@ -5134,9 +5222,9 @@ export class WarehouseExportDialogComponent
               quantity: split.quantity,
               user: account?.login ?? "unknown",
               overrides: {
-                vendorQrCode: this.splitQrCode(
+                // QR tem NCC; tem Rạng Đông in lại thì ghép từ các trường của bản ghi
+                vendorQrCode: this.splitNccQrCode(
                   parent,
-                  child,
                   split.reelId,
                   split.quantity,
                 ),
@@ -5213,33 +5301,81 @@ export class WarehouseExportDialogComponent
       maxHeight: "100vh",
       panelClass: "vendor-ncc-print-dialog-panel",
       data: {
-        labels: [
-          {
-            id: split.reelId,
-            reelId: split.reelId,
-            qrCode: this.splitQrCode(box, null, split.reelId, split.quantity),
-            sapCode: box.materialCode,
-            partNumber: box.partNumber ?? "",
-            vendorItemName:
-              this.findItems(box.materialCode)[0]?.materialName ?? "",
-            quantity: split.quantity,
-            weight: "",
-            meas: "",
-            poNo: "",
-            invoiceNo: "",
-            boxNo: "",
-            vendorName: "",
-            madeIn: "",
-            color: "",
-            operator: "",
-            grossNetWeight: "",
-            contractNo: "",
-            batchNo: box.lot,
-            mfgDate: box.mfgDate,
-          },
-        ],
+        labels: [this.buildNccLabel(box, split.reelId, split.quantity)],
         requestLabel: "tach-tem-xuat",
+        paperSize: "40x100",
       },
+    });
+  }
+
+  /** Tra bản ghi tem NCC gốc của thùng (1 lần / thùng); lỗi → in theo thông tin tồn kho */
+  private loadVendorLabel(box: ExportScannedBox): Observable<unknown> {
+    const key = this.reelKey(box.reelId);
+    if (this.vendorLabels.has(key)) {
+      return of(null);
+    }
+    return this.infoTemNccService.lookupVendorLabelInfos(box.reelId).pipe(
+      tap((list) =>
+        this.vendorLabels.set(
+          key,
+          list.find((v) => this.reelKey(v.reelId ?? "") === key) ?? null,
+        ),
+      ),
+      catchError(() => of(null)),
+    );
+  }
+
+  /** Tem mẫu NCC cho tem tách; khối lượng / số thùng của phần tách không có dữ liệu → để trống */
+  private buildNccLabel(
+    box: ExportScannedBox,
+    reelId: string,
+    quantity: number,
+  ): VendorNccLabelData {
+    const label = this.vendorLabels.get(this.reelKey(box.reelId));
+    const invoiceNo = (label?.deliveryNotification?.invoiceNumber ?? "").trim();
+    return {
+      id: reelId,
+      reelId,
+      qrCode: this.splitNccQrCode(box, reelId, quantity),
+      sapCode: box.materialCode,
+      partNumber: box.partNumber ?? "",
+      vendorItemName: this.findItems(box.materialCode)[0]?.materialName ?? "",
+      quantity,
+      weight: "",
+      meas: "",
+      poNo: "",
+      invoiceNo: invoiceNo || (label?.sapPor1?.invoiceNo ?? ""),
+      boxNo: "",
+      vendorName: label?.deliveryNotification?.vendorName ?? "",
+      madeIn: "",
+      color: "",
+      operator: "",
+      grossNetWeight: "",
+      contractNo: "",
+      batchNo: box.lot,
+      mfgDate: box.mfgDate,
+      showSnBox: true,
+    };
+  }
+
+  /** Chuỗi QR tem tách mẫu NCC (lưu vendorQrCode + in tem NCC) — theo tem NCC gốc của thùng */
+  private splitNccQrCode(
+    box: ExportScannedBox,
+    reelId: string,
+    quantity: number,
+  ): string {
+    const label = this.vendorLabels.get(this.reelKey(box.reelId));
+    const raw = box.inventoryRaw ?? {};
+    return buildNccSplitQrCode([label?.vendorQrCode, box.scanCode], {
+      reelId,
+      partNumber: box.partNumber ?? "",
+      vendorCode: label?.vendor ?? "",
+      poOrContract: label?.userData5 ?? String(raw["userData5"] ?? ""),
+      mfgDate: (
+        toLabelDate(raw["manufacturingDate"]) || toLabelDate(box.mfgDate)
+      ).replace(/-/g, ""),
+      quantity,
+      lotNumber: box.lot,
     });
   }
 
@@ -5262,7 +5398,7 @@ export class WarehouseExportDialogComponent
    * trên PanaCIM), thiếu thì lấy theo tem gốc. child = null → chỉ theo tem gốc (preview).
    */
   /**
-   * Chuỗi QR tem tách (lưu vendorQrCode + in tem RĐ): thùng gốc có chuỗi QR đã scan → giữ nguyên
+   * Chuỗi QR tem tách mẫu Rạng Đông: thùng gốc có chuỗi QR đã scan → giữ nguyên
    * các trường, thay ReelID + SL; không có → ghép từ thông tin tồn kho của tem tách / thùng gốc.
    */
   private splitQrCode(

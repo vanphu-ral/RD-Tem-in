@@ -1,4 +1,4 @@
-import { Component, Inject } from "@angular/core";
+import { Component, Inject, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import {
@@ -16,6 +16,8 @@ import {
   MatAutocompleteModule,
   MatAutocompleteSelectedEvent,
 } from "@angular/material/autocomplete";
+import { AccountService } from "app/core/auth/account.service";
+import { Authority } from "app/config/authority.constants";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import {
   ApprovalScenarioService,
@@ -64,6 +66,10 @@ export class ScenarioEditDialogComponent {
   nameError = "";
   errors: (RowErrors | undefined)[] = [];
   readonly userInitials = userInitials;
+  /** Chỉ ROLE_ADMIN_TEM được thêm / sửa / xoá; tài khoản khác chỉ xem */
+  readonly canEdit = inject(AccountService).hasAnyAuthority(
+    Authority.ADMIN_TEM,
+  );
 
   /**
    * Chữ đang gõ để lọc ở ô nhóm / ô người. Chưa gõ (undefined) = hiện nhãn đã chọn + đủ danh sách;
@@ -88,7 +94,7 @@ export class ScenarioEditDialogComponent {
           updatedBy: "",
           updatedAt: "",
         };
-    if (!this.model.warehouses.length) {
+    if (this.canEdit && !this.model.warehouses.length) {
       this.addWarehouse();
     }
     this.service.getGroups().subscribe((g) => (this.groups = g));
@@ -104,6 +110,9 @@ export class ScenarioEditDialogComponent {
   };
 
   get title(): string {
+    if (!this.canEdit) {
+      return `Kịch bản người duyệt: ${this.model.name}`;
+    }
     return this.model.id
       ? `Chỉnh sửa kịch bản người duyệt: ${this.model.name}`
       : "Thêm kịch bản người duyệt";

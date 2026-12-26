@@ -1,9 +1,11 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule, Location } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { MatDialog, MatDialogModule } from "@angular/material/dialog";
 import { MatIconModule } from "@angular/material/icon";
+import { AccountService } from "app/core/auth/account.service";
+import { Authority } from "app/config/authority.constants";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import {
   ApprovalScenarioService,
@@ -39,6 +41,10 @@ export class ApprovalScenarioListComponent implements OnInit {
   search = "";
   scenarios: ApprovalScenario[] = [];
   readonly roleLabel = ROLE_LABEL;
+  /** Chỉ ROLE_ADMIN_TEM được thêm / sửa / xoá; tài khoản khác chỉ xem */
+  readonly canEdit = inject(AccountService).hasAnyAuthority(
+    Authority.ADMIN_TEM,
+  );
 
   constructor(
     private service: ApprovalScenarioService,

@@ -33,7 +33,12 @@
     <button type="button" class="mr-btn" (click)="openGroups()">
       <mat-icon>groups</mat-icon> Nhóm ký duyệt
     </button>
-    <button type="button" class="mr-btn primary" (click)="edit()">
+    <button
+      type="button"
+      class="mr-btn primary"
+      *ngIf="canEdit"
+      (click)="edit()"
+    >
       <mat-icon>add</mat-icon> Thêm kịch bản
     </button>
   </div>
@@ -79,15 +84,16 @@
             <button
               type="button"
               class="mr-icon-btn"
-              title="Sửa"
+              [title]="canEdit ? 'Sửa' : 'Xem'"
               (click)="edit(s)"
             >
-              <mat-icon>edit</mat-icon>
+              <mat-icon>{{ canEdit ? "edit" : "visibility" }}</mat-icon>
             </button>
             <button
               type="button"
               class="mr-icon-btn danger"
               title="Xoá"
+              *ngIf="canEdit"
               (click)="remove(s)"
             >
               <mat-icon>delete</mat-icon>

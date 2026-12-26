@@ -15,8 +15,10 @@ import {
   MatDialogRef,
 } from "@angular/material/dialog";
 import { MatIconModule } from "@angular/material/icon";
+import { DomSanitizer, SafeHtml } from "@angular/platform-browser";
 import { Observable } from "rxjs";
-import { QRCodeComponent } from "angularx-qrcode";
+import { buildVendorNccPrintDocument } from "app/entities/generate-tem-in/receiving-supplies/vendor-ncc-label-print-doc.util";
+import type { VendorNccLabelData } from "app/entities/generate-tem-in/receiving-supplies/vendor-ncc-label-print.util";
 import { RdLabelComponent } from "../rd-label/rd-label.component";
 import { SplitPrintLabel, rebuildRdQrCode } from "../rd-label/rd-label.model";
 import { formatSplitTimestamp } from "app/entities/info-tem-ncc/shared/box-split.util";
@@ -59,6 +61,8 @@ export interface SplitReelDialogData {
   takenReelIds: string[];
   /** Thông tin tem mẫu Rạng Đông theo tem gốc (ReelID / SL thay bằng tem tách khi preview) */
   rdLabel: SplitPrintLabel;
+  /** Tem mẫu NCC cho tem tách (ReelID, SL) */
+  nccLabelOf: (reelId: string, quantity: number) => VendorNccLabelData;
 }
 
 /** Kết quả: SL xuất theo tem gốc + tem tách cho phần dư (null nếu xuất cả thùng) */
@@ -77,6 +81,9 @@ export type SplitPrintTemplate = "rd" | "vendor";
 /** Tem RD gốc rộng 600px (như Preview In Tem); preview phóng theo bề rộng cột, tối đa 1.3× */
 const RD_LABEL_WIDTH = 600;
 const RD_PREVIEW_MAX_SCALE = 1.3;
+/** Tem NCC 40x100: rộng 100mm (96dpi) */
+const NCC_LABEL_WIDTH = 378;
+const NCC_PREVIEW_MAX_SCALE = 2;
 
 /**
  * Tách tem khi xuất chuyển kho: tem gốc đi theo SL xuất đi, phần dư ở lại kho xuất
@@ -90,7 +97,6 @@ const RD_PREVIEW_MAX_SCALE = 1.3;
     FormsModule,
     MatDialogModule,
     MatIconModule,
-    QRCodeComponent,
     RdLabelComponent,
   ],
   templateUrl: "./split-reel-dialog.component.html",
@@ -104,12 +110,16 @@ export class SplitReelDialogComponent implements OnDestroy {
   readonly newReelId: string;
   /** Tem Rạng Đông xem trước (tạo lại khi đổi SL để không render lại mỗi vòng CD) */
   previewLabel!: SplitPrintLabel;
+  /** Tem NCC xem trước — đúng tài liệu HTML dùng khi in (khổ 40x100) */
+  nccPreview: SafeHtml = "";
   /** Tỉ lệ phóng tem preview theo bề rộng khung */
   previewScale = 1;
+  private nccPreviewSeq = 0;
   private stageObserver?: ResizeObserver;
 
   constructor(
     private cdr: ChangeDetectorRef,
+    private sanitizer: DomSanitizer,
     private dialogRef: MatDialogRef<
       SplitReelDialogComponent,
       SplitReelDialogResult
@@ -156,7 +166,10 @@ export class SplitReelDialogComponent implements OnDestroy {
     }
     this.stageObserver = new ResizeObserver(([entry]) => {
       const width = entry.contentRect.width;
-      const scale = Math.min(RD_PREVIEW_MAX_SCALE, width / RD_LABEL_WIDTH);
+      const scale =
+        this.printTemplate === "rd"
+          ? Math.min(RD_PREVIEW_MAX_SCALE, width / RD_LABEL_WIDTH)
+          : Math.min(NCC_PREVIEW_MAX_SCALE, width / NCC_LABEL_WIDTH);
       if (width > 0 && Math.abs(scale - this.previewScale) > 0.005) {
         this.previewScale = scale;
         this.cdr.detectChanges();
@@ -182,6 +195,7 @@ export class SplitReelDialogComponent implements OnDestroy {
       reelId: this.newReelId,
       initialQuantity: this.remainderQty,
     };
+    void this.refreshNccPreview();
   }
 
   confirm(): void {
@@ -200,6 +214,19 @@ export class SplitReelDialogComponent implements OnDestroy {
 
   cancel(): void {
     this.dialogRef.close();
+  }
+
+  /** Nội dung tem đã escape trong buildVendorNccPrintDocument */
+  private async refreshNccPreview(): Promise<void> {
+    const seq = ++this.nccPreviewSeq;
+    const html = await buildVendorNccPrintDocument(
+      [this.data.nccLabelOf(this.newReelId, this.remainderQty)],
+      "40x100",
+    );
+    if (seq === this.nccPreviewSeq) {
+      this.nccPreview = this.sanitizer.bypassSecurityTrustHtml(html);
+      this.cdr.markForCheck();
+    }
   }
 }
 

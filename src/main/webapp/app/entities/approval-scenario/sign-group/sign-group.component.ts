@@ -16,6 +16,8 @@ import {
   switchMap,
   tap,
 } from "rxjs/operators";
+import { AccountService } from "app/core/auth/account.service";
+import { Authority } from "app/config/authority.constants";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import {
   ApprovalScenarioService,
@@ -51,6 +53,10 @@ export class SignGroupComponent implements OnInit {
   form: GroupForm | null = null;
   submitted = false;
   readonly userInitials = userInitials;
+  /** Chỉ ROLE_ADMIN_TEM được thêm / sửa / xoá; tài khoản khác chỉ xem */
+  readonly canEdit = inject(AccountService).hasAnyAuthority(
+    Authority.ADMIN_TEM,
+  );
 
   /** Gợi ý user cho ô đang nhập (chỉ 1 panel mở tại 1 thời điểm) */
   suggestions: AppUser[] = [];
@@ -145,7 +151,7 @@ export class SignGroupComponent implements OnInit {
       printTitle: g.printTitle,
       members: g.memberCodes.map((c) => ({ code: c, text: this.label(c) })),
     };
-    if (!this.form.members.length) {
+    if (this.canEdit && !this.form.members.length) {
       this.form.members.push({ code: null, text: "" });
     }
   }

@@ -10,7 +10,12 @@
       [(ngModel)]="search"
       placeholder="Tên nhóm, mã NV..."
     />
-    <button type="button" class="mr-btn primary" (click)="add()">
+    <button
+      type="button"
+      class="mr-btn primary"
+      *ngIf="canEdit"
+      (click)="add()"
+    >
       <mat-icon>add</mat-icon> Thêm nhóm
     </button>
   </div>
@@ -33,6 +38,7 @@
           type="button"
           class="mr-icon-btn"
           title="Sửa"
+          *ngIf="canEdit"
           (click)="$event.stopPropagation(); select(g)"
         >
           <mat-icon>edit</mat-icon>
@@ -41,6 +47,7 @@
           type="button"
           class="mr-icon-btn danger"
           title="Xoá"
+          *ngIf="canEdit"
           (click)="$event.stopPropagation(); remove(g)"
         >
           <mat-icon>delete</mat-icon>
@@ -49,11 +56,16 @@
       <div class="mr-empty" *ngIf="!filtered.length">Không có nhóm.</div>
     </div>
 
-    <div class="mr-card sg-panel" *ngIf="form as f">
+    <!-- Chỉ xem: khoá mọi ô nhập trong khung -->
+    <fieldset class="mr-card sg-panel" *ngIf="form as f" [disabled]="!canEdit">
       <div class="sg-panel-head">
         <h4>
           {{
-            f.id ? "Chỉnh sửa nhóm ký duyệt: " + f.name : "Thêm nhóm ký duyệt"
+            !canEdit
+              ? "Nhóm ký duyệt: " + f.name
+              : f.id
+                ? "Chỉnh sửa nhóm ký duyệt: " + f.name
+                : "Thêm nhóm ký duyệt"
           }}
         </h4>
         <span class="spacer"></span>
@@ -61,6 +73,7 @@
           type="button"
           class="mr-icon-btn plain"
           title="Đóng"
+          *ngIf="canEdit"
           (click)="cancel()"
         >
           <mat-icon>close</mat-icon>
@@ -93,7 +106,12 @@
         <b>Danh sách người giữ chức danh ({{ f.members.length }})</b>
         <span class="mr-muted">· gán vào từng kho ở Kịch bản người duyệt</span>
         <span class="spacer"></span>
-        <button type="button" class="mr-btn dash sm" (click)="addMember()">
+        <button
+          type="button"
+          class="mr-btn dash sm"
+          *ngIf="canEdit"
+          (click)="addMember()"
+        >
           <mat-icon>add</mat-icon> Thêm user
         </button>
       </div>
@@ -176,6 +194,7 @@
                 type="button"
                 class="mr-icon-btn danger"
                 title="Xoá dòng"
+                *ngIf="canEdit"
                 (click)="removeMember(i)"
               >
                 <mat-icon>delete</mat-icon>
@@ -184,18 +203,22 @@
           </tr>
           <tr *ngIf="!f.members.length">
             <td colspan="3" class="mr-empty">
-              Chưa có người nào, bấm Thêm user.
+              {{
+                canEdit
+                  ? "Chưa có người nào, bấm Thêm user."
+                  : "Chưa có người nào."
+              }}
             </td>
           </tr>
         </tbody>
       </table>
 
-      <div class="sg-foot">
+      <div class="sg-foot" *ngIf="canEdit">
         <button type="button" class="mr-btn" (click)="cancel()">Hủy bỏ</button>
         <button type="button" class="mr-btn primary" (click)="save()">
           <mat-icon>save</mat-icon> Lưu lại
         </button>
       </div>
-    </div>
+    </fieldset>
   </div>
 </div>

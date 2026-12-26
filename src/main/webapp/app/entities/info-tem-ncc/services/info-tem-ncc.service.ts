@@ -139,8 +139,9 @@ export interface VendorLabelInfoDto extends CreateVendorLabelInfoPayload {
     id?: number | null;
     deliveryNotificationCode?: string | null;
     vendorName?: string | null;
+    invoiceNumber?: string | null;
   } | null;
-  sapPor1?: { id?: number | null } | null;
+  sapPor1?: { id?: number | null; invoiceNo?: string | null } | null;
   serialPallet?: string | null;
   palletBoxMappingId?: number | null;
   /** Có khi thùng thuộc pallet (response POST /vendor-label-infos/pallet) */

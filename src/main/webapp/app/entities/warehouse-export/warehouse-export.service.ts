@@ -22,6 +22,7 @@ import { environment } from "app/environments/environment";
 import { ListMaterialService } from "app/entities/list-material/services/list-material.service";
 import { extractReelIdFromScan } from "app/entities/list-material/services/scan-code.util";
 import { PalletMngtService } from "app/entities/pallet-management/list/pallet-mngt.service";
+import { toLabelDate } from "./rd-label/rd-label.model";
 import {
   ExportHistoryFilter,
   ExportHistoryPage,
@@ -307,6 +308,23 @@ export interface TransferPriorTotals {
   items: Map<string, { qty: number; boxes: number }>;
   /** ReelID (chữ thường) → phiên + id bản ghi đang giữ thùng */
   reels: Map<string, { sessionId: number; detailId: number | null }>;
+  /** Từng thùng / lần khai báo SL đã lưu ở các phiên khác */
+  lines: TransferPriorLine[];
+}
+
+/** 1 thùng (reelId trống = khai báo SL) đã scan ở phiên khác của phiếu */
+export interface TransferPriorLine {
+  id: number;
+  sessionId: number;
+  reelId: string;
+  materialCode: string;
+  quantity: number;
+  partNumber: string;
+  lot: string;
+  /** dd/MM/yyyy */
+  mfgDate: string;
+  /** dd/MM/yyyy */
+  expirationDate: string;
 }
 
 /** Trạng thái phiên xuất chuyển kho (cột status) */
@@ -618,6 +636,10 @@ export interface RequisitionSession {
     reelId?: string | null;
     sapCode?: string | null;
     quantity?: number | null;
+    partNumber?: string | null;
+    lot?: string | null;
+    manufacturingDate?: string | null;
+    expirationDate?: string | null;
     /** null = dữ liệu cũ chưa gắn phiếu */
     materialRequisitionId?: number | null;
     onPallet: boolean;
@@ -1646,7 +1668,10 @@ export class WarehouseExportService {
           boxes: 0,
           items: new Map(),
           reels: new Map(),
+          lines: [],
         };
+        const dmy = (value: unknown): string =>
+          toLabelDate(value).split("-").reverse().join("/");
         for (const s of sessions) {
           if (s.sessionId === excludeSessionId) {
             continue;
@@ -1664,6 +1689,17 @@ export class WarehouseExportService {
             totals.qty += qty;
             totals.boxes += 1;
             const reelId = (l.reelId ?? "").trim();
+            totals.lines.push({
+              id: l.id,
+              sessionId: s.sessionId,
+              reelId,
+              materialCode: code,
+              quantity: qty,
+              partNumber: (l.partNumber ?? "").trim(),
+              lot: (l.lot ?? "").trim(),
+              mfgDate: dmy(l.manufacturingDate),
+              expirationDate: dmy(l.expirationDate),
+            });
             if (reelId) {
               totals.reels.set(reelId.toLowerCase(), {
                 sessionId: s.sessionId,

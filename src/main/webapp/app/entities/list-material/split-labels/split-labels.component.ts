@@ -11,7 +11,10 @@ import {
   SplitInventoryRecord,
   SplitInventoryService,
 } from "app/entities/info-tem-ncc/shared/split-inventory.service";
-import { toVendorNccLabel } from "app/entities/info-tem-ncc/shared/split-label-print.util";
+import {
+  buildNccSplitQrCode,
+  toVendorNccLabel,
+} from "app/entities/info-tem-ncc/shared/split-label-print.util";
 import { VendorNccPrintDialogComponent } from "app/entities/generate-tem-in/receiving-supplies/vendor-ncc-print-dialog/vendor-ncc-print-dialog.component";
 import {
   InfoTemNccService,
@@ -301,13 +304,16 @@ export class SplitLabelsComponent implements OnInit {
         maxHeight: "100vh",
         panelClass: "vendor-ncc-print-dialog-panel",
         data: {
-          labels: records.map((r) =>
-            toVendorNccLabel(r as unknown as VendorLabelInfoDto, {
+          labels: records.map((r) => ({
+            ...toVendorNccLabel(r as unknown as VendorLabelInfoDto, {
               sapCode: this.sapOf(r),
               materialName: this.nameOf(r),
             }),
-          ),
+            qrCode: this.nccQrOf(r),
+            showSnBox: true,
+          })),
           requestLabel: "tem-tach",
+          paperSize: "40x100",
         },
       })
       .afterClosed();
@@ -390,6 +396,24 @@ export class SplitLabelsComponent implements OnInit {
       manufacturingDate: r.manufacturingDate,
       expirationDate: r.expirationDate,
       sapCode: this.sapOf(r),
+    });
+    return qr;
+  }
+
+  /** QR tem NCC: chuỗi đã lưu; bản ghi cũ lưu chuỗi QR tem Rạng Đông (15 trường) → ghép lại theo tem NCC */
+  private nccQrOf(r: SplitInventoryRecord): string {
+    const saved = (r.vendorQrCode ?? "").trim();
+    if (saved && saved !== r.reelId && saved.split("#").length < 15) {
+      return saved;
+    }
+    const qr: string = buildNccSplitQrCode([], {
+      reelId: r.reelId,
+      partNumber: r.partNumber ?? "",
+      vendorCode: r.vendor ?? "",
+      poOrContract: r.userData5 ?? "",
+      mfgDate: toLabelDate(r.manufacturingDate).replace(/-/g, ""),
+      quantity: Number(r.initialQuantity) || 0,
+      lotNumber: r.lot ?? "",
     });
     return qr;
   }

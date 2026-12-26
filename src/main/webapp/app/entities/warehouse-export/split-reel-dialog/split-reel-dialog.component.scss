@@ -285,41 +285,17 @@ $muted: #64748b;
   }
 }
 
-.sr-ncc {
-  display: flex;
-  gap: 12px;
-  padding: 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #fff;
-  color: #000;
-  font-size: 15px;
-  line-height: 1.5;
+// Tem NCC 40x100 = 378 × 151 px, hiện trong iframe
+.sr-stage.ncc {
+  height: calc(152px * var(--scale));
 
-  .sr-ncc-qr {
-    flex-shrink: 0;
-  }
-
-  .sr-ncc-info {
-    min-width: 0;
-  }
-
-  .name {
-    margin-bottom: 4px;
-    font-size: 18px;
-    font-weight: 700;
-  }
-
-  .key {
-    display: inline-block;
-    min-width: 84px;
-    font-weight: 600;
-  }
-
-  .reel {
-    margin-top: 2px;
-    font-size: 13px;
-    word-break: break-all;
+  iframe {
+    display: block;
+    width: 379px;
+    height: 152px;
+    border: 0;
+    transform: scale(var(--scale));
+    transform-origin: top left;
   }
 }
 

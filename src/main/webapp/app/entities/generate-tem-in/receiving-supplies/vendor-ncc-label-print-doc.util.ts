@@ -49,6 +49,7 @@ function stripLabelHtml(l: VendorNccLabelData, qr: string): string {
   <div class="info">
     <div class="name">${esc(l.vendorItemName)}</div>
     ${field("Mã part:", esc(l.partNumber))}
+    ${l.showSnBox ? field("SN Box:", esc(l.reelId)) : ""}
     ${field("Số lượng:", `${esc(l.quantity)} PCS`)}
     ${field("Khối lượng:", l.weight ? `${esc(l.weight)}&nbsp;KG` : "")}
     ${field("Hóa đơn:", esc(l.invoiceNo))}
@@ -60,6 +61,7 @@ function stripLabelHtml(l: VendorNccLabelData, qr: string): string {
     <div class="extra">
       ${field("Màu sắc:", esc(l.color))}
       ${field("Người vận hành:", esc(l.operator))}
+      ${l.showSnBox ? field("Số khuôn:", "") : ""}
     </div>
     <img class="icons" src="${iconsUrl()}" alt="" />
   </div>

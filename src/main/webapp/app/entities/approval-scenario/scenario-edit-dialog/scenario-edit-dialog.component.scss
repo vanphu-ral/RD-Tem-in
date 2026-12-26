@@ -72,6 +72,17 @@
   }
 }
 
+// Chỉ xem: ô đã khoá không nhận chuột → bấm vào đâu trên dòng kho cũng chọn được dòng
+.se-view {
+  .se-wrow .mr-select {
+    pointer-events: none;
+  }
+
+  .se-order {
+    cursor: default;
+  }
+}
+
 .se-cnt {
   display: inline-block;
   padding: 2px 8px;

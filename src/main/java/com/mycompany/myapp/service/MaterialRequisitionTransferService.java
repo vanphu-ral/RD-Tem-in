@@ -181,6 +181,10 @@ public class MaterialRequisitionTransferService {
         line.setReelId(detail.getReelId());
         line.setSapCode(detail.getSapCode());
         line.setQuantity(detail.getQuantityOverride());
+        line.setPartNumber(detail.getPartNumber());
+        line.setLot(detail.getLot());
+        line.setManufacturingDate(detail.getManufacturingDate());
+        line.setExpirationDate(detail.getExpirationDate());
         line.setMaterialRequisitionId(detail.getMaterialRequisitionId());
         line.setOnPallet(
             detail.getReelId() != null && onPallet.contains(detail.getReelId())

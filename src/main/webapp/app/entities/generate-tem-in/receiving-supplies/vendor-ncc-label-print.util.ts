@@ -42,6 +42,8 @@ export interface VendorNccLabelData {
   contractNo: string;
   batchNo: string;
   mfgDate: string;
+  /** Khổ 40x100: in thêm dòng "SN Box" (= ReelID) và "Số khuôn" */
+  showSnBox?: boolean;
 }
 
 export interface VendorNccTemDetailInput {
@@ -527,7 +529,10 @@ export async function exportVendorNccLabelsToPdfSequential(
 
   for (let i = 0; i < totalLabels; i += 1) {
     if (i > 0) {
-      pdf.addPage([widthMm, heightMm], widthMm >= heightMm ? "landscape" : "portrait");
+      pdf.addPage(
+        [widthMm, heightMm],
+        widthMm >= heightMm ? "landscape" : "portrait",
+      );
     }
 
     const pageEl = await renderLabel(i);
@@ -585,7 +590,10 @@ export async function exportVendorNccLabelsToPdf(
 
   for (let i = 0; i < pages.length; i += 1) {
     if (i > 0) {
-      pdf.addPage([widthMm, heightMm], widthMm >= heightMm ? "landscape" : "portrait");
+      pdf.addPage(
+        [widthMm, heightMm],
+        widthMm >= heightMm ? "landscape" : "portrait",
+      );
     }
 
     const canvas = await html2canvas(pages[i], {
