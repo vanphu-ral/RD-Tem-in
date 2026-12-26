@@ -42,7 +42,7 @@ export interface MrConfirmData {
         <span>{{ data.reasonLabel }} <i>*</i></span>
         <textarea
           rows="3"
-          maxlength="255"
+          maxlength="500"
           [(ngModel)]="reason"
           cdkFocusInitial
         ></textarea>

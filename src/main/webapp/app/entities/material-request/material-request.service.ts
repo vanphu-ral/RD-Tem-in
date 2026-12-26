@@ -319,7 +319,9 @@ export class MaterialRequestService {
     reason?: string,
   ): Observable<void> {
     // Chỉ gửi khi từ chối
-    const refuse = status === "rejected" ? { reasonRefuse: reason } : {};
+    const now = new Date().toISOString();
+    const refuse =
+      status === "rejected" ? { rejectReason: reason, rejectedAt: now } : {};
     if (request.id == null) {
       return this.api
         .createRequisitionFull({
@@ -348,7 +350,7 @@ export class MaterialRequestService {
         approverScenarioId: request.scenarioId,
         ...refuse,
         updatedBy: by,
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
       })
       .pipe(
         map(() => undefined),
@@ -442,7 +444,9 @@ function toRequest(
 ): MaterialRequest {
   const status = fromBeStatus(dto.status);
   const approvedIso =
-    dto.updatedAt ?? (dto.source === "SAP" ? dto.createdAt : null);
+    (status === "rejected" ? dto.rejectedAt : null) ??
+    dto.updatedAt ??
+    (dto.source === "SAP" ? dto.createdAt : null);
   return {
     id: dto.id,
     // Mã yêu cầu = request_code (BE: Tem-in mặc định = id, SAP = giá trị FE gửi); chưa có → docEntry / id
@@ -477,7 +481,7 @@ function toRequest(
         ? toShort(approvedIso)
         : undefined,
     refuseReason:
-      status === "rejected" ? (dto.reasonRefuse ?? "").trim() : undefined,
+      status === "rejected" ? (dto.rejectReason ?? "").trim() : undefined,
     itemCount: dto.itemCount ?? items.length,
     totalQuantity: Number(dto.totalQuantity) || 0,
     items: items.map((i) => ({

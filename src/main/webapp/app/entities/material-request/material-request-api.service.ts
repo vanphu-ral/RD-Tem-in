@@ -56,7 +56,8 @@ export interface MaterialRequisitionDto {
   approverScenarioId?: number | null;
   approver?: string | null;
   /** Lý do từ chối */
-  reasonRefuse?: string | null;
+  rejectReason?: string | null;
+  rejectedAt?: string | null;
   description?: string | null;
   /** NEW / PENDING / APPROVED */
   status?: string | null;
