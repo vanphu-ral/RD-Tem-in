@@ -4,7 +4,6 @@ $orange: #f97316;
 $border: #e5e7eb;
 $text: #111827;
 $muted: #6b7280;
-$mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 
 :host {
   display: block;
@@ -168,7 +167,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     min-width: 0;
     border: none;
     outline: none;
-    font-family: $mono;
     font-size: 15px;
     color: $text;
     background: transparent;
@@ -220,7 +218,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 .we-ov-session {
-  font-family: $mono;
   font-size: 12px;
   color: $muted;
 }
@@ -341,7 +338,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 .we-ov-code {
-  font-family: $mono;
   font-size: 14px;
   font-weight: 700;
   color: $text;
@@ -386,7 +382,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   border-radius: 6px;
   background: #f1f5f9;
   color: #334155;
-  font-family: $mono;
   font-size: 11px;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -477,7 +472,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 
 .we-req-code {
   min-width: 200px;
-  font-family: $mono;
   font-size: 17px;
   font-weight: 600;
 }
@@ -571,7 +565,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   }
 
   .mono {
-    font-family: $mono;
     font-size: 13px;
     font-weight: 600;
   }
@@ -1110,7 +1103,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   &.loc {
     background: #f1f5f9;
     color: #334155;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
   &.dest {
@@ -1684,7 +1676,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     border: none;
     outline: none;
     background: transparent;
-    font-family: $mono;
     font-size: 14px;
   }
 }
@@ -1717,7 +1708,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 .wm-code {
-  font-family: $mono;
   font-size: 14px;
   font-weight: 700;
 
@@ -2039,34 +2029,63 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 /* =====================================================================
-   MOBILE (≤ 768px) — ô scan có chế độ + 3 tab (Cần lấy / Đã scan / Gửi)
+   MOBILE (≤ 768px) — theo thiết kế: 4 tab Cần lấy / Khai báo / Đã scan / Lưu
    ===================================================================== */
 .mx {
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #f1f5f9;
-  color: $text;
-  font-size: 14px;
+  background: #f5f7fa;
+  color: #0f172a;
+  font-size: 13px;
 }
 
 .mx-header {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 10px;
-  background: $navy;
-  color: #fff;
+  gap: 6px;
+  padding: 10px 12px 8px 6px;
   flex-shrink: 0;
 
   h2 {
-    flex: 1;
     margin: 0;
     font-size: 17px;
     font-weight: 700;
+    line-height: 1.3;
   }
+
+  // Thắng .mx-icon-btn khai báo lại bên dưới
+  > .mx-icon-btn {
+    width: 40px;
+    height: 40px;
+    background: none;
+    color: #0f172a;
+
+    mat-icon {
+      width: 24px;
+      height: 24px;
+      font-size: 24px;
+    }
+  }
+}
+
+.mx-title {
+  flex: 1;
+  min-width: 0;
+
+  span {
+    display: block;
+    color: #64748b;
+    font-size: 12px;
+  }
+}
+
+.mx-one {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mx-icon-btn {
@@ -2115,51 +2134,58 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 .mx-summary {
-  padding: 8px 12px 10px;
+  margin: 0 16px 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
   background: #fff;
-  border-bottom: 1px solid $border;
   flex-shrink: 0;
+}
+
+.mx-sum-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.mx-route {
+  margin-top: 4px;
 }
 
 .mx-codes {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: 5px;
+  min-width: 0;
 }
 
 .mx-code-chip {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: #e0e7ff;
-  color: #3730a3;
-  font-family: $mono;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1d4ed8;
   font-size: 12px;
   font-weight: 700;
 }
 
 .mx-muted {
-  color: $muted;
-  font-size: 13px;
-}
-
-.mx-progress {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  color: #64748b;
+  font-size: 12px;
 }
 
 .mx-track {
-  flex: 1;
-  height: 8px;
+  height: 6px;
+  margin-top: 8px;
   border-radius: 999px;
-  background: #e5e7eb;
+  background: #eef0f3;
   overflow: hidden;
 
   span {
     display: block;
     height: 100%;
-    background: #22c55e;
+    border-radius: 999px;
+    background: #f59e0b;
     transition: width 0.2s ease;
   }
 }
@@ -2203,45 +2229,19 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   }
 }
 
-/* Ô scan + chế độ */
-.mx-scan {
-  padding: 10px 12px;
-  background: #fff;
-  border-bottom: 1px solid $border;
-  flex-shrink: 0;
-}
-
-.mx-modes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-bottom: 8px;
-
-  button {
-    height: 38px;
-    border: 1px solid $border;
-    border-radius: 8px;
-    background: #fff;
-    color: #475569;
-    font-size: 15px;
-    font-weight: 600;
-
-    &.active {
-      border-color: $navy;
-      background: $navy;
-      color: #fff;
-    }
-  }
+/* Ô scan */
+.mx-scan-input[hidden] {
+  display: none;
 }
 
 .mx-scan-input {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 50px;
+  height: 48px;
   padding: 0 12px;
-  border: 2px solid $orange;
-  border-radius: 10px;
+  border: 1.5px solid #2563eb;
+  border-radius: 12px;
   background: #fff;
 
   &[data-mode="pallet"] {
@@ -2253,7 +2253,7 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   }
 
   mat-icon {
-    color: $orange;
+    color: #2563eb;
   }
 
   input {
@@ -2262,8 +2262,138 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     border: none;
     outline: none;
     background: transparent;
-    font-family: $mono;
     font-size: 16px;
+  }
+}
+
+/* Cụm chọn dạng viên: chế độ khai báo / loại đã scan */
+.mx-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #e9edf2;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 9px;
+    background: none;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &.active {
+      background: #fff;
+      color: #0f172a;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    }
+
+    mat-icon {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+    }
+  }
+}
+
+.mx-sec {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.mx-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 600;
+
+  &.danger {
+    color: #dc2626;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+  }
+
+  mat-icon {
+    width: 17px;
+    height: 17px;
+    font-size: 17px;
+  }
+}
+
+.mx-list {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.mx-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+
+  & + & {
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .mx-mono {
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.mx-line-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  strong {
+    font-size: 15px;
+  }
+}
+
+.mx-saved {
+  color: #16a34a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mx-more {
+  display: inline-flex;
+  padding: 6px;
+  margin: -6px -8px -6px -4px;
+  border: none;
+  background: none;
+  color: #94a3b8;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
   }
 }
 
@@ -2305,7 +2435,7 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 10px 12px 16px;
+  padding: 0 16px 16px;
 
   // Thẻ giữ đúng chiều cao nội dung (không bị co lại cho vừa khung) → expand đủ, body tự scroll
   > * {
@@ -2380,7 +2510,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 .mx-loc {
-  font-family: $mono;
   font-size: 15px;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -2408,25 +2537,11 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   flex-shrink: 0;
 }
 
-.mx-status {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 12px;
-  font-weight: 600;
-
-  &.ok {
-    background: #dcfce7;
-    color: #15803d;
-  }
-}
-
 .mx-parts {
   border-top: 1px dashed $border;
 }
 
-/* ===== Tab Cần lấy (Xuất chuyển kho): yêu cầu → vật tư ===== */
+/* ===== Tab Cần lấy (Xuất chuyển kho): danh sách vật tư ===== */
 .mx-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -2452,24 +2567,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     margin-left: auto;
     background: transparent;
   }
-}
-
-/* Thanh tiến độ của yêu cầu (dưới tiêu đề thẻ) */
-.mx-req-bar {
-  height: 3px;
-  background: #e5e7eb;
-
-  span {
-    display: block;
-    height: 100%;
-    background: #16a34a;
-    transition: width 0.2s;
-  }
-}
-
-.mx-items {
-  display: flex;
-  flex-direction: column;
 }
 
 .mx-item {
@@ -2498,7 +2595,8 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 .mx-item-code {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .mx-item-qty {
@@ -2531,7 +2629,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 .mx-item-part {
   overflow: hidden;
   color: $muted;
-  font-family: $mono;
   font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2660,7 +2757,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 .mx-mono {
-  font-family: $mono;
   font-weight: 700;
 }
 
@@ -2687,7 +2783,7 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     height: 42px;
     padding: 0 10px;
     border: 1px solid #d1d5db;
-    border-radius: 8px;
+    border-radius: 12px;
     background: #fff;
     font-size: 15px;
   }
@@ -2696,8 +2792,8 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     height: 42px;
     padding: 0 16px;
     border: none;
-    border-radius: 8px;
-    background: $navy;
+    border-radius: 12px;
+    background: #2563eb;
     color: #fff;
     font-weight: 600;
   }
@@ -2709,7 +2805,7 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   gap: 6px;
   padding: 10px 12px;
   border: 1px solid $border;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #fff;
 
   &.has-error {
@@ -2736,6 +2832,11 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   }
 }
 
+.mx-box-qty {
+  margin-left: auto;
+  font-size: 15px;
+}
+
 .mx-box-part {
   min-width: 0;
   overflow: hidden;
@@ -2753,8 +2854,8 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 .mx-tag {
   padding: 1px 7px;
   border-radius: 6px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  border: 1px solid transparent;
   color: #475569;
   font-size: 11.5px;
   line-height: 18px;
@@ -2804,8 +2905,8 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 
 .mx-kind {
   padding: 2px 8px;
-  border-radius: 999px;
-  background: #dbeafe;
+  border-radius: 6px;
+  background: #eff6ff;
   color: #1d4ed8;
   font-size: 11px;
   font-weight: 600;
@@ -2826,35 +2927,9 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   padding: 0;
   border: none;
   border-radius: 8px;
-  background: #fef2f2;
-  color: #dc2626;
+  background: none;
+  color: #64748b;
   flex-shrink: 0;
-
-  mat-icon {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
-  }
-
-  &:disabled {
-    opacity: 0.5;
-  }
-}
-
-/* Mobile — Xoá tất cả thùng của phiên (đầu tab Đã scan) */
-.mx-del-all {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  height: 42px;
-  border: 1px solid #fca5a5;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: #dc2626;
-  font-size: 15px;
-  font-weight: 600;
 
   mat-icon {
     width: 20px;
@@ -2899,7 +2974,7 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   }
 }
 
-/* Gửi */
+/* Lưu */
 .mx-send-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2910,7 +2985,7 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     flex-direction: column;
     gap: 2px;
     padding: 10px;
-    border-radius: 10px;
+    border-radius: 14px;
     background: #fff;
     border: 1px solid $border;
   }
@@ -2920,26 +2995,26 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   }
 }
 
-.mx-missing {
-  padding: 10px 12px;
-  border: 1px solid #fca5a5;
-  border-radius: 10px;
-  background: #fef2f2;
-}
-
-.mx-missing-title {
-  margin-bottom: 6px;
-  color: #b91c1c;
-  font-weight: 600;
-}
-
-.mx-missing-row {
+.mx-warn {
   display: flex;
-  justify-content: space-between;
   gap: 8px;
-  padding: 4px 0;
-  border-top: 1px solid #fee2e2;
-  color: #7f1d1d;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: #fff7ed;
+  color: #9a3412;
+
+  mat-icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.mx-note {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .mx-approval {
@@ -2975,27 +3050,37 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 
 .mx-submit-row {
   display: grid;
-  grid-template-columns: 1fr 1.6fr;
+  grid-template-columns: 1fr 2fr;
   gap: 10px;
+  flex-shrink: 0;
+  padding: 12px 16px;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
 }
 
 .mx-submit {
-  height: 52px;
+  height: 44px;
   border: none;
   border-radius: 12px;
   background: #16a34a;
   color: #fff;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
 
   &.send {
-    border: 1.5px solid #3b82f6;
+    border: 1px solid #3b82f6;
     background: #fff;
     color: #1d4ed8;
   }
 
+  // Xuất + hoàn thành: hàng riêng bên dưới
+  &.full {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
   &.cancel {
-    border: 1.5px solid #fca5a5;
+    border: 1px solid #fca5a5;
     background: #fff;
     color: #dc2626;
   }
@@ -3014,10 +3099,11 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 /* Thanh tab dưới đáy */
 .mx-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   background: #fff;
   border-top: 1px solid $border;
   flex-shrink: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 
   button {
     position: relative;
@@ -3026,18 +3112,18 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     align-items: center;
     justify-content: center;
     gap: 2px;
-    height: 60px;
+    height: 56px;
     border: none;
     background: none;
     color: $muted;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
 
     &.active {
-      color: $navy;
+      color: #2563eb;
 
       mat-icon {
-        color: $navy;
+        color: #2563eb;
       }
     }
   }
@@ -3269,10 +3355,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     height: 14px;
     font-size: 14px;
   }
-
-  b {
-    font-family: "SFMono-Regular", Consolas, monospace;
-  }
 }
 
 .we-split-st {
@@ -3447,10 +3529,6 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 
   .num {
     text-align: right;
-  }
-
-  .mono {
-    font-family: monospace;
   }
 }
 
@@ -3639,5 +3717,50 @@ $mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 
   .we-ov-bar {
     flex: 1;
+  }
+}
+
+/* Form khai báo SL trên mobile */
+.mx .we-declare {
+  overflow: visible;
+
+  // 16px: tránh iOS tự phóng to khi chạm vào ô
+  .we-field {
+    height: 44px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+
+  .we-declare-total {
+    padding: 13px 14px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+
+    b {
+      font-size: 18px;
+    }
+  }
+
+  .we-declare-save {
+    height: 44px;
+    border-color: #2563eb;
+    border-radius: 12px;
+    background: #2563eb;
+    color: #fff;
+  }
+}
+
+/* Panel gợi ý vị trí (nằm trong overlay, ngoài component): hiện đủ tên vị trí, tên quá dài thì xuống dòng */
+::ng-deep .mat-mdc-autocomplete-panel.loc-ac-panel {
+  max-height: 320px;
+
+  .mat-mdc-option {
+    min-height: 40px;
+    font-size: 14px;
+
+    .mdc-list-item__primary-text {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
 }

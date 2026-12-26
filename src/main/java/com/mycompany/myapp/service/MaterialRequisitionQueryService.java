@@ -237,6 +237,19 @@ public class MaterialRequisitionQueryService
                     )
                 );
             }
+            if (criteria.getWhsCode() != null) {
+                specification = specification.and(
+                    buildStringSpecification(
+                        criteria.getWhsCode(),
+                        MaterialRequisition_.fromWhsCode
+                    ).or(
+                        buildStringSpecification(
+                            criteria.getWhsCode(),
+                            MaterialRequisition_.toWhsCode
+                        )
+                    )
+                );
+            }
             if (criteria.getFromWhsCode() != null) {
                 specification = specification.and(
                     buildStringSpecification(

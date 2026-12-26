@@ -158,6 +158,7 @@ interface RequisitionDto {
   uPurNvGiao?: string | null;
   uPurNvNhan?: string | null;
   approver?: string | null;
+  approverScenarioId?: number | null;
   updatedAt?: string | null;
   description?: string | null;
   totalQuantity?: number | null;
@@ -298,18 +299,14 @@ function parentReelOf(d: {
     : "";
 }
 
-/** Số request chi tiết phiên chạy song song khi cộng SL các phiên trước */
-const SUMMARY_CONCURRENCY = 6;
-
-/** Số phiên gần nhất quét khi tự tính SL đã xuất của phiếu ở các phiên khác */
-const PRIOR_SESSION_SCAN_LIMIT = 500;
-
 /** SL / số thùng đã xuất của 1 phiếu ở các phiên khác, kèm theo từng mã vật tư */
 export interface TransferPriorTotals {
   qty: number;
   boxes: number;
   /** Key = mã vật tư (sapCode) */
   items: Map<string, { qty: number; boxes: number }>;
+  /** ReelID (chữ thường) → phiên + id bản ghi đang giữ thùng */
+  reels: Map<string, { sessionId: number; detailId: number | null }>;
 }
 
 /** Trạng thái phiên xuất chuyển kho (cột status) */
@@ -574,11 +571,15 @@ export interface ExportRequestListRow {
   /** Xuất chuyển kho: người phê duyệt + thời điểm duyệt ("" khi BE không còn giữ) */
   approver?: string;
   approvedAt?: string;
+  /** Kịch bản duyệt đã chọn ở đề nghị (nhiều kịch bản có thể dùng chung kho) */
+  scenarioId?: number;
   /** Xuất chuyển kho: tổng SL yêu cầu của phiếu (OWTQ totalQuantity) */
   requiredQty?: number;
   /** Xuất chuyển kho: SL / số thùng đã scan (summary) — undefined khi chưa tải */
   scannedQty?: number;
   scannedBoxes?: number;
+  /** Số lần xuất (phiên) của phiếu */
+  sessionCount?: number;
 }
 
 /** GET /warehouse-transfer-details/summary/{requestCode} */
@@ -590,6 +591,37 @@ export interface TransferDetailSummary {
   numberOfRecord: number;
   /** Tổng SL đã scan của phiếu */
   totalQuantity: number;
+}
+
+/** Tiến độ xuất 1 phiếu — GET /material-requisitions/progress (SL đã xuất: mỗi mã tối đa = SL yêu cầu) */
+export interface RequisitionProgress {
+  id: number;
+  requiredQuantity: number;
+  exportedQuantity: number;
+  boxCount: number;
+  sessionCount: number;
+}
+
+/** 1 phiên chưa xoá của phiếu, chỉ các dòng của phiếu đó — GET /material-requisitions/{id}/sessions */
+export interface RequisitionSession {
+  sessionId: number;
+  status?: string | null;
+  /** getRequisitionSessions đã đổi sang dd/MM/yyyy HH:mm */
+  createdAt?: string | null;
+  createdBy?: string | null;
+  /** Mã các phiếu xuất chung trong phiên */
+  requestCodes: string[];
+  /** Đã bỏ mã tách */
+  lines: {
+    id: number;
+    /** Trống = khai báo SL */
+    reelId?: string | null;
+    sapCode?: string | null;
+    quantity?: number | null;
+    /** null = dữ liệu cũ chưa gắn phiếu */
+    materialRequisitionId?: number | null;
+    onPallet: boolean;
+  }[];
 }
 
 /** 1 trang danh sách yêu cầu xuất kho */
@@ -1577,84 +1609,72 @@ export class WarehouseExportService {
     return this.getSapWarehouseNames();
   }
 
+  /** Tiến độ xuất của nhiều phiếu trong 1 request */
+  getRequisitionProgress(ids: number[]): Observable<RequisitionProgress[]> {
+    return this.http.get<RequisitionProgress[]>(
+      `${this.requisitionUrl}/progress`,
+      { params: { ids: ids.join(",") } },
+    );
+  }
+
+  /** Các phiên của 1 phiếu (cũ nhất trước) kèm dòng đã xuất, trong 1 request */
+  getRequisitionSessions(id: number): Observable<RequisitionSession[]> {
+    return this.http
+      .get<RequisitionSession[]>(`${this.requisitionUrl}/${id}/sessions`)
+      .pipe(
+        map((list) =>
+          list.map((s) => ({
+            ...s,
+            createdAt: this.formatDateTime(s.createdAt),
+          })),
+        ),
+      );
+  }
+
   /**
-   * SL đã xuất của 1 phiếu ở các phiên khác (không tính phiên đang mở) — tự tính từ chi tiết phiên
-   * (thùng scan + khai báo SL có materialRequisitionId = phiếu; bỏ mã tách). Dùng khi summary BE
-   * chưa có dữ liệu. Quét PRIOR_SESSION_SCAN_LIMIT phiên mới nhất chưa xoá.
+   * SL đã xuất của 1 phiếu ở các phiên khác (không tính phiên đang mở): thùng scan + khai báo SL
+   * có materialRequisitionId = phiếu. Dùng khi summary BE chưa có dữ liệu.
    */
   getPriorTransferTotals(
     requisitionId: number,
     excludeSessionId?: number,
   ): Observable<TransferPriorTotals> {
-    return this.http
-      .get<WarehouseTransferSessionPageDto>(
-        `${environment.baseInTemApiUrl}/warehouse-transfer-sessions`,
-        {
-          params: {
-            page: 0,
-            size: PRIOR_SESSION_SCAN_LIMIT,
-            sort: "id,desc",
-            "deletedAt.specified": false,
-          },
-        },
-      )
-      .pipe(
-        map((res) =>
-          (Array.isArray(res) ? res : (res?.content ?? []))
-            .filter(
-              (ss) =>
-                ss?.id != null &&
-                ss.id !== excludeSessionId &&
-                !ss.deletedAt &&
-                this.toSessionRow(ss).requisitionIds.includes(requisitionId),
-            )
-            .map((ss) => ss.id as number),
-        ),
-        switchMap((ids) =>
-          ids.length
-            ? from(ids).pipe(
-                mergeMap(
-                  (id) =>
-                    this.getTransferSessionDetail(id).pipe(
-                      catchError(() =>
-                        of(null as WarehouseTransferSessionDetail | null),
-                      ),
-                    ),
-                  SUMMARY_CONCURRENCY,
-                ),
-                toArray(),
-              )
-            : of([] as Array<WarehouseTransferSessionDetail | null>),
-        ),
-        map((details) => {
-          const totals: TransferPriorTotals = {
-            qty: 0,
-            boxes: 0,
-            items: new Map(),
-          };
-          const add = (code: string, qty: number): void => {
+    return this.getRequisitionSessions(requisitionId).pipe(
+      map((sessions) => {
+        const totals: TransferPriorTotals = {
+          qty: 0,
+          boxes: 0,
+          items: new Map(),
+          reels: new Map(),
+        };
+        for (const s of sessions) {
+          if (s.sessionId === excludeSessionId) {
+            continue;
+          }
+          for (const l of s.lines) {
+            if (l.materialRequisitionId !== requisitionId) {
+              continue;
+            }
+            const code = (l.sapCode ?? "").trim();
+            const qty = Number(l.quantity) || 0;
             const cur = totals.items.get(code) ?? { qty: 0, boxes: 0 };
             cur.qty += qty;
             cur.boxes += 1;
             totals.items.set(code, cur);
             totals.qty += qty;
             totals.boxes += 1;
-          };
-          for (const d of details) {
-            for (const b of d?.boxes ?? []) {
-              if (b.requisitionId === requisitionId && !b.parentReelId) {
-                add(b.sapCode, b.quantity);
-              }
-            }
-            for (const x of d?.declares ?? []) {
-              if (x.materialRequisitionId === requisitionId) {
-                add(x.materialCode, x.quantity);
-              }
+            const reelId = (l.reelId ?? "").trim();
+            if (reelId) {
+              totals.reels.set(reelId.toLowerCase(), {
+                sessionId: s.sessionId,
+                detailId: l.id,
+              });
             }
           }
-          return totals;
-        }),
-      );
+        }
+        return totals;
+      }),
+    );
   }
 
   /** Tab Đang xử lý: danh sách phiên, phân trang (pageIndex từ 0) — GET /warehouse-transfer-sessions */
@@ -2908,6 +2928,7 @@ export class WarehouseExportService {
       requestDate: this.formatSapDate(d.docDueDate),
       status: requisitionStatusLabel(d.status),
       approver: d.approver ?? "",
+      scenarioId: d.approverScenarioId ?? undefined,
       // BE chưa có trường ngày duyệt: updatedAt chỉ đúng khi phiếu còn APPROVED
       approvedAt:
         d.status === REQUISITION_STATUS.APPROVED
@@ -2955,6 +2976,10 @@ export class WarehouseExportService {
       if (v(key)) {
         criteria[param] = v(key);
       }
+    }
+    // Chỉ phiếu có kho xuất hoặc kho nhận thuộc các kho được phân quyền
+    if (v("whsCodes")) {
+      criteria["whsCode.in"] = v("whsCodes");
     }
     const code = v("docEntry");
     if (code) {

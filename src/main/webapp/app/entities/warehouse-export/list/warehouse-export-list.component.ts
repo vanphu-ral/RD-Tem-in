@@ -17,7 +17,9 @@ import { MatIconModule } from "@angular/material/icon";
 import { MatTooltipModule } from "@angular/material/tooltip";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import { AccountService } from "app/core/auth/account.service";
-import { Observable, Subject, Subscription } from "rxjs";
+import { Authority } from "app/config/authority.constants";
+import { SsoUserService } from "app/entities/info-tem-ncc/services/sso-user.service";
+import { forkJoin, Observable, Subject, Subscription } from "rxjs";
 import { debounceTime, switchMap, take } from "rxjs/operators";
 import {
   ExportRequestListPage,
@@ -37,7 +39,10 @@ import { openChoiceDialog } from "app/entities/info-tem-ncc/shared/choice-dialog
 import { NotViewOnlyDirective } from "app/shared/auth/not-view-only.directive";
 import { TRANSFER_STATUS_LABEL } from "../transfer/transfer.models";
 import { TransferService } from "../transfer/transfer.service";
-import { TransferSummaryDialogComponent } from "../transfer/summary-dialog/transfer-summary-dialog.component";
+import {
+  TransferSummaryDialogComponent,
+  TransferSummaryResult,
+} from "../transfer/summary-dialog/transfer-summary-dialog.component";
 
 const ALL_COLUMNS = [
   "select",
@@ -162,6 +167,8 @@ export interface WarehouseExportListRouteData {
    * Xuất kho khuyến nghị = PLANNING. Không khai báo → mọi nguồn.
    */
   sources?: string[];
+  /** Chỉ hiện phiếu có kho xuất / kho nhận thuộc kho được gán cho tài khoản (claim whsCode) */
+  byWarehouse?: boolean;
 }
 
 /**
@@ -264,9 +271,18 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
     searchPlaceholder: "Nhập mã yêu cầu...",
   };
 
+  /** Mobile: bộ lọc đang chỉnh trong sheet, chưa áp dụng (null = sheet đóng) */
+  filterDraft: RequestFilters | null = null;
+  /** Mobile: số phiếu theo từng tab trạng thái (key = giá trị status) */
+  statusCounts: Record<string, number> = {};
+
+  /** Tài khoản chưa được gán kho nào → không hiện phiếu */
+  noWarehouse = false;
   /** Xuất chuyển kho: đang xem giỏ xuất (chỉ các phiếu đã tích) */
   cartView = false;
 
+  /** Kho được phân quyền; rỗng = không giới hạn (admin không gán kho, trang không lọc theo kho) */
+  private myWarehouses: string[] = [];
   /** Mã đã tích */
   private selected = new Set<string>();
   /** Dòng của các mã đã tích (giữ qua các trang) → hiển thị ở giỏ xuất */
@@ -286,6 +302,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private accountService: AccountService,
     private transferService: TransferService,
+    private ssoUser: SsoUserService,
   ) {
     const data = this.route.snapshot
       .data as Partial<WarehouseExportListRouteData>;
@@ -339,8 +356,21 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
       this.tab = lastTab as ListTab;
     }
     this.restorePaging();
-    this.loadPage();
-    this.loadProcessingCount();
+    if (!this.config.byWarehouse) {
+      this.loadPage();
+      this.loadProcessingCount();
+      return;
+    }
+    this.listLoading = true;
+    this.ssoUser.getCurrentSapProfile().subscribe({
+      next: (p) => this.applyWarehouses(p.whsCodes),
+      error: () => {
+        this.notificationService.error(
+          "Không đọc được quyền kho của tài khoản.",
+        );
+        this.applyWarehouses([]);
+      },
+    });
   }
 
   /** Xuất chuyển kho đã bỏ tab "Tất cả phiên" (25/12) → chỉ còn danh sách phiếu, ẩn cụm tab */
@@ -382,6 +412,46 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
       this.showRequestFilters &&
       Object.values(this.requestFilters).some((v) => v.trim() !== "")
     );
+  }
+
+  /** Mobile: có điều kiện lọc trong sheet (không tính mã đang tìm / tab trạng thái) */
+  get hasSheetFilter(): boolean {
+    const { docEntry, status, ...rest } = this.requestFilters;
+    return Object.values(rest).some((v) => v.trim() !== "");
+  }
+
+  openFilter(): void {
+    this.filterDraft = { ...this.requestFilters };
+  }
+
+  resetFilterDraft(): void {
+    const { docEntry, status } = this.requestFilters;
+    this.filterDraft = { ...EMPTY_REQUEST_FILTERS, docEntry, status };
+  }
+
+  applyFilter(): void {
+    if (this.filterDraft) {
+      this.requestFilters = this.filterDraft;
+      this.filterDraft = null;
+      this.pageIndex = 0;
+      this.loadPage(true);
+    }
+  }
+
+  /** Mobile, giỏ xuất: tổng SL yêu cầu của các phiếu đã chọn */
+  get pickedQty(): number {
+    return [...this.pickedRows.values()].reduce(
+      (s, r) => s + (r.requiredQty ?? 0),
+      0,
+    );
+  }
+
+  /** Mobile, giỏ xuất: kho xuất chung của các phiếu đã chọn (khác nhau → rỗng) */
+  get pickedFrom(): string {
+    const whs = new Set(
+      [...this.pickedRows.values()].map((r) => r.issuingUnit),
+    );
+    return whs.size === 1 ? [...whs][0] : "";
   }
 
   /** Đổi ô lọc header (tab Tất cả phiếu) → tải lại trang đầu theo bộ lọc */
@@ -620,7 +690,8 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
     } else {
       this.selected.delete(key);
       this.pickedRows.delete(key);
-      if (this.cartView) {
+      // Mobile: phiếu bỏ chọn vẫn nằm trong giỏ để chọn lại được
+      if (this.cartView && !this.isMobile) {
         this.refreshView();
       }
     }
@@ -658,15 +729,31 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
 
   /** Tổng hợp nhanh 1 phiếu: vật tư, tiến độ, lịch sử các phiên */
   openSummary(row: ExportRequestListRow): void {
-    // Tổng hợp luôn lấy số mới nhất → cập nhật luôn Tiến độ của dòng cho khớp
-    this.loadProgress([row]);
-    this.dialog.open(TransferSummaryDialogComponent, {
-      data: row,
-      width: "98vw",
-      maxWidth: "98vw",
-      height: "96vh",
-      autoFocus: false,
-    });
+    this.dialog
+      .open<
+        TransferSummaryDialogComponent,
+        ExportRequestListRow,
+        TransferSummaryResult
+      >(TransferSummaryDialogComponent, {
+        data: row,
+        ...(this.isMobile
+          ? {
+              width: "100vw",
+              maxWidth: "100vw",
+              height: "100vh",
+              panelClass: "m-full-dialog",
+            }
+          : { width: "98vw", maxWidth: "98vw", height: "96vh" }),
+        autoFocus: false,
+      })
+      .afterClosed()
+      .subscribe((action) => {
+        if (action === "complete") {
+          this.submitComplete(row);
+        } else if (action === "export") {
+          this.openRowDetail(row);
+        }
+      });
   }
 
   /** Dòng chọn được của trang (bỏ phiếu đã hoàn thành) */
@@ -729,8 +816,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
 
   /** Người dùng xác nhận hoàn thành đề nghị → đóng SAP (phiếu SAP) + DONE ở bảng chung */
   completeRequest(row: ExportRequestListRow): void {
-    const id = row.requisitionId;
-    if (id == null) {
+    if (row.requisitionId == null) {
       return;
     }
     const short = row.scannedQty !== undefined && row.progress < 100;
@@ -743,38 +829,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
       confirmText: "Hoàn thành",
       cancelText: "Hủy",
       tone: short ? "warning" : "info",
-    }).subscribe((ok) => {
-      if (!ok || this.completingIds.has(id)) {
-        return;
-      }
-      this.completingIds.add(id);
-      this.accountService
-        .identity()
-        .pipe(
-          take(1),
-          switchMap(
-            (account): Observable<string[]> =>
-              this.exportService.completeRequisitions(
-                [row],
-                account?.login ?? "unknown",
-              ),
-          ),
-        )
-        .subscribe((errors) => {
-          this.completingIds.delete(id);
-          if (errors.length) {
-            this.notificationService.error(
-              `Chưa hoàn thành được đề nghị ${errors[0]}.`,
-            );
-            return;
-          }
-          this.notificationService.success(
-            `Đã hoàn thành đề nghị ${row.code}.`,
-          );
-          this.clearListCache();
-          this.loadPage(true);
-        });
-    });
+    }).subscribe((ok) => ok && this.submitComplete(row));
   }
 
   statusClass(status: string): string {
@@ -812,20 +867,6 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
     this.openDetail([], row.id);
   }
 
-  /** Tạo phiên xong → các phiếu của phiên sang Đang xuất (bảng chung đề nghị lĩnh) */
-  private markExporting(requisitionIds: number[], user: string): void {
-    this.exportService
-      .setRequisitionStatus(requisitionIds, REQUISITION_STATUS.EXPORTING, user)
-      .subscribe((failed) => {
-        this.exportService.listCache.delete(this.cacheKey("all"));
-        if (failed) {
-          this.notificationService.warning(
-            `Chưa chuyển được ${failed} phiếu sang "Đang xuất".`,
-          );
-        }
-      });
-  }
-
   /**
    * Xuất chuyển kho, tab Tất cả phiếu: tạo phiên (gom các phiếu đã chọn) rồi mở màn Xuất kho
    * theo phiên. Các trường hợp khác mở thẳng theo mã.
@@ -854,7 +895,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
       return;
     }
     this.creatingSession = true;
-    // Danh sách có thể đã cũ → hỏi lại trạng thái: tạo phiên sẽ kéo phiếu đã hoàn thành về Đang xuất
+    // Danh sách có thể đã cũ → hỏi lại trạng thái: phiếu đã hoàn thành thì không xuất nữa
     this.exportService.getDoneRequisitionCodes(requisitionIds).subscribe({
       next: (done) => {
         if (!done.length) {
@@ -878,6 +919,39 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Gửi hoàn thành đề nghị (đã xác nhận ở popup hoặc ở Các đợt xuất trên mobile) */
+  private submitComplete(row: ExportRequestListRow): void {
+    const id = row.requisitionId;
+    if (id == null || this.completingIds.has(id)) {
+      return;
+    }
+    this.completingIds.add(id);
+    this.accountService
+      .identity()
+      .pipe(
+        take(1),
+        switchMap(
+          (account): Observable<string[]> =>
+            this.exportService.completeRequisitions(
+              [row],
+              account?.login ?? "unknown",
+            ),
+        ),
+      )
+      .subscribe((errors) => {
+        this.completingIds.delete(id);
+        if (errors.length) {
+          this.notificationService.error(
+            `Chưa hoàn thành được đề nghị ${errors[0]}.`,
+          );
+          return;
+        }
+        this.notificationService.success(`Đã hoàn thành đề nghị ${row.code}.`);
+        this.clearListCache();
+        this.loadPage(true);
+      });
+  }
+
   private startSession(requestCodes: string[], requisitionIds: number[]): void {
     this.accountService
       .identity()
@@ -891,7 +965,6 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
               // Có phiên mới → tab Đang xử lý cần tải lại khi mở
               this.exportService.listCache.delete(this.cacheKey("processing"));
               this.exportService.processingCountCache = null;
-              this.markExporting(requisitionIds, account?.login ?? "unknown");
               this.openDetail(requestCodes, sessionId, requisitionIds);
             },
             error: () => {
@@ -926,6 +999,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
             sessionId,
             mode: this.config.mode,
             title: this.config.title,
+            hidePrint: this.config.sources?.includes("PLANNING"),
           },
         },
       )
@@ -992,8 +1066,8 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Xuất chuyển kho, tab Tất cả phiếu: sau khi có danh sách phiếu → cộng các phiên của từng
-   * phiếu để điền cột Tiến độ (điền thẳng vào dòng nên dữ liệu cache cũng có tiến độ).
+   * Xuất chuyển kho, tab Tất cả phiếu: sau khi có danh sách phiếu → 1 request lấy tiến độ của
+   * cả trang để điền cột Tiến độ (điền thẳng vào dòng nên dữ liệu cache cũng có tiến độ).
    */
   private loadProgress(rows: ExportRequestListRow[]): void {
     if (this.config.mode !== "request" || !rows.length) {
@@ -1114,8 +1188,48 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
       });
   }
 
+  /** Kho được phân quyền → tải danh sách. Chưa gán kho: chỉ admin xem được (mọi kho) */
+  private applyWarehouses(codes: string[]): void {
+    this.listLoading = false;
+    this.myWarehouses = codes;
+    this.noWarehouse =
+      !codes.length && !this.accountService.hasAnyAuthority(Authority.ADMIN);
+    this.loadPage();
+  }
+
+  /** Mobile: số phiếu của từng tab trạng thái theo bộ lọc hiện tại (chỉ lấy tổng, size = 1) */
+  private loadStatusCounts(): void {
+    const filters = this.requestFilters;
+    forkJoin(
+      this.requestStatusTabs.map((t) =>
+        this.exportService.getExportRequestList(
+          "",
+          0,
+          1,
+          this.config.mode,
+          {
+            ...filters,
+            status: t.value,
+            whsCodes: this.myWarehouses.join(","),
+          },
+          this.config.sources,
+        ),
+      ),
+    ).subscribe({
+      next: (pages) => {
+        this.statusCounts = Object.fromEntries(
+          this.requestStatusTabs.map((t, i) => [t.value, pages[i].total]),
+        );
+      },
+      error: () => (this.statusCounts = {}),
+    });
+  }
+
   /** Tải trang danh sách của tab đang mở — đã cache thì dùng lại (force = gọi lại API) */
   private loadPage(force = false): void {
+    if (this.noWarehouse) {
+      return;
+    }
     if (this.tab === "processing") {
       this.loadSessions(force);
       return;
@@ -1131,6 +1245,9 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
       this.refreshView();
       return;
     }
+    if (this.isMobile && this.showRequestFilters) {
+      this.loadStatusCounts();
+    }
     this.listLoading = true;
     const tab = this.tab;
     const status = this.requestFilters.status;
@@ -1141,7 +1258,12 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
             this.pageIndex,
             this.pageSize,
             this.config.mode,
-            this.showRequestFilters ? { ...this.requestFilters } : {},
+            this.showRequestFilters
+              ? {
+                  ...this.requestFilters,
+                  whsCodes: this.myWarehouses.join(","),
+                }
+              : {},
             this.config.sources,
           )
         : this.exportService.getExportTrackingList(

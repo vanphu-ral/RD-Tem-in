@@ -60,6 +60,9 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
 
     private StringFilter fromWhsCode;
 
+    /** Kho xuat HOAC kho nhan khop */
+    private StringFilter whsCode;
+
     private StringFilter toWhsCode;
 
     private StringFilter uPurNvGiao;
@@ -179,6 +182,10 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
             .orElse(null);
         this.filler = other
             .optionalFiller()
+            .map(StringFilter::copy)
+            .orElse(null);
+        this.whsCode = other
+            .optionalWhsCode()
             .map(StringFilter::copy)
             .orElse(null);
         this.fromWhsCode = other
@@ -633,6 +640,18 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
 
     public void setFiller(StringFilter filler) {
         this.filler = filler;
+    }
+
+    public StringFilter getWhsCode() {
+        return whsCode;
+    }
+
+    public Optional<StringFilter> optionalWhsCode() {
+        return Optional.ofNullable(whsCode);
+    }
+
+    public void setWhsCode(StringFilter whsCode) {
+        this.whsCode = whsCode;
     }
 
     public StringFilter getFromWhsCode() {
@@ -1177,6 +1196,7 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
             Objects.equals(jrnlMemo, that.jrnlMemo) &&
             Objects.equals(docTime, that.docTime) &&
             Objects.equals(filler, that.filler) &&
+            Objects.equals(whsCode, that.whsCode) &&
             Objects.equals(fromWhsCode, that.fromWhsCode) &&
             Objects.equals(toWhsCode, that.toWhsCode) &&
             Objects.equals(uPurNvGiao, that.uPurNvGiao) &&
@@ -1228,6 +1248,7 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
             jrnlMemo,
             docTime,
             filler,
+            whsCode,
             fromWhsCode,
             toWhsCode,
             uPurNvGiao,
@@ -1280,6 +1301,7 @@ public class MaterialRequisitionCriteria implements Serializable, Criteria {
             optionalJrnlMemo().map(f -> "jrnlMemo=" + f + ", ").orElse("") +
             optionalDocTime().map(f -> "docTime=" + f + ", ").orElse("") +
             optionalFiller().map(f -> "filler=" + f + ", ").orElse("") +
+            optionalWhsCode().map(f -> "whsCode=" + f + ", ").orElse("") +
             optionalFromWhsCode().map(f -> "fromWhsCode=" + f + ", ").orElse("") +
             optionalToWhsCode().map(f -> "toWhsCode=" + f + ", ").orElse("") +
             optionaluPurNvGiao().map(f -> "uPurNvGiao=" + f + ", ").orElse("") +

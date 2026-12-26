@@ -1,6 +1,6 @@
 import { Injectable } from "@angular/core";
-import { Observable, forkJoin, from, of, throwError } from "rxjs";
-import { map, mergeMap, toArray } from "rxjs/operators";
+import { Observable, Subject, forkJoin, from, of, throwError } from "rxjs";
+import { map, mergeMap, tap, toArray } from "rxjs/operators";
 import {
   MaterialRequestApiService,
   MaterialRequisitionDto,
@@ -31,6 +31,9 @@ export function splitParts(raw: string | null | undefined): string[] {
 
 @Injectable({ providedIn: "root" })
 export class MaterialRequestService {
+  /** Vừa duyệt / từ chối xong 1 phiếu → danh sách và chuông thông báo tải lại */
+  readonly decided$ = new Subject<void>();
+
   constructor(private api: MaterialRequestApiService) {}
 
   /**
@@ -178,14 +181,49 @@ export class MaterialRequestService {
   }
 
   /**
-   * Lấy phiếu yêu cầu chuyển kho SAP (GET /owtq/{docEntry}) để tạo đề nghị chỉ xem.
-   * Phiếu SAP này đã có trong bảng → lỗi kèm mã đề nghị / trạng thái; không có trên SAP → lỗi.
-   * Dòng trùng mã vật tư → gộp SL.
+   * 1 trang phiếu SAP để hiển thị "Chờ duyệt" ở màn Phê duyệt — chưa lưu (id = null), chưa có dòng vật tư.
    */
-  getSapRequest(docEntry: string): Observable<SapRequestDraft> {
-    const code = docEntry.trim();
+  getSapRequests(
+    page: number,
+    filters: Record<string, string>,
+  ): Observable<{ rows: MaterialRequest[]; total: number; last: boolean }> {
+    return this.api.getOwtqPage(page, filters).pipe(
+      map((res) => ({
+        rows: (res.content ?? []).map((dto) => fromOwtq(dto)),
+        total: res.totalElements ?? 0,
+        last: res.last ?? true,
+      })),
+    );
+  }
+
+  /** docEntry các phiếu SAP đã lưu, từ docEntry cho trước trở đi */
+  getSavedSapEntries(fromDocEntry: number): Observable<Set<number>> {
     return this.api
-      .findRequisitions({ "source.equals": "SAP", "docEntry.equals": code })
+      .findRequisitions({
+        "source.equals": "SAP",
+        "docEntry.greaterThanOrEqual": String(fromDocEntry),
+        size: String(SAVED_SAP_SIZE),
+      })
+      .pipe(
+        map(
+          (rows) =>
+            new Set(
+              rows.map((r) => r.docEntry).filter((x): x is number => x != null),
+            ),
+        ),
+      );
+  }
+
+  /**
+   * Chi tiết phiếu SAP kèm dòng vật tư (GET /owtq/{docEntry}) — chưa lưu, duyệt mới lưu (approve).
+   * Phiếu đã có trong bảng / không có trên SAP → lỗi. Dòng trùng mã vật tư → gộp SL.
+   */
+  getSapRequest(docEntry: number): Observable<MaterialRequest> {
+    return this.api
+      .findRequisitions({
+        "source.equals": "SAP",
+        "docEntry.equals": String(docEntry),
+      })
       .pipe(
         mergeMap(
           (found): Observable<OwtqDto | null> =>
@@ -193,14 +231,14 @@ export class MaterialRequestService {
               ? throwError(
                   () =>
                     new Error(
-                      `Phiếu SAP ${code} đã được lấy vào danh sách đề nghị (${STATUS_LABEL[fromBeStatus(found[0].status)]}).`,
+                      `Phiếu SAP ${docEntry} đã được lưu (${STATUS_LABEL[fromBeStatus(found[0].status)]}) — bấm Làm mới.`,
                     ),
                 )
-              : this.api.getOwtq(code),
+              : this.api.getOwtq(String(docEntry)),
         ),
-        map((dto): SapRequestDraft => {
+        map((dto) => {
           if (!dto) {
-            throw new Error(`Không tìm thấy phiếu SAP ${code}.`);
+            throw new Error(`Không tìm thấy phiếu SAP ${docEntry}.`);
           }
           const items = new Map<string, MaterialRequestItem>();
           for (const l of dto.lines ?? []) {
@@ -225,19 +263,7 @@ export class MaterialRequestService {
               stockReceive: null,
             });
           }
-          const day = (v?: string | null): string =>
-            /^\d{4}-\d{2}-\d{2}/.test(v ?? "") ? (v ?? "").slice(0, 10) : "";
-          return {
-            docEntry: dto.docEntry,
-            docDate: day(dto.docDate),
-            requiredDate: day(dto.docDueDate),
-            fromWarehouse: (dto.filler ?? "").trim(),
-            toWarehouse: (dto.toWhsCode ?? "").trim(),
-            requesterName: (dto.uPurNvGiao ?? "").trim(),
-            unit: (dto.uPurNvNhan ?? "").trim(),
-            description: (dto.remark ?? "").trim(),
-            items: [...items.values()],
-          };
+          return { ...fromOwtq(dto), items: [...items.values()] };
         }),
       );
   }
@@ -282,17 +308,52 @@ export class MaterialRequestService {
     );
   }
 
-  /** Duyệt: PENDING → APPROVED — PATCH /material-requisitions/{id} */
-  approve(request: MaterialRequest, by: string): Observable<void> {
+  /**
+   * Duyệt / từ chối: PENDING → APPROVED | REJECTED — PATCH /material-requisitions/{id}.
+   * Phiếu SAP chưa lưu (id = null) → lưu phiếu + dòng vật tư với trạng thái đó (APPROVED hiện ở Xuất chuyển kho).
+   */
+  decide(
+    request: MaterialRequest,
+    status: "approved" | "rejected",
+    by: string,
+    reason?: string,
+  ): Observable<void> {
+    // Chỉ gửi khi từ chối
+    const refuse = status === "rejected" ? { reasonRefuse: reason } : {};
+    if (request.id == null) {
+      return this.api
+        .createRequisitionFull({
+          ...toRequisitionDto({ ...request, status }),
+          createdBy: by,
+          approver: by,
+          ...refuse,
+          items: request.items.map((i) => ({
+            itemCode: i.code,
+            itemName: i.name,
+            partNumber: i.partNumber || null,
+            uom: i.unit || null,
+            quantity: i.qty,
+          })),
+        })
+        .pipe(
+          map(() => undefined),
+          tap(() => this.decided$.next()),
+        );
+    }
     return this.api
       .patchRequisition({
         id: request.id!,
-        status: STATUS_TO_BE.approved,
+        status: STATUS_TO_BE[status],
         approver: by,
+        approverScenarioId: request.scenarioId,
+        ...refuse,
         updatedBy: by,
         updatedAt: new Date().toISOString(),
       })
-      .pipe(map(() => undefined));
+      .pipe(
+        map(() => undefined),
+        tap(() => this.decided$.next()),
+      );
   }
 
   /** Xoá đề nghị: xoá các dòng vật tư trước rồi xoá phiếu */
@@ -318,27 +379,18 @@ export class MaterialRequestService {
   }
 }
 
-/** Phiếu SAP lấy về để tạo đề nghị (chỉ xem) — ngày dạng yyyy-MM-dd */
-export interface SapRequestDraft {
-  docEntry: number;
-  docDate: string;
-  requiredDate: string;
-  fromWarehouse: string;
-  toWarehouse: string;
-  requesterName: string;
-  unit: string;
-  description: string;
-  items: MaterialRequestItem[];
-}
-
 /** Số request song song khi lưu / xoá dòng vật tư */
 const ITEM_CONCURRENCY = 6;
+
+/** Số phiếu SAP đã lưu lấy về 1 lần để đối chiếu */
+const SAVED_SAP_SIZE = 1000;
 
 /** Trạng thái FE ↔ BE (BE: NEW / PENDING / APPROVED) */
 const STATUS_TO_BE: Record<MaterialRequestStatus, string> = {
   draft: "NEW",
   pending: "PENDING",
   approved: "APPROVED",
+  rejected: "REJECTED",
   exporting: "EXPORTING",
   done: "DONE",
 };
@@ -349,6 +401,8 @@ function fromBeStatus(s: string | null | undefined): MaterialRequestStatus {
       return "pending";
     case "APPROVED":
       return "approved";
+    case "REJECTED":
+      return "rejected";
     case "EXPORTING":
       return "exporting";
     case "DONE":
@@ -358,12 +412,37 @@ function fromBeStatus(s: string | null | undefined): MaterialRequestStatus {
   }
 }
 
+/** Phiếu SAP (OWTQ) → MaterialRequest chờ duyệt, chưa lưu */
+function fromOwtq(dto: OwtqDto): MaterialRequest {
+  return {
+    id: null,
+    code: String(dto.docEntry),
+    docEntry: dto.docEntry,
+    source: "SAP",
+    requesterCode: "",
+    requesterName: (dto.uPurNvGiao ?? "").trim(),
+    unit: (dto.uPurNvNhan ?? "").trim(),
+    fromWarehouse: (dto.filler ?? "").trim(),
+    toWarehouse: (dto.toWhsCode ?? "").trim(),
+    createdAt: toDisplay(dto.docDate),
+    requiredDate: toDisplay(dto.docDueDate),
+    description: (dto.remark ?? "").trim(),
+    status: "pending",
+    scenarioId: null,
+    totalQuantity: Number(dto.totalQuantity) || 0,
+    items: [],
+    raw: { docDate: dto.docDate?.slice(0, 10) ?? null },
+  };
+}
+
 /** Phiếu BE → MaterialRequest (map như OWTQ: người đề nghị = uPurNvGiao, đơn vị lĩnh = uPurNvNhan) */
 function toRequest(
   dto: MaterialRequisitionDto,
   items: MaterialRequisitionItemDto[],
 ): MaterialRequest {
   const status = fromBeStatus(dto.status);
+  const approvedIso =
+    dto.updatedAt ?? (dto.source === "SAP" ? dto.createdAt : null);
   return {
     id: dto.id,
     // Mã yêu cầu = request_code (BE: Tem-in mặc định = id, SAP = giá trị FE gửi); chưa có → docEntry / id
@@ -374,7 +453,10 @@ function toRequest(
     source:
       dto.source === "SAP" || dto.source === "PLANNING" ? dto.source : "WMS",
     requesterCode: dto.createdBy ?? "",
-    requesterName: (dto.uPurNvGiao ?? "").trim() || (dto.createdBy ?? ""),
+    // Phiếu SAP: createdBy là người duyệt (lưu lúc duyệt), không phải người đề nghị
+    requesterName:
+      (dto.uPurNvGiao ?? "").trim() ||
+      (dto.source === "SAP" ? "" : (dto.createdBy ?? "")),
     unit: dto.uPurNvNhan ?? "",
     fromWarehouse: (dto.fromWhsCode ?? "").trim() || (dto.filler ?? ""),
     toWarehouse: dto.toWhsCode ?? "",
@@ -388,11 +470,14 @@ function toRequest(
       status !== "draft" && status !== "pending"
         ? (dto.approver ?? "")
         : undefined,
-    // Thời điểm duyệt = updatedAt khi còn APPROVED (sang EXPORTING / DONE updatedAt đổi theo)
+    // Thời điểm duyệt = updatedAt khi còn APPROVED (sang EXPORTING / DONE updatedAt đổi theo);
+    // phiếu SAP lưu thẳng APPROVED nên chưa có updatedAt → lấy createdAt
     approvedAt:
-      status === "approved" && dto.updatedAt
-        ? toShort(dto.updatedAt)
+      (status === "approved" || status === "rejected") && approvedIso
+        ? toShort(approvedIso)
         : undefined,
+    refuseReason:
+      status === "rejected" ? (dto.reasonRefuse ?? "").trim() : undefined,
     itemCount: dto.itemCount ?? items.length,
     totalQuantity: Number(dto.totalQuantity) || 0,
     items: items.map((i) => ({

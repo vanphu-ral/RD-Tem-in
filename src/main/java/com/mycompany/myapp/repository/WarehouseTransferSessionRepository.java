@@ -1,6 +1,7 @@
 package com.mycompany.myapp.repository;
 
 import com.mycompany.myapp.domain.WarehouseTransferSession;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.jpa.repository.Query;
@@ -21,5 +22,14 @@ public interface WarehouseTransferSessionRepository
     )
     Optional<WarehouseTransferSession> findByIdWithDetails(
         @Param("id") Long id
+    );
+
+    @Query(
+        "select s from WarehouseTransferSession s where s.deletedAt is null and s.id in" +
+        " (select l.warehouseTransferSessionId from WhtsMr l where l.materialRequisitionId = :materialRequisitionId)" +
+        " order by s.createdAt, s.id"
+    )
+    List<WarehouseTransferSession> findActiveByMaterialRequisitionId(
+        @Param("materialRequisitionId") Long materialRequisitionId
     );
 }

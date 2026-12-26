@@ -2,7 +2,6 @@ package com.mycompany.myapp.service.impl;
 
 import com.mycompany.myapp.domain.ApprovalScenarioArea;
 import com.mycompany.myapp.repository.ApprovalScenarioAreaRepository;
-import com.mycompany.myapp.repository.partner3.AreaRepository;
 import com.mycompany.myapp.service.ApprovalScenarioAreaService;
 import com.mycompany.myapp.service.ApprovalSupport;
 import com.mycompany.myapp.service.dto.ApprovalScenarioAreaDTO;
@@ -36,20 +35,15 @@ public class ApprovalScenarioAreaServiceImpl
 
     private final ApprovalScenarioAreaMapper approvalScenarioAreaMapper;
 
-    /** Bang areas nam tren datasource partner3. */
-    private final AreaRepository areaRepository;
-
     private final ApprovalSupport approvalSupport;
 
     public ApprovalScenarioAreaServiceImpl(
         ApprovalScenarioAreaRepository approvalScenarioAreaRepository,
         ApprovalScenarioAreaMapper approvalScenarioAreaMapper,
-        AreaRepository areaRepository,
         ApprovalSupport approvalSupport
     ) {
         this.approvalScenarioAreaRepository = approvalScenarioAreaRepository;
         this.approvalScenarioAreaMapper = approvalScenarioAreaMapper;
-        this.areaRepository = areaRepository;
         this.approvalSupport = approvalSupport;
     }
 
@@ -175,34 +169,6 @@ public class ApprovalScenarioAreaServiceImpl
                 "applyasrequired"
             );
         }
-        if (!areaRepository.existsById(area.getAreaId())) {
-            throw ApprovalSupport.badRequest(
-                "Kho id " + area.getAreaId() + " không tồn tại",
-                ENTITY_NAME,
-                "areanotfound"
-            );
-        }
-        approvalScenarioAreaRepository
-            .findFirstByAreaIdAndApplyAsAndIdNot(
-                area.getAreaId(),
-                area.getApplyAs(),
-                ApprovalSupport.idOrNone(area.getId())
-            )
-            .ifPresent(other -> {
-                String scenarioName = other.getApprovalScenario() == null
-                    ? ""
-                    : " '" + other.getApprovalScenario().getName() + "'";
-                throw ApprovalSupport.badRequest(
-                    "Kho id " +
-                    area.getAreaId() +
-                    " (" +
-                    ApprovalSupport.applyAsLabel(area.getApplyAs()) +
-                    ") đã được gán cho kịch bản" +
-                    scenarioName,
-                    ENTITY_NAME,
-                    "areaexists"
-                );
-            });
     }
 
     private static Long scenarioId(ApprovalScenarioArea area) {

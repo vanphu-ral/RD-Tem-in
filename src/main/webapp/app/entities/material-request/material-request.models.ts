@@ -1,13 +1,15 @@
+import type { ResolvedRequestApprover } from "app/entities/approval-scenario/approval-scenario.models";
 import type { MaterialRequisitionDto } from "./material-request-api.service";
 
 /**
  * Trạng thái BE: NEW (nháp) → PENDING (chờ duyệt) → APPROVED (đã duyệt — bên Xuất hiện "Chờ xuất")
- * → EXPORTING (đang xuất) → DONE (hoàn thành). Đề nghị lĩnh / Phê duyệt / Xuất chuyển kho chung 1 bảng.
+ * → EXPORTING (đang xuất) → DONE (hoàn thành); PENDING → REJECTED (từ chối). Đề nghị lĩnh / Phê duyệt / Xuất chuyển kho chung 1 bảng.
  */
 export type MaterialRequestStatus =
   | "draft"
   | "pending"
   | "approved"
+  | "rejected"
   | "exporting"
   | "done";
 
@@ -15,6 +17,7 @@ export const STATUS_LABEL: Record<MaterialRequestStatus, string> = {
   draft: "Nháp",
   pending: "Chờ duyệt",
   approved: "Đã duyệt",
+  rejected: "Từ chối",
   exporting: "Đang xuất",
   done: "Hoàn thành",
 };
@@ -38,7 +41,7 @@ export interface MaterialRequestItem extends MaterialInfo {
 }
 
 export interface MaterialRequest {
-  /** id phiếu BE (/api/material-requisitions) — null khi chưa lưu */
+  /** id phiếu BE (/api/material-requisitions) — null khi chưa lưu (vd phiếu SAP chờ duyệt) */
   id?: number | null;
   /** Mã đề nghị: phiếu tạo trên Tem-in = id, phiếu lấy từ SAP = docEntry */
   code: string;
@@ -55,9 +58,11 @@ export interface MaterialRequest {
   description: string;
   status: MaterialRequestStatus;
   scenarioId: number | null;
-  /** Người duyệt (đã duyệt) */
+  /** Người duyệt / từ chối */
   approvedBy?: string;
   approvedAt?: string;
+  /** Lý do từ chối */
+  refuseReason?: string;
   /** Số mã / tổng SL theo phiếu — dùng ở danh sách (chưa tải dòng vật tư) */
   itemCount?: number;
   totalQuantity?: number;
@@ -103,4 +108,12 @@ export interface SourceResult {
   version: string;
   quantity: number;
   lines: SourceLine[];
+}
+
+/** 1 kịch bản có thể dùng để duyệt phiếu */
+export interface ScenarioChoice {
+  /** null: kho của phiếu chưa có kịch bản */
+  approver: ResolvedRequestApprover | null;
+  /** Lý do tài khoản không duyệt được theo kịch bản này ("" = duyệt được) */
+  blockedReason: string;
 }

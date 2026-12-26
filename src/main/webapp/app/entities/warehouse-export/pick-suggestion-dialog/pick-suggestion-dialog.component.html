@@ -111,7 +111,7 @@
             </thead>
             <tbody>
               <tr *ngFor="let r of g.reels">
-                <td class="mono">{{ r.reelId }}</td>
+                <td>{{ r.reelId }}</td>
                 <td class="num">{{ r.availableQty | number }}</td>
                 <td>{{ r.lot || "—" }}</td>
                 <td>{{ r.receivedDate || "—" }}</td>

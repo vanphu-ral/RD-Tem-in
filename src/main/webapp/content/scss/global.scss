@@ -567,3 +567,60 @@ Màn nào đã tự định nghĩa thanh cuộn riêng thì giữ style riêng c
     scrollbar-color: rgba(100, 116, 139, 0.5) transparent;
   }
 }
+
+/* ==============================================================
+Đề nghị lĩnh, phê duyệt, xuất chuyển kho, xuất khuyến nghị, kịch bản duyệt:
+dùng chung 1 font của app (Material mặc định là Roboto, body mặc định nét mảnh 300)
+===============================================================*/
+@mixin app-font {
+  font-weight: 400;
+
+  @each $token
+    in (
+      "mat-table-header-headline",
+      "mat-table-row-item-label-text",
+      "mat-paginator-container-text",
+      "mat-form-field-container-text",
+      "mat-select-trigger-text",
+      "mat-option-label-text",
+      "mdc-form-field-label-text",
+      "mdc-protected-button-label-text",
+      "mdc-text-button-label-text",
+      "mdc-plain-tooltip-supporting-text",
+      "mdc-snackbar-supporting-text",
+      "mdc-dialog-supporting-text"
+    )
+  {
+    --#{$token}-font: var(--bs-body-font-family);
+  }
+
+  /* Bootstrap đặt "bolder": nằm trong chữ 600 sẽ thành 900 */
+  b,
+  strong {
+    font-weight: 700;
+  }
+}
+
+jhi-material-request-list,
+jhi-warehouse-export-list,
+jhi-approval-scenario-list,
+jhi-sign-group,
+jhi-approval-bell {
+  @include app-font;
+}
+
+/* Hộp thoại, gợi ý, tooltip, thông báo mở từ các màn trên (nằm ngoài component) */
+body:has(
+    jhi-material-request-list,
+    jhi-warehouse-export-list,
+    jhi-approval-scenario-list,
+    jhi-sign-group
+  )
+  .cdk-overlay-container {
+  @include app-font;
+
+  jhi-choice-dialog .choice,
+  jhi-choice-dialog .cd-highlight {
+    font-family: inherit;
+  }
+}

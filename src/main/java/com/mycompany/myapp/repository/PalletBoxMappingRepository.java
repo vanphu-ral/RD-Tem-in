@@ -32,4 +32,12 @@ public interface PalletBoxMappingRepository
     List<PalletBoxMapping> findBySerialPalletWithVendorLabelInfo(
         @Param("serialPallet") String serialPallet
     );
+
+    /** [serialPallet, reelIdBox] cua nhieu pallet; chi lay cot de khong tai kem tem tung thung. */
+    @Query(
+        "select p.serialPallet, p.reelIdBox from PalletBoxMapping p where p.serialPallet in :serials"
+    )
+    List<Object[]> findReelIdsBySerialPalletIn(
+        @Param("serials") Collection<String> serials
+    );
 }

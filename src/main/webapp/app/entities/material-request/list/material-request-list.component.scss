@@ -1,4 +1,5 @@
 @import "../mr-ui";
+@import "../m-ui";
 
 // Cột cố định theo % để ô lọc trong header không tràn sang nhau
 .ml-table {
@@ -84,5 +85,35 @@
       opacity: 0.4;
       cursor: not-allowed;
     }
+  }
+}
+
+// ===== Mobile =====
+.ml-mact {
+  margin-top: 8px;
+}
+
+.m-approver {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+
+  mat-icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+// Chi tiết đề nghị trên mobile: kín màn hình (dvh: không bị thanh địa chỉ che nút)
+::ng-deep .m-full-dialog {
+  height: 100vh !important;
+  height: 100dvh !important;
+
+  .mat-mdc-dialog-surface {
+    border-radius: 0 !important;
   }
 }

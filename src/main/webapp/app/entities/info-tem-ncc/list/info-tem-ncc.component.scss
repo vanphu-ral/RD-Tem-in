@@ -86,7 +86,8 @@
   }
 }
 
-// Bảng vừa 1 màn: chia cột theo tỉ lệ, chữ dài tự xuống dòng
+// Bảng vừa 1 màn: chia cột theo tỉ lệ (--col-weight), chữ dài tự xuống dòng.
+// --col-scale do jhiResizableColumn tính để các cột đang hiện luôn chia đủ 100%
 .main-table {
   width: 100%;
   min-width: 1100px;
@@ -94,6 +95,8 @@
 
   // thead/tbody do mat-table tự sinh (không có attribute encapsulation) → không dùng "> thead"
   th.mat-mdc-header-cell {
+    width: calc(var(--col-weight) * var(--col-scale, 1) * 1%);
+
     &.mat-column-stt {
       width: 36px;
       padding: 0 4px !important;
@@ -102,52 +105,55 @@
       width: 96px;
     }
     &.mat-column-deliveryNotice {
-      width: 7%;
+      --col-weight: 7;
     }
     &.mat-column-importDate {
-      width: 6%;
+      --col-weight: 6;
     }
     &.mat-column-invoiceNumber {
-      width: 6%;
+      --col-weight: 6;
     }
     &.mat-column-contractCode {
-      width: 6.5%;
+      --col-weight: 6.5;
     }
     &.mat-column-vendorName {
-      width: 8%;
+      --col-weight: 8;
     }
     &.mat-column-employee {
-      width: 5.5%;
+      --col-weight: 5.5;
     }
     &.mat-column-vehicleNumber {
-      width: 5.5%;
+      --col-weight: 5.5;
     }
     &.mat-column-type {
-      width: 4%;
+      --col-weight: 4;
     }
     &.mat-column-noticeDate {
-      width: 4.5%;
+      --col-weight: 4.5;
     }
     &.mat-column-factory {
-      width: 4.5%;
+      --col-weight: 4.5;
     }
     &.mat-column-poCount {
-      width: 4.5%;
+      --col-weight: 4.5;
     }
     &.mat-column-materialQuantity {
-      width: 4.5%;
+      --col-weight: 4.5;
+    }
+    &.mat-column-unknown {
+      --col-weight: 5;
     }
     &.mat-column-receivingStation {
-      width: 8%;
+      --col-weight: 8;
     }
     &.mat-column-assignee {
-      width: 5.5%;
+      --col-weight: 5.5;
     }
     &.mat-column-source {
-      width: 4.5%;
+      --col-weight: 4.5;
     }
     &.mat-column-status {
-      width: 5.5%;
+      --col-weight: 5.5;
     }
   }
 

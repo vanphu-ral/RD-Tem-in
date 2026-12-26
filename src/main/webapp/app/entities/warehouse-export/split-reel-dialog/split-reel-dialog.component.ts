@@ -18,7 +18,7 @@ import { MatIconModule } from "@angular/material/icon";
 import { Observable } from "rxjs";
 import { QRCodeComponent } from "angularx-qrcode";
 import { RdLabelComponent } from "../rd-label/rd-label.component";
-import { SplitPrintLabel } from "../rd-label/rd-label.model";
+import { SplitPrintLabel, rebuildRdQrCode } from "../rd-label/rd-label.model";
 import { formatSplitTimestamp } from "app/entities/info-tem-ncc/shared/box-split.util";
 
 /**
@@ -173,7 +173,12 @@ export class SplitReelDialogComponent implements OnDestroy {
     this.previewLabel = {
       ...this.data.rdLabel,
       id: this.newReelId,
-      qrCode: this.newReelId,
+      qrCode:
+        rebuildRdQrCode(
+          this.data.rdLabel.qrCode,
+          this.newReelId,
+          this.remainderQty,
+        ) ?? this.newReelId,
       reelId: this.newReelId,
       initialQuantity: this.remainderQty,
     };

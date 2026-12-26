@@ -19,9 +19,13 @@ export interface ApiDef {
 }
 
 export const MR_API = {
-  /** QMS eBOM — chi tiết BOM chính thức theo mã TP/BTP + version */
+  /**
+   * QMS eBOM — chi tiết BOM chính thức theo mã TP/BTP + version. Đi qua gateway (gateway tự gắn X-API-Key).
+   * Dùng gateway nội bộ: https://ral-imes-gateway.rangdong.com.vn:59008/e-bom hiện chưa route tới eBOM
+   * (thử 26/12: trả status của gateway) — sửa route xong thì đổi địa chỉ ở đây.
+   */
   qmsBomDetails: {
-    direct: "http://192.168.68.6:4200/api/integrations/qms/bom-details",
+    direct: "http://192.168.68.110:9008/e-bom/api/integrations/qms/bom-details",
     gatewayRoute: "/qms/api/integrations/qms/bom-details",
   },
   /** tem-in-info — thông tin Work Order + danh sách vật tư: GET .../{woId} */
@@ -29,7 +33,7 @@ export const MR_API = {
     direct: "http://192.168.68.86:9090/tem-in-info/api/work-orders",
     gatewayRoute: "/tem-in-info/api/work-orders",
   },
-  /** tem-in-info — phiếu yêu cầu chuyển kho SAP (OWTQ + dòng WTQ1): GET .../{docEntry} */
+  /** tem-in-info — phiếu yêu cầu chuyển kho SAP (OWTQ): GET ...?page=&size= / .../{docEntry} (kèm dòng WTQ1) */
   owtq: {
     direct: `${environment.planningSapApiUrl}/owtq`,
     gatewayRoute: "/tem-in-info/api/owtq",
@@ -46,8 +50,8 @@ export const MR_API = {
   },
   /** Keycloak Admin API — danh sách user (Nhóm ký duyệt › chọn user). Cần Bearer token người đăng nhập */
   keycloakUsers: {
-    direct: `${environment.keycloak.serverUrl}/admin/realms/${environment.keycloak.realm}/users`,
-    gatewayRoute: "/keycloak/admin/realms/QLSX/users",
+    direct: "http://192.168.68.110:9008/apisix/gateway/keycloak/users",
+    gatewayRoute: "/apisix/gateway/keycloak/users",
   },
   /** Tem-in BE (environment.baseInTemApiUrl) — phiếu đề nghị lĩnh vật tư (mã đề nghị = id) */
   materialRequisitions: {
@@ -85,6 +89,3 @@ export const MR_API = {
     gatewayRoute: "/rd-tem-in/api/approval-scenario-steps",
   },
 } satisfies Record<string, ApiDef>;
-
-/** Khoá API của QMS eBOM — gửi trong header X-API-Key */
-export const QMS_API_KEY = "api-key-qms-ebom-2026";

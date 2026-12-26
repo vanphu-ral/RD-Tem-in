@@ -1,351 +1,697 @@
-<div class="mr-dlg ts">
-  <div class="mr-dlg-head ts-head" *ngIf="!r">
-    <h3>
-      Tổng hợp nhanh phiếu xuất <span class="ts-code">#{{ row.code }}</span>
-    </h3>
-    <span class="spacer"></span>
-    <button type="button" class="mr-icon-btn plain" (click)="close()">
-      <mat-icon>close</mat-icon>
+<!-- ===== Mobile: các đợt xuất của phiếu ===== -->
+<div class="tm" *ngIf="isMobile; else desktop">
+  <div class="m-head sub">
+    <button
+      type="button"
+      class="m-back"
+      aria-label="Quay lại"
+      (click)="session ? (session = null) : close()"
+    >
+      <mat-icon>chevron_left</mat-icon>
+    </button>
+    <div class="m-head-main">
+      <h2>
+        {{
+          session
+            ? "Lần " + sessionNo(session) + " · Phiên " + session.code
+            : row.code
+        }}
+      </h2>
+      <span>{{
+        session ? "Phiếu " + r.code + " · " + session.at : "Các đợt xuất hàng"
+      }}</span>
+    </div>
+    <button
+      type="button"
+      class="m-sq"
+      aria-label="Xuất Excel"
+      *ngIf="r"
+      (click)="exportExcel()"
+    >
+      <mat-icon>download</mat-icon>
+    </button>
+    <button
+      type="button"
+      class="m-sq"
+      aria-label="In phiếu"
+      *ngIf="r && !session"
+      (click)="print()"
+    >
+      <mat-icon>print</mat-icon>
     </button>
   </div>
-  <div class="mr-dlg-body mr-empty" *ngIf="!r">
-    {{ loading ? "Đang tải dữ liệu phiếu và các phiên..." : error }}
+
+  <div class="tm-body" *ngIf="!r">
+    <div class="m-empty">
+      {{ loading ? "Đang tải dữ liệu phiếu và các phiên..." : error }}
+    </div>
   </div>
 
-  <ng-container *ngIf="r">
-    <div class="mr-dlg-head ts-head">
-      <div>
-        <h3>
-          Tổng hợp nhanh phiếu xuất
-          <span class="ts-code">#{{ r.code }}</span>
-          <span class="ts-status" [ngClass]="r.status">{{
-            statusLabel[r.status]
-          }}</span>
-        </h3>
-        <div class="mr-muted">
-          Nguồn: <b>{{ sourceLabel[r.source] }}</b> · Đơn vị lĩnh:
-          <b>{{ r.unit }}</b> · Ghi chú: {{ r.note }}
+  <!-- 1 lần xuất -->
+  <div class="tm-body" *ngIf="r && session">
+    <div class="tm-note" *ngIf="session.requestCodes.length > 1">
+      <mat-icon>layers</mat-icon>
+      <span
+        >Phiên {{ session.code }} xuất chung
+        {{ session.requestCodes.length }} phiếu. Bên dưới chỉ là phần của phiếu
+        {{ r.code }}.</span
+      >
+    </div>
+    <div class="m-seg">
+      <button
+        type="button"
+        [class.on]="sessionTab === 'session'"
+        (click)="sessionTab = 'session'"
+      >
+        Chi tiết lần {{ sessionNo(session) }}
+      </button>
+      <button
+        type="button"
+        [class.on]="sessionTab === 'all'"
+        (click)="sessionTab = 'all'"
+      >
+        Tổng hợp theo vật tư
+      </button>
+    </div>
+    <div class="m-card tm-list">
+      <div class="m-empty" *ngIf="!sessionItems.length">
+        Chưa có vật tư nào trong lần xuất này.
+      </div>
+      <div class="tm-item" *ngFor="let i of sessionItems">
+        <div class="tm-main">
+          <div class="tm-code">{{ i.code }}</div>
+          <div>{{ i.name }}</div>
+          <div class="tm-code sub">{{ i.partNumber }}</div>
+          <div class="m-sub sm">{{ sessionDetail(i) }}</div>
+          <div class="tm-nums">
+            <span>Trước: {{ before(i) | number }}</span>
+            <span>YC: {{ i.requiredQty | number }}</span>
+            <span [class.tm-short]="remain(i) > 0"
+              >Còn: {{ remain(i) | number }}</span
+            >
+          </div>
+        </div>
+        <div class="tm-qty">
+          <span>Lần này</span>
+          <b>{{ inSession(i) | number }}</b>
         </div>
       </div>
-      <span class="spacer"></span>
-      <button type="button" class="mr-btn" (click)="print()">
-        <mat-icon>print</mat-icon>In phiếu
+      <div class="tm-item" *ngFor="let e of session.extras">
+        <div class="tm-main">
+          <div class="tm-code">
+            {{ e.code }} <span class="m-src">Phát sinh</span>
+          </div>
+          <div>{{ e.name }}</div>
+        </div>
+        <div class="tm-qty">
+          <span>Lần này</span>
+          <b>{{ e.qty | number }}</b>
+        </div>
+      </div>
+    </div>
+    <div class="m-card tm-total">
+      <span>Tổng lần {{ sessionNo(session) }} · phiếu {{ r.code }}</span>
+      <b>{{ sessionQty(session) | number }}</b>
+    </div>
+  </div>
+
+  <!-- Cả phiếu -->
+  <ng-container *ngIf="r && !session">
+    <div class="tm-body">
+      <div class="m-card">
+        <div class="m-row">
+          <span
+            class="m-src"
+            [class.sap]="r.source === 'ERP'"
+            [class.planning]="r.source === 'PLANNING'"
+            >{{ sourceLabel[r.source] }}</span
+          >
+          <span class="m-st tm-st" [ngClass]="r.status">{{
+            statusLabel[r.status]
+          }}</span>
+          <span class="m-sub sm tm-auto">{{ r.fromWhs }} → {{ r.toWhs }}</span>
+        </div>
+        <div class="tm-sum">
+          <span
+            ><b>{{ exported | number }}</b> / {{ required | number }}</span
+          >
+          <span class="tm-short" *ngIf="exported < required"
+            >Còn {{ required - exported | number }}</span
+          >
+        </div>
+        <div class="tm-bar" [class.full]="percent >= 100">
+          <span [style.width.%]="percent"></span>
+        </div>
+        <div class="m-sub sm">
+          {{ r.sessions.length }} lần xuất<ng-container *ngIf="counts.extra">
+            · Phát sinh {{ counts.extra }} mã</ng-container
+          >
+          · SL đã scan gồm cả thùng chưa xác nhận xuất
+        </div>
+        <div class="m-sub sm tm-info">
+          Đơn vị lĩnh: {{ r.unit || "—" }} · Ngày YC: {{ r.requestDate || "—"
+          }}<br />Phê duyệt: {{ r.approver || "—" }}
+          {{ r.approvedAt }}
+          <ng-container *ngIf="r.note"
+            ><br />Ghi chú: {{ r.note }}</ng-container
+          >
+        </div>
+      </div>
+
+      <ng-container *ngIf="mobileTab === 'history'">
+        <div class="tm-sec">Các lần xuất</div>
+        <div class="m-empty" *ngIf="!r.sessions.length">
+          Chưa có lần xuất nào.
+        </div>
+        <div
+          class="m-card tm-ses"
+          *ngFor="let s of sessionsDesc; let first = first"
+          [class.selected]="first"
+          (click)="openSession(s)"
+        >
+          <div class="m-row">
+            <span class="m-code grow"
+              >Lần {{ sessionNo(s) }} · Phiên {{ s.code }}</span
+            >
+            <b class="tm-ses-qty">{{ sessionQty(s) | number }}</b>
+          </div>
+          <div class="m-sub sm">{{ s.at }} · {{ s.by }}</div>
+          <div class="m-sub sm">{{ sessionText(s) }}</div>
+          <span class="tm-chip"
+            ><mat-icon>content_copy</mat-icon
+            >{{
+              s.requestCodes.length > 1
+                ? "Xuất chung " +
+                  s.requestCodes.length +
+                  " phiếu: " +
+                  s.requestCodes.join(", ")
+                : "Chỉ phiếu này"
+            }}</span
+          >
+        </div>
+        <div class="tm-note" *ngIf="r.sessions.length">
+          <mat-icon>layers</mat-icon>
+          <span>Chạm 1 lần xuất để xem phần của phiếu này trong phiên.</span>
+        </div>
+      </ng-container>
+
+      <ng-container *ngIf="mobileTab === 'items'">
+        <div class="tm-sec">Vật tư · {{ r.items.length }} mã</div>
+        <div class="m-card tm-list">
+          <div class="tm-item" *ngFor="let i of r.items">
+            <div class="tm-main">
+              <div class="tm-code">{{ i.code }}</div>
+              <div>{{ i.name }}</div>
+              <div class="tm-code sub">{{ i.partNumber }}</div>
+              <span class="tm-chip">{{ itemBoxes(i) | number }} thùng</span>
+              <span class="ts-state" [ngClass]="state(i)">{{
+                stateLabel[state(i)]
+              }}</span>
+            </div>
+            <div class="tm-qty">
+              <b
+                >{{ done(i) | number
+                }}<small>/{{ i.requiredQty | number }}</small></b
+              >
+              <span class="tm-short" *ngIf="remain(i) > 0"
+                >còn {{ remain(i) | number }}</span
+              >
+            </div>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+
+    <div class="tm-tabs">
+      <button
+        type="button"
+        [class.on]="mobileTab === 'items'"
+        (click)="mobileTab = 'items'"
+      >
+        <mat-icon>assignment</mat-icon>Thông tin vật tư
       </button>
+      <button
+        type="button"
+        [class.on]="mobileTab === 'history'"
+        (click)="mobileTab = 'history'"
+      >
+        <mat-icon>inventory_2</mat-icon>Lịch sử xuất
+      </button>
+    </div>
+    <ng-container *jhiNotViewOnly>
+      <div class="tm-foot" *ngIf="r.status !== 'done'">
+        <button
+          type="button"
+          class="m-btn success"
+          *ngIf="canComplete"
+          (click)="confirmComplete = true"
+        >
+          Hoàn thành
+        </button>
+        <button type="button" class="m-btn primary" (click)="finish('export')">
+          <mat-icon>add</mat-icon>Tạo lần xuất mới
+        </button>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- Xác nhận hoàn thành phiếu -->
+  <ng-container *ngIf="confirmComplete">
+    <div class="m-sheet-bg" (click)="confirmComplete = false"></div>
+    <div class="m-sheet">
+      <div class="m-sheet-head">
+        <h3>Hoàn thành phiếu {{ r.code }}?</h3>
+      </div>
+      <div class="tm-confirm">
+        <div class="tm-stats">
+          <div>
+            <span>Yêu cầu</span><b>{{ required | number }}</b>
+          </div>
+          <div>
+            <span>Đã scan</span><b class="ts-blue">{{ exported | number }}</b>
+          </div>
+          <div>
+            <span>Còn thiếu</span
+            ><b class="tm-short">{{ required - exported | number }}</b>
+          </div>
+        </div>
+        <div class="tm-note warn">
+          <mat-icon>warning_amber</mat-icon>
+          <span
+            >{{
+              shortItems.length
+                ? "Chưa đủ số lượng. Không bắt buộc đủ 100%; sau"
+                : "Sau"
+            }}
+            khi hoàn thành phiếu không xuất thêm được.
+            {{ r.source === "ERP" ? sapCloseNote : "" }}</span
+          >
+        </div>
+        <div class="m-card tm-list" *ngIf="shortItems.length">
+          <div class="tm-item" *ngFor="let i of shortItems">
+            <div class="tm-main">
+              <div class="tm-code">{{ i.code }}</div>
+              <div>{{ i.name }}</div>
+            </div>
+            <div class="tm-qty">
+              <b>{{ done(i) | number }}/{{ i.requiredQty | number }}</b>
+              <span class="tm-short">thiếu {{ remain(i) | number }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="m-sheet-foot">
+        <button type="button" class="m-btn" (click)="confirmComplete = false">
+          Huỷ
+        </button>
+        <button
+          type="button"
+          class="m-btn success"
+          (click)="finish('complete')"
+        >
+          Hoàn thành phiếu
+        </button>
+      </div>
+    </div>
+  </ng-container>
+</div>
+
+<ng-template #desktop>
+  <div class="mr-dlg ts">
+    <div class="mr-dlg-head ts-head" *ngIf="!r">
+      <h3>
+        Tổng hợp nhanh phiếu xuất <span class="ts-code">#{{ row.code }}</span>
+      </h3>
+      <span class="spacer"></span>
       <button type="button" class="mr-icon-btn plain" (click)="close()">
         <mat-icon>close</mat-icon>
       </button>
     </div>
+    <div class="mr-dlg-body mr-empty" *ngIf="!r">
+      {{ loading ? "Đang tải dữ liệu phiếu và các phiên..." : error }}
+    </div>
 
-    <div class="mr-dlg-body ts-body">
-      <div class="ts-top">
-        <div class="mr-card">
-          <div class="ts-card-head">
-            <span>THÔNG TIN CHUNG</span>
-            <span
-              >Ngày YC: <b>{{ r.requestDate }}</b></span
-            >
-          </div>
-          <div class="ts-route">
-            <div>
-              <small>Kho xuất (From)</small>
-              <b>{{ r.fromArea }}</b>
-            </div>
-            <mat-icon>arrow_forward</mat-icon>
-            <div>
-              <small>Kho nhận (To)</small>
-              <b>{{ r.toArea }}</b>
-            </div>
-          </div>
-          <div class="ts-kv">
-            <div><small>Đơn vị lĩnh</small>{{ r.unit }}</div>
-            <div>
-              <small>Người phê duyệt</small>{{ r.approver || "—" }}
-              <div class="mr-muted">{{ r.approvedAt }}</div>
-            </div>
-            <div><small>Ghi chú đề nghị</small>{{ r.note }}</div>
+    <ng-container *ngIf="r">
+      <div class="mr-dlg-head ts-head">
+        <div>
+          <h3>
+            Tổng hợp nhanh phiếu xuất
+            <span class="ts-code">#{{ r.code }}</span>
+            <span class="ts-status" [ngClass]="r.status">{{
+              statusLabel[r.status]
+            }}</span>
+          </h3>
+          <div class="mr-muted">
+            Nguồn: <b>{{ sourceLabel[r.source] }}</b> · Đơn vị lĩnh:
+            <b>{{ r.unit }}</b> · Ghi chú: {{ r.note }}
           </div>
         </div>
-
-        <div class="mr-card">
-          <div class="ts-card-head">
-            <span>TỔNG HỢP TIẾN ĐỘ XUẤT KHO</span>
-            <b class="ts-blue">{{ percent }}% hoàn thành</b>
-          </div>
-          <div class="ts-stats">
-            <div>
-              <small>SL yêu cầu</small><b>{{ required | number }}</b
-              ><span>{{ r.items.length }} mã theo phiếu</span>
-            </div>
-            <div class="blue">
-              <small>Đã xuất (ĐN)</small><b>{{ exported | number }}</b
-              ><span>{{ doneCodes }} / {{ r.items.length }} mã đã xuất</span>
-            </div>
-            <div class="amber">
-              <small>Còn thiếu</small><b>{{ required - exported | number }}</b
-              ><span>{{ shortCodes }} mã chưa đủ</span>
-            </div>
-            <div class="orange">
-              <small>Số phiên thực hiện</small
-              ><b>{{ r.sessions.length }} phiên</b>
-            </div>
-          </div>
-          <div class="ts-progress-text">
-            <span
-              >Tiến độ theo đề nghị: <b>{{ exported | number }}</b> /
-              {{ required | number }}</span
-            >
-            <span
-              >Tổng thực xuất (gồm phát sinh):
-              <b>{{ actualTotal | number }}</b></span
-            >
-          </div>
-          <div class="ts-bar"><span [style.width.%]="percent"></span></div>
-        </div>
+        <span class="spacer"></span>
+        <button type="button" class="mr-btn" (click)="exportExcel()">
+          <mat-icon>download</mat-icon>Xuất Excel{{
+            session ? " phiên " + session.code : ""
+          }}
+        </button>
+        <button type="button" class="mr-btn" (click)="print()">
+          <mat-icon>print</mat-icon>In phiếu
+        </button>
+        <button type="button" class="mr-icon-btn plain" (click)="close()">
+          <mat-icon>close</mat-icon>
+        </button>
       </div>
 
-      <div class="mr-card ts-sec ts-hist-sec">
-        <div class="ts-sec-head">
-          <mat-icon>history</mat-icon>
-          <b>Lịch sử các lần xuất của phiếu #{{ r.code }}</b>
-          <span class="mr-chip">{{ r.sessions.length }} phiên</span>
-        </div>
-        <div class="mr-empty" *ngIf="!r.sessions.length">
-          Chưa có lần xuất nào.
-        </div>
-        <div class="mr-table-wrap" *ngIf="r.sessions.length">
-          <table class="mr-table ts-hist">
-            <thead>
-              <tr>
-                <th>Mã phiên xuất</th>
-                <th>Thời gian xuất</th>
-                <th>Người thực hiện</th>
-                <th>Chế độ</th>
-                <th class="num">Số mã đã xuất</th>
-                <th class="num">Số lượng xuất</th>
-                <th>Trạng thái phiên</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                *ngFor="let s of r.sessions.slice().reverse()"
-                [class.on]="s === session"
+      <div class="mr-dlg-body ts-body">
+        <div class="ts-top">
+          <div class="mr-card">
+            <div class="ts-card-head">
+              <span>THÔNG TIN CHUNG</span>
+              <span
+                >Ngày YC: <b>{{ r.requestDate }}</b></span
               >
-                <td class="ts-blue">
-                  <b>{{ s.code }}</b>
-                </td>
-                <td>{{ s.at }}</td>
-                <td>{{ s.by }}</td>
-                <td>
-                  <span class="ts-mode">{{ sessionModes(s) }}</span>
-                </td>
-                <td class="num">{{ sessionCodes(s) }} mã</td>
-                <td class="num">
-                  <b>{{ sessionQty(s) | number }}</b>
-                </td>
-                <td>
-                  <span
-                    class="ts-state"
-                    [ngClass]="s.closing ? 'full' : 'saved'"
-                    >{{ s.closing ? "Đóng phiếu" : "Đã lưu" }}</span
-                  >
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    class="mr-btn sm"
-                    (click)="toggleSession(s)"
-                  >
-                    {{
-                      s === session
-                        ? "Xem tổng hợp phiếu"
-                        : "Xem thông tin phiên"
-                    }}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+            </div>
+            <div class="ts-route">
+              <div>
+                <small>Kho xuất (From)</small>
+                <b>{{ r.fromArea }}</b>
+              </div>
+              <mat-icon>arrow_forward</mat-icon>
+              <div>
+                <small>Kho nhận (To)</small>
+                <b>{{ r.toArea }}</b>
+              </div>
+            </div>
+            <div class="ts-kv">
+              <div><small>Đơn vị lĩnh</small>{{ r.unit }}</div>
+              <div>
+                <small>Người phê duyệt</small>{{ r.approver || "—" }}
+                <div class="mr-muted">{{ r.approvedAt }}</div>
+              </div>
+              <div><small>Ghi chú đề nghị</small>{{ r.note }}</div>
+            </div>
+          </div>
+
+          <div class="mr-card">
+            <div class="ts-card-head">
+              <span>TỔNG HỢP TIẾN ĐỘ SCAN</span>
+              <b class="ts-blue">{{ percent }}% đã scan</b>
+            </div>
+            <div class="ts-stats">
+              <div>
+                <small>SL yêu cầu</small><b>{{ required | number }}</b
+                ><span>{{ r.items.length }} mã theo phiếu</span>
+              </div>
+              <div class="blue">
+                <small>Đã scan (ĐN)</small><b>{{ exported | number }}</b
+                ><span>{{ doneCodes }} / {{ r.items.length }} mã đã scan</span>
+              </div>
+              <div class="amber">
+                <small>Còn thiếu</small><b>{{ required - exported | number }}</b
+                ><span>{{ shortCodes }} mã chưa đủ</span>
+              </div>
+              <div class="orange">
+                <small>Số phiên thực hiện</small
+                ><b>{{ r.sessions.length }} phiên</b>
+              </div>
+            </div>
+            <div class="ts-progress-text">
+              <span
+                >Tiến độ theo đề nghị: <b>{{ exported | number }}</b> /
+                {{ required | number }}</span
+              >
+              <span
+                >Tổng đã scan (gồm phát sinh):
+                <b>{{ actualTotal | number }}</b></span
+              >
+            </div>
+            <div class="ts-bar"><span [style.width.%]="percent"></span></div>
+          </div>
         </div>
-      </div>
-      <div class="mr-card ts-sec ts-items">
-        <div class="ts-sec-head">
-          <mat-icon>inventory_2</mat-icon>
-          <b *ngIf="!session">Tổng hợp số lượng theo từng mã vật tư</b>
-          <b *ngIf="session">Tổng hợp số lượng theo phiên {{ session.code }}</b>
-          <span class="mr-chip"
-            >{{ hasFilter ? filteredItems.length + " / " : ""
-            }}{{ r.items.length }} mã vật tư</span
-          >
-          <button
-            *ngIf="hasFilter"
-            type="button"
-            class="mr-btn sm"
-            (click)="clearFilters()"
-          >
-            Xóa lọc
-          </button>
-          <span class="spacer"></span>
-          <span class="ts-legend">
-            <i class="full"></i>Đủ SL: <b>{{ counts.full }}</b>
-            <i class="partial"></i>Xuất 1 phần: <b>{{ counts.partial }}</b>
-            <i class="none"></i>Chưa xuất: <b>{{ counts.none }}</b>
-            <i class="extra"></i>Phát sinh: <b>{{ counts.extra }}</b>
-          </span>
+
+        <div class="mr-card ts-sec ts-hist-sec">
+          <div class="ts-sec-head">
+            <mat-icon>history</mat-icon>
+            <b>Lịch sử các phiên của phiếu #{{ r.code }}</b>
+            <span class="mr-chip">{{ r.sessions.length }} phiên</span>
+          </div>
+          <div class="mr-empty" *ngIf="!r.sessions.length">
+            Chưa có phiên nào.
+          </div>
+          <div class="mr-table-wrap" *ngIf="r.sessions.length">
+            <table class="mr-table ts-hist">
+              <thead>
+                <tr>
+                  <th>Mã phiên xuất</th>
+                  <th>Thời gian tạo</th>
+                  <th>Người thực hiện</th>
+                  <th>Chế độ</th>
+                  <th class="num">Số mã đã scan</th>
+                  <th class="num">SL đã scan</th>
+                  <th>Trạng thái phiên</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  *ngFor="let s of r.sessions.slice().reverse()"
+                  [class.on]="s === session"
+                >
+                  <td class="ts-blue">
+                    <b>{{ s.code }}</b>
+                  </td>
+                  <td>{{ s.at }}</td>
+                  <td>{{ s.by }}</td>
+                  <td>
+                    <span class="ts-mode">{{ sessionModes(s) }}</span>
+                  </td>
+                  <td class="num">{{ sessionCodes(s) }} mã</td>
+                  <td class="num">
+                    <b>{{ sessionQty(s) | number }}</b>
+                  </td>
+                  <td>
+                    <span
+                      class="ts-state"
+                      [ngClass]="s.closing ? 'full' : 'saved'"
+                      >{{ s.closing ? "Đóng phiếu" : "Đã lưu scan" }}</span
+                    >
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="mr-btn sm"
+                      (click)="toggleSession(s)"
+                    >
+                      {{
+                        s === session
+                          ? "Xem tổng hợp phiếu"
+                          : "Xem thông tin phiên"
+                      }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div class="mr-table-wrap ts-scroll">
-          <table class="mr-table">
-            <thead>
-              <tr>
-                <th>STT</th>
-                <th>
-                  Mã SAP
-                  <input
-                    class="mr-input"
-                    [(ngModel)]="filters.code"
-                    placeholder="Mã SAP..."
-                    autocomplete="off"
-                  />
-                </th>
-                <th>
-                  Tên vật tư
-                  <input
-                    class="mr-input"
-                    [(ngModel)]="filters.name"
-                    placeholder="Tên vật tư..."
-                    autocomplete="off"
-                  />
-                </th>
-                <th>
-                  Part Number
-                  <input
-                    class="mr-input"
-                    [(ngModel)]="filters.partNumber"
-                    placeholder="Part number..."
-                    autocomplete="off"
-                  />
-                </th>
-                <th *ngIf="session">Phương thức</th>
-                <th>
-                  Đơn vị tính
-                  <input
-                    class="mr-input"
-                    [(ngModel)]="filters.uom"
-                    placeholder="ĐVT..."
-                    autocomplete="off"
-                  />
-                </th>
-                <th class="num">SL yêu cầu</th>
-                <ng-container *ngIf="!session">
-                  <th class="num">Đã thực xuất</th>
-                  <th class="num">Còn lại</th>
-                  <th class="num">Tồn kho {{ r.fromWhs }}</th>
-                </ng-container>
-                <ng-container *ngIf="session">
-                  <th class="num">Phiên này</th>
-                  <th class="num">Các phiên trước</th>
-                  <th class="num">Còn lại</th>
-                  <th>Diễn giải</th>
-                </ng-container>
-                <th>
-                  Trạng thái
-                  <select class="mr-select" [(ngModel)]="filters.state">
-                    <option value="">Tất cả</option>
-                    <option *ngFor="let o of stateOptions" [value]="o[0]">
-                      {{ o[1] }}
-                    </option>
-                  </select>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngIf="!filteredItems.length">
-                <td [attr.colspan]="session ? 12 : 10" class="mr-empty">
-                  Không có mã vật tư phù hợp bộ lọc.
-                </td>
-              </tr>
-              <tr *ngFor="let i of filteredItems; let n = index">
-                <td>{{ n + 1 }}</td>
-                <td class="ts-mono">{{ i.code }}</td>
-                <td>{{ i.name }}</td>
-                <td class="ts-mono">{{ i.partNumber }}</td>
-                <td *ngIf="session">{{ sessionMethod(i) }}</td>
-                <td>{{ i.uom }}</td>
-                <td class="num">{{ i.requiredQty | number }}</td>
-                <ng-container *ngIf="!session">
-                  <td class="num ts-blue">{{ done(i) | number }}</td>
-                  <td class="num" [class.ts-orange]="remain(i) > 0">
-                    {{ remain(i) | number }}
+        <div class="mr-card ts-sec ts-items">
+          <div class="ts-sec-head">
+            <mat-icon>inventory_2</mat-icon>
+            <b *ngIf="!session">Tổng hợp số lượng theo từng mã vật tư</b>
+            <b *ngIf="session"
+              >Tổng hợp số lượng theo phiên {{ session.code }}</b
+            >
+            <span class="mr-chip"
+              >{{ hasFilter ? filteredItems.length + " / " : ""
+              }}{{ r.items.length }} mã vật tư</span
+            >
+            <button
+              *ngIf="hasFilter"
+              type="button"
+              class="mr-btn sm"
+              (click)="clearFilters()"
+            >
+              Xóa lọc
+            </button>
+            <span class="spacer"></span>
+            <span class="ts-legend">
+              <i class="full"></i>Đủ SL: <b>{{ counts.full }}</b>
+              <i class="partial"></i>Scan 1 phần: <b>{{ counts.partial }}</b>
+              <i class="none"></i>Chưa scan: <b>{{ counts.none }}</b>
+              <i class="extra"></i>Phát sinh: <b>{{ counts.extra }}</b>
+            </span>
+          </div>
+          <div class="mr-table-wrap ts-scroll">
+            <table class="mr-table">
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>
+                    Mã SAP
+                    <input
+                      class="mr-input"
+                      [(ngModel)]="filters.code"
+                      placeholder="Mã SAP..."
+                      autocomplete="off"
+                    />
+                  </th>
+                  <th>
+                    Tên vật tư
+                    <input
+                      class="mr-input"
+                      [(ngModel)]="filters.name"
+                      placeholder="Tên vật tư..."
+                      autocomplete="off"
+                    />
+                  </th>
+                  <th>
+                    Part Number
+                    <input
+                      class="mr-input"
+                      [(ngModel)]="filters.partNumber"
+                      placeholder="Part number..."
+                      autocomplete="off"
+                    />
+                  </th>
+                  <th *ngIf="session">Phương thức</th>
+                  <th>
+                    Đơn vị tính
+                    <input
+                      class="mr-input"
+                      [(ngModel)]="filters.uom"
+                      placeholder="ĐVT..."
+                      autocomplete="off"
+                    />
+                  </th>
+                  <th class="num">SL yêu cầu</th>
+                  <ng-container *ngIf="!session">
+                    <th class="num">Đã scan</th>
+                    <th class="num">Còn lại</th>
+                    <th class="num">Tồn kho {{ r.fromWhs }}</th>
+                  </ng-container>
+                  <ng-container *ngIf="session">
+                    <th class="num">Phiên này</th>
+                    <th class="num">Các phiên trước</th>
+                    <th class="num">Còn lại</th>
+                    <th>Diễn giải</th>
+                  </ng-container>
+                  <th>
+                    Trạng thái
+                    <select class="mr-select" [(ngModel)]="filters.state">
+                      <option value="">Tất cả</option>
+                      <option *ngFor="let o of stateOptions" [value]="o[0]">
+                        {{ o[1] }}
+                      </option>
+                    </select>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngIf="!filteredItems.length">
+                  <td [attr.colspan]="session ? 12 : 10" class="mr-empty">
+                    Không có mã vật tư phù hợp bộ lọc.
                   </td>
-                  <td class="num" [class.ts-red]="i.stockIssue === 0">
-                    {{ i.stockIssue === null ? "—" : (i.stockIssue | number) }}
+                </tr>
+                <tr *ngFor="let i of filteredItems; let n = index">
+                  <td>{{ n + 1 }}</td>
+                  <td>{{ i.code }}</td>
+                  <td>{{ i.name }}</td>
+                  <td>
+                    {{ i.partNumber }}
                   </td>
-                </ng-container>
-                <ng-container *ngIf="session">
-                  <td class="num ts-blue">{{ inSession(i) | number }}</td>
-                  <td class="num ts-orange">{{ before(i) | number }}</td>
-                  <td class="num">{{ remain(i) | number }}</td>
-                  <td>{{ sessionDetail(i) }}</td>
-                </ng-container>
-                <td>
-                  <span class="ts-state" [ngClass]="state(i)">{{
-                    stateLabel[state(i)]
-                  }}</span>
-                </td>
-              </tr>
-            </tbody>
-            <tfoot>
-              <tr>
-                <td [attr.colspan]="session ? 6 : 5" class="num">
-                  <b>Tổng hợp ({{ r.items.length }} mã vật tư):</b>
-                </td>
-                <td class="num">
-                  <b>{{ required | number }}</b>
-                </td>
-                <ng-container *ngIf="!session">
-                  <td class="num ts-blue">
-                    <b>{{ totals.done | number }}</b>
+                  <td *ngIf="session">
+                    {{ sessionMethod(i) }}
                   </td>
-                  <td class="num ts-orange">
-                    <b>{{ totals.remain | number }}</b>
+                  <td>{{ i.uom }}</td>
+                  <td class="num">
+                    {{ i.requiredQty | number }}
                   </td>
-                  <td colspan="2" class="num">
-                    Tổng thực xuất: <b>{{ actualTotal | number }}</b>
+                  <ng-container *ngIf="!session">
+                    <td class="num ts-blue">
+                      {{ done(i) | number }}
+                    </td>
+                    <td class="num" [class.ts-orange]="remain(i) > 0">
+                      {{ remain(i) | number }}
+                    </td>
+                    <td class="num" [class.ts-red]="i.stockIssue === 0">
+                      {{
+                        i.stockIssue === null ? "—" : (i.stockIssue | number)
+                      }}
+                    </td>
+                  </ng-container>
+                  <ng-container *ngIf="session">
+                    <td class="num ts-blue">
+                      {{ inSession(i) | number }}
+                    </td>
+                    <td class="num ts-orange">
+                      {{ before(i) | number }}
+                    </td>
+                    <td class="num">
+                      {{ remain(i) | number }}
+                    </td>
+                    <td>
+                      {{ sessionDetail(i) }}
+                    </td>
+                  </ng-container>
+                  <td>
+                    <span class="ts-state" [ngClass]="state(i)">{{
+                      stateLabel[state(i)]
+                    }}</span>
                   </td>
-                </ng-container>
-                <ng-container *ngIf="session">
-                  <td class="num ts-blue">
-                    <b>{{ totals.inSession | number }}</b>
-                  </td>
-                  <td class="num ts-orange">
-                    <b>{{ totals.before | number }}</b>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td [attr.colspan]="session ? 6 : 5" class="num">
+                    <b>Tổng hợp ({{ r.items.length }} mã vật tư):</b>
                   </td>
                   <td class="num">
-                    <b>{{ totals.remain | number }}</b>
+                    <b>{{ required | number }}</b>
                   </td>
-                  <td colspan="2" class="num">
-                    Thực xuất phiên: <b>{{ sessionQty(session) | number }}</b>
-                  </td>
-                </ng-container>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        <div class="ts-extra" *ngIf="session?.extras?.length">
-          Phát sinh trong phiên:
-          <span class="mr-chip" *ngFor="let e of session?.extras"
-            >{{ e.code }} · {{ e.name }} · {{ e.qty | number }}</span
-          >
+                  <ng-container *ngIf="!session">
+                    <td class="num ts-blue">
+                      <b>{{ totals.done | number }}</b>
+                    </td>
+                    <td class="num ts-orange">
+                      <b>{{ totals.remain | number }}</b>
+                    </td>
+                    <td colspan="2" class="num">
+                      Tổng đã scan: <b>{{ actualTotal | number }}</b>
+                    </td>
+                  </ng-container>
+                  <ng-container *ngIf="session">
+                    <td class="num ts-blue">
+                      <b>{{ totals.inSession | number }}</b>
+                    </td>
+                    <td class="num ts-orange">
+                      <b>{{ totals.before | number }}</b>
+                    </td>
+                    <td class="num">
+                      <b>{{ totals.remain | number }}</b>
+                    </td>
+                    <td colspan="2" class="num">
+                      Đã scan phiên: <b>{{ sessionQty(session) | number }}</b>
+                    </td>
+                  </ng-container>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div class="ts-extra" *ngIf="session?.extras?.length">
+            Phát sinh trong phiên:
+            <span class="mr-chip" *ngFor="let e of session?.extras"
+              >{{ e.code }} · {{ e.name }} · {{ e.qty | number }}</span
+            >
+          </div>
         </div>
       </div>
-    </div>
-  </ng-container>
+    </ng-container>
 
-  <div class="mr-dlg-foot">
-    <span class="mr-muted ts-foot-note"
-      ><mat-icon>info</mat-icon>Màn hình tổng hợp nhanh (chỉ xem)</span
-    >
-    <span class="spacer"></span>
-    <button type="button" class="mr-btn" (click)="close()">Đóng</button>
+    <div class="mr-dlg-foot">
+      <span class="mr-muted ts-foot-note"
+        ><mat-icon>info</mat-icon>SL đã scan gồm cả thùng chưa Xác nhận xuất
+        (chỉ xem)</span
+      >
+      <span class="spacer"></span>
+      <button type="button" class="mr-btn" (click)="close()">Đóng</button>
+    </div>
   </div>
-</div>
+</ng-template>

@@ -1,0 +1,87 @@
+<button
+  type="button"
+  class="ab-btn"
+  title="Đề nghị cần phê duyệt"
+  aria-label="Đề nghị cần phê duyệt"
+  [attr.aria-expanded]="isOpen"
+  (click)="toggle()"
+>
+  <mat-icon>notifications</mat-icon>
+  <span class="ab-badge" *ngIf="rows.length">{{ badge }}</span>
+</button>
+
+<ng-container *ngIf="isOpen">
+  <div class="ab-bg" (click)="close()"></div>
+  <div class="ab-panel" role="dialog" aria-label="Đề nghị cần phê duyệt">
+    <div class="ab-head">
+      <b>Cần phê duyệt</b>
+      <span class="ab-count">{{ rows.length }}</span>
+      <span class="ab-loading" *ngIf="loading">Đang cập nhật...</span>
+      <button
+        type="button"
+        class="ab-close"
+        aria-label="Đóng"
+        (click)="close()"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <div class="ab-warn" *ngIf="failed">
+      Không tải được danh sách cần duyệt.
+    </div>
+    <div class="ab-warn" *ngIf="sapFailed && !failed">
+      Không tải được phiếu SAP, đang chỉ hiện phiếu Tem-in / Planning.
+    </div>
+
+    <div class="ab-list">
+      <button
+        type="button"
+        class="ab-item"
+        *ngFor="let r of shown"
+        [disabled]="!!opening"
+        (click)="open(r)"
+      >
+        <span class="ab-row">
+          <b>{{ r.code }}</b>
+          <span
+            class="ab-src"
+            [class.sap]="r.source === 'SAP'"
+            [class.planning]="r.source === 'PLANNING'"
+            >{{
+              r.source === "SAP"
+                ? "SAP"
+                : r.source === "PLANNING"
+                  ? "Planning"
+                  : "Tem-in"
+            }}</span
+          >
+          <span class="ab-date">{{
+            opening === r ? "Đang mở..." : "YC " + (r.requiredDate || "—")
+          }}</span>
+        </span>
+        <span class="ab-route"
+          >{{ scenarios.warehouseLabel(r.fromWarehouse) || "—" }} →
+          {{ scenarios.warehouseLabel(r.toWarehouse) || "—" }}</span
+        >
+        <span class="ab-sub"
+          >{{ r.requesterName || "—" }}{{ r.unit ? " · " + r.unit : "" }}</span
+        >
+      </button>
+      <div class="ab-empty" *ngIf="!rows.length && !failed">
+        {{ loading ? "Đang tải..." : "Không có đề nghị nào cần bạn duyệt" }}
+      </div>
+    </div>
+
+    <div class="ab-foot">
+      <span
+        >{{
+          rows.length > shown.length
+            ? "Hiện " + shown.length + " / " + rows.length + " phiếu. "
+            : ""
+        }}Phiếu SAP: {{ sapDays }} ngày gần nhất</span
+      >
+      <button type="button" (click)="viewAll()">Xem tất cả</button>
+    </div>
+  </div>
+</ng-container>

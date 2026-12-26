@@ -48,6 +48,12 @@ export interface ResolvedApprover {
   groups: { group: SignGroup; users: AppUser[] }[];
 }
 
+/** Người duyệt của 1 đề nghị + kho / vai trò mà kịch bản áp dụng */
+export interface ResolvedRequestApprover extends ResolvedApprover {
+  warehouseCode: string;
+  role: WarehouseRole;
+}
+
 export const ROLE_LABEL: Record<WarehouseRole, string> = {
   receive: "Kho nhận",
   issue: "Kho xuất",

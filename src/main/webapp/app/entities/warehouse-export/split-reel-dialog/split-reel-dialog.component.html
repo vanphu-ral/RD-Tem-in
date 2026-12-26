@@ -140,7 +140,7 @@
           <div class="sr-ncc" *ngIf="printTemplate === 'vendor'">
             <div class="sr-ncc-qr">
               <qrcode
-                [qrdata]="newReelId"
+                [qrdata]="previewLabel.qrCode"
                 [width]="140"
                 [margin]="0"
                 [errorCorrectionLevel]="'M'"
