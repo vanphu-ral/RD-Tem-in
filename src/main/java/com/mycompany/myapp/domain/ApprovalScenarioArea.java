@@ -9,7 +9,7 @@ import javax.persistence.*;
 import javax.validation.constraints.*;
 
 /**
- * Kho ap dung kich ban, moi kho chi thuoc mot kich ban
+ * Kho ap dung kich ban. Mot kho co the thuoc nhieu kich ban; trong mot kich ban khong trung (area_id, apply_as)
  */
 @Entity
 @Table(name = "approval_scenario_area")
