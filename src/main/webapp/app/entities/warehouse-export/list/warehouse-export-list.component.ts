@@ -678,7 +678,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
    */
   rowKey(row: ExportRequestListRow): string {
     return row.requisitionId != null
-      ? `${row.code} · ${row.source === "SAP" ? "SAP" : row.source === "PLANNING" ? "Planning" : "Tem-in"}`
+      ? `${row.code} · ${row.source === "SAP" ? "SAP" : row.source === "PLANNING" ? "Planning" : "WMS"}`
       : row.code;
   }
 
@@ -1202,12 +1202,12 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** Kho được phân quyền → tải danh sách. Chưa gán kho: chỉ admin xem được (mọi kho) */
+  /** Kho được phân quyền → tải danh sách. ROLE_ADMIN_TEM: thấy phiếu mọi kho, dù có gán kho hay không */
   private applyWarehouses(codes: string[]): void {
+    const isAdmin = this.accountService.hasAnyAuthority(Authority.ADMIN_TEM);
     this.listLoading = false;
-    this.myWarehouses = codes;
-    this.noWarehouse =
-      !codes.length && !this.accountService.hasAnyAuthority(Authority.ADMIN);
+    this.myWarehouses = isAdmin ? [] : codes;
+    this.noWarehouse = !isAdmin && !codes.length;
     this.loadPage();
   }
 

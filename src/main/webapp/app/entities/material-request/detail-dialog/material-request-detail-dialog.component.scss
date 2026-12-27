@@ -92,6 +92,49 @@
   background: #f1f5f9;
 }
 
+// Bề rộng cột cố định để lọc không làm bảng co giãn; Tên vật tư lấy phần còn lại
+.dd-items .mr-table {
+  table-layout: fixed;
+  min-width: 1100px;
+
+  td {
+    overflow-wrap: anywhere;
+  }
+
+  th:nth-child(1) {
+    width: 56px;
+  }
+
+  th:nth-child(2) {
+    width: 150px;
+  }
+
+  th:nth-child(4) {
+    width: 100px;
+  }
+
+  th:nth-child(5) {
+    width: 130px;
+  }
+
+  th:nth-child(6) {
+    width: 22%;
+  }
+
+  th:nth-child(7) {
+    width: 150px;
+  }
+
+  th:nth-child(8) {
+    width: 140px;
+  }
+}
+
+// Dòng part thứ 2 trở đi không có ô nào đứng trước → tự kẻ viền trái
+.mr-table td.dd-part {
+  border-left: 1px solid $border;
+}
+
 .dd-amber {
   color: #d97706;
   font-weight: 600;

@@ -588,7 +588,7 @@
               >
                 <option value="">Tất cả</option>
                 <option value="SAP">ERP / SAP</option>
-                <option value="WMS">Tem-in</option>
+                <option value="WMS">WMS</option>
               </select>
             </div>
           </th>
@@ -599,7 +599,7 @@
               [class.planning]="row.source === 'PLANNING'"
               >{{
                 row.source === "TEMIN"
-                  ? "Tem-in"
+                  ? "WMS"
                   : row.source === "PLANNING"
                     ? "Planning"
                     : "ERP / SAP"
@@ -883,7 +883,7 @@
                   ? "ERP / SAP"
                   : row.source === "PLANNING"
                     ? "Planning"
-                    : "Tem-in"
+                    : "WMS"
               }}</span
             >
             <span class="m-st" [ngClass]="statusClass(row.status)">{{

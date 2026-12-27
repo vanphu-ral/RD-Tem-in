@@ -12,12 +12,12 @@ export const TRANSFER_STATUS_LABEL: Record<TransferStatus, string> = {
   done: "Hoàn thành",
 };
 
-/** Nguồn tạo phiếu: ERP/SAP, Tem-in (tạo trên WMS) hoặc Planning gửi sang */
+/** Nguồn tạo phiếu: ERP/SAP, WMS (tạo trên Tem-in) hoặc Planning gửi sang */
 export type TransferSource = "ERP" | "WMS" | "PLANNING";
 
 export const TRANSFER_SOURCE_LABEL: Record<TransferSource, string> = {
   ERP: "ERP / SAP",
-  WMS: "Tem-in",
+  WMS: "WMS",
   PLANNING: "Planning",
 };
 

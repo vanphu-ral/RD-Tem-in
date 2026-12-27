@@ -29,7 +29,7 @@
               ? "ERP / SAP"
               : r.source === "PLANNING"
                 ? "Planning"
-                : "Tem-in"
+                : "WMS"
           }}</span
         >
         <span class="m-st dm-st" [ngClass]="r.status">{{
@@ -66,7 +66,7 @@
         <span class="dm-no">{{ i + 1 }}</span>
         <div class="dm-main">
           <div class="dm-code">
-            <b>{{ it.code }}</b> {{ it.partNumber }}
+            <b>{{ it.code }}</b> {{ partsOf(it).join(", ") }}
           </div>
           <div>{{ it.name }}</div>
         </div>
@@ -77,7 +77,7 @@
             [class.out]="it.stockIssue === 0"
             >{{
               it.stockIssue == null
-                ? stockText
+                ? stockOf(partsOf(it)[0], r.fromWarehouse)
                 : "Tồn " + (it.stockIssue | number)
             }}</span
           >
@@ -160,7 +160,7 @@
             ? "ERP / SAP"
             : r.source === "PLANNING"
               ? "Planning"
-              : "Tem-in"
+              : "WMS"
         }}</span
       >
       <span class="mr-status" [ngClass]="r.status">{{
@@ -262,45 +262,82 @@
             <thead>
               <tr>
                 <th>STT</th>
-                <th>Mã vật tư</th>
-                <th>Tên vật tư</th>
-                <th>Part number</th>
-                <th>ĐVT</th>
+                <th>
+                  Mã vật tư<input
+                    class="mr-input"
+                    [(ngModel)]="filters.code"
+                    placeholder="Tìm mã..."
+                  />
+                </th>
+                <th>
+                  Tên vật tư<input
+                    class="mr-input"
+                    [(ngModel)]="filters.name"
+                    placeholder="Tìm tên..."
+                  />
+                </th>
+                <th>
+                  ĐVT<input
+                    class="mr-input"
+                    [(ngModel)]="filters.unit"
+                    placeholder="ĐVT..."
+                  />
+                </th>
                 <th class="num">SL yêu cầu</th>
-                <th class="num">Tồn kho xuất</th>
+                <th>
+                  Part number<input
+                    class="mr-input"
+                    [(ngModel)]="filters.part"
+                    placeholder="Tìm part..."
+                  />
+                </th>
+                <th class="num">
+                  Tồn kho xuất
+                  <select class="mr-select" [(ngModel)]="filters.stock">
+                    <option value="">Tất cả</option>
+                    <option value="enough">Đủ tồn</option>
+                    <option value="short">Thiếu tồn</option>
+                  </select>
+                </th>
                 <th class="num">Tồn kho nhận</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let it of r.items; let i = index">
-                <td class="dd-stt">{{ i + 1 }}</td>
-                <td>
-                  <b>{{ it.code }}</b>
-                </td>
-                <td>{{ it.name }}</td>
-                <td class="mr-muted">
-                  {{ it.partNumber }}
-                </td>
-                <td>{{ it.unit }}</td>
-                <td class="num">
-                  <b>{{ it.qty | number }}</b>
-                </td>
-                <td
-                  class="num"
-                  [class.dd-amber]="
-                    it.stockIssue != null && it.qty > it.stockIssue
+              <ng-container *ngFor="let it of filteredItems; let i = index">
+                <!-- 1 vật tư nhiều part: mỗi part 1 dòng tồn; mã, tên, SL gộp chung -->
+                <tr
+                  *ngFor="
+                    let p of partsOf(it);
+                    let first = first;
+                    let n = count
                   "
                 >
-                  {{
-                    it.stockIssue == null ? stockText : (it.stockIssue | number)
-                  }}
-                </td>
-                <td class="num">
-                  {{
-                    it.stockReceive == null
-                      ? stockText
-                      : (it.stockReceive | number)
-                  }}
+                  <ng-container *ngIf="first">
+                    <td class="dd-stt" [attr.rowspan]="n">{{ i + 1 }}</td>
+                    <td [attr.rowspan]="n">
+                      <b>{{ it.code }}</b>
+                    </td>
+                    <td [attr.rowspan]="n">{{ it.name }}</td>
+                    <td [attr.rowspan]="n">{{ it.unit }}</td>
+                    <td class="num" [attr.rowspan]="n">
+                      <b>{{ it.qty | number }}</b>
+                    </td>
+                  </ng-container>
+                  <td class="mr-muted dd-part">{{ p }}</td>
+                  <td
+                    class="num"
+                    [class.dd-amber]="
+                      it.stockIssue != null && it.qty > it.stockIssue
+                    "
+                  >
+                    {{ stockOf(p, r.fromWarehouse) }}
+                  </td>
+                  <td class="num">{{ stockOf(p, r.toWarehouse) }}</td>
+                </tr>
+              </ng-container>
+              <tr *ngIf="!filteredItems.length">
+                <td colspan="8" class="mr-empty">
+                  Không có vật tư khớp bộ lọc.
                 </td>
               </tr>
             </tbody>

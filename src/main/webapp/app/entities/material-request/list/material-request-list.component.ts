@@ -8,7 +8,10 @@ import { Subscription } from "rxjs";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import { ApprovalScenarioService } from "app/entities/approval-scenario/approval-scenario.service";
 import { MaterialRequestApprovalService } from "../material-request-approval.service";
-import { MaterialRequestService } from "../material-request.service";
+import {
+  MaterialRequestService,
+  splitParts,
+} from "../material-request.service";
 import {
   MaterialRequest,
   MaterialRequestStatus,
@@ -372,11 +375,7 @@ export class MaterialRequestListComponent implements OnInit, OnDestroy {
     this.withItems(r, (full) => {
       // Tồn kho xưởng = tồn tại kho xuất (POST /api/inventory/stock-by-parts); lỗi → in để trống
       const parts = [
-        ...new Set(
-          full.items
-            .map((i) => i.partNumber.trim())
-            .filter((p) => p && !p.includes(",")),
-        ),
+        ...new Set(full.items.flatMap((i) => splitParts(i.partNumber))),
       ];
       if (!parts.length || !full.fromWarehouse) {
         this.printRequest(full, null);
@@ -396,16 +395,19 @@ export class MaterialRequestListComponent implements OnInit, OnDestroy {
     full: MaterialRequest,
     stock: PartWarehouseStock[] | null,
   ): void {
-    const stockOf = (part: string): number | null => {
-      const p = part.trim();
-      if (!stock || !p || p.includes(",")) {
+    // Vật tư nhiều part → tổng tồn các part
+    const stockOf = (partNumber: string): number | null => {
+      const parts = splitParts(partNumber);
+      if (!stock || !parts.length) {
         return null;
       }
-      return (
-        stock.find(
-          (x) => x.partNumber === p && x.warehouseCode === full.fromWarehouse,
-        )?.quantity ?? 0
-      );
+      return stock
+        .filter(
+          (x) =>
+            parts.includes(x.partNumber) &&
+            x.warehouseCode === full.fromWarehouse,
+        )
+        .reduce((sum, x) => sum + x.quantity, 0);
     };
     const resolved = this.scenarios.resolveRequest(
       full.fromWarehouse,

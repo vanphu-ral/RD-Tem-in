@@ -69,7 +69,7 @@
             ? "ERP / SAP"
             : r.source === "PLANNING"
               ? "Planning"
-              : "Tem-in"
+              : "WMS"
         }}</span
       >
       <span class="m-st" [ngClass]="r.status">{{ statusLabel[r.status] }}</span>
@@ -249,7 +249,7 @@
           >Nguồn
           <select [(ngModel)]="f.source">
             <option value="">Tất cả</option>
-            <option value="WMS">Tem-in</option>
+            <option value="WMS">WMS</option>
             <option value="SAP">ERP / SAP</option>
             <option value="PLANNING">Planning</option>
           </select>
@@ -329,7 +329,7 @@
               Nguồn
               <select class="mr-select" [(ngModel)]="filters.source">
                 <option value="">Tất cả</option>
-                <option value="WMS">Tem-in</option>
+                <option value="WMS">WMS</option>
                 <option value="SAP">ERP / SAP</option>
                 <option value="PLANNING">Planning</option>
               </select>
@@ -413,7 +413,7 @@
                     ? "ERP / SAP"
                     : r.source === "PLANNING"
                       ? "Planning"
-                      : "Tem-in"
+                      : "WMS"
                 }}</span
               >
             </td>

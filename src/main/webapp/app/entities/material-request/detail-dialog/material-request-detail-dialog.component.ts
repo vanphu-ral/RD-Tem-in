@@ -1,5 +1,5 @@
 import { Component, Inject, OnInit } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { CommonModule, formatNumber } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import {
   MAT_DIALOG_DATA,
@@ -12,9 +12,13 @@ import { NotificationService } from "app/entities/list-material/services/notific
 import { ApprovalScenarioService } from "app/entities/approval-scenario/approval-scenario.service";
 import { ResolvedRequestApprover } from "app/entities/approval-scenario/approval-scenario.models";
 import { MrConfirmService } from "../shared/mr-confirm-dialog.component";
-import { MaterialRequestService } from "../material-request.service";
+import {
+  MaterialRequestService,
+  splitParts,
+} from "../material-request.service";
 import {
   MaterialRequest,
+  MaterialRequestItem,
   STATUS_LABEL,
   ScenarioChoice,
 } from "../material-request.models";
@@ -41,11 +45,14 @@ export class MaterialRequestDetailDialogComponent implements OnInit {
   /** Kịch bản đang chọn; mặc định = kịch bản đầu tiên tài khoản duyệt được */
   choice: ScenarioChoice | null;
   busy = false;
-  /** Hiện ở ô tồn kho chưa có số */
-  stockText = "Đang tra...";
+  /** Ô tìm ở header bảng vật tư; stock: "enough" = đủ, "short" = tồn kho xuất < SL yêu cầu */
+  filters = { code: "", name: "", unit: "", part: "", stock: "" };
   readonly statusLabel = STATUS_LABEL;
   readonly isMobile = window.innerWidth <= 768;
   approveView: boolean;
+  private stockState: "loading" | "done" | "error" = "loading";
+  /** Tồn theo "part|kho" */
+  private stock = new Map<string, number>();
   /** Chỉ xem: kịch bản của phiếu */
   private viewApprover: ResolvedRequestApprover | null = null;
   private me = "";
@@ -101,6 +108,43 @@ export class MaterialRequestDetailDialogComponent implements OnInit {
 
   get blockedReason(): string {
     return this.choice?.blockedReason ?? "";
+  }
+
+  /** Vật tư sau khi lọc ở header */
+  get filteredItems(): MaterialRequestItem[] {
+    const f = this.filters;
+    const has = (v: string, q: string): boolean =>
+      v.toLowerCase().includes(q.trim().toLowerCase());
+    return this.r.items.filter(
+      (i) =>
+        has(i.code, f.code) &&
+        has(i.name, f.name) &&
+        has(i.unit, f.unit) &&
+        has(i.partNumber, f.part) &&
+        (!f.stock ||
+          (i.stockIssue != null &&
+            i.qty > i.stockIssue === (f.stock === "short"))),
+    );
+  }
+
+  /** Các part của dòng — dòng chưa có part vẫn trả 1 phần tử rỗng để hiện 1 dòng */
+  partsOf(i: MaterialRequestItem): string[] {
+    const parts = splitParts(i.partNumber);
+    return parts.length ? parts : [""];
+  }
+
+  /** Số tồn của 1 part tại 1 kho; không có tồn → 0 */
+  stockOf(part: string, warehouse: string): string {
+    if (!part) {
+      return "Chưa có part";
+    }
+    if (!warehouse) {
+      return "Chưa có kho";
+    }
+    if (this.stockState !== "done") {
+      return this.stockState === "error" ? "Lỗi tra tồn" : "Đang tra...";
+    }
+    return formatNumber(this.stock.get(`${part}|${warehouse}`) ?? 0, "vi");
   }
 
   /** Số mã có tồn kho xuất thấp hơn SL yêu cầu */
@@ -162,33 +206,37 @@ export class MaterialRequestDetailDialogComponent implements OnInit {
     });
   }
 
-  /** Tồn tại kho xuất / kho nhận theo part; dòng không có đúng 1 part → chưa tra được */
+  /**
+   * Tồn tại kho xuất / kho nhận theo part. 1 vật tư nhiều part (phiếu Planning / SAP) → tra từng
+   * part, tồn của vật tư = tổng các part. Không có tồn → 0.
+   */
   private loadStock(): void {
-    const partOf = (i: { partNumber: string }): string =>
-      i.partNumber.includes(",") ? "" : i.partNumber.trim();
     const { fromWarehouse: from, toWarehouse: to } = this.r;
-    const parts = [...new Set(this.r.items.map(partOf).filter(Boolean))];
+    const parts = [...new Set(this.r.items.flatMap((i) => this.partsOf(i)))];
     const whs = [...new Set([from, to].filter(Boolean))];
-    if (!parts.length || !whs.length) {
-      this.stockText = "Chưa tra được";
+    if (!parts.filter(Boolean).length || !whs.length) {
       return;
     }
-    this.service.getStock(parts, whs).subscribe({
+    this.service.getStock(parts.filter(Boolean), whs).subscribe({
       next: (stock) => {
-        const qty = (part: string, wh: string): number | null =>
-          part && wh
-            ? (stock.find(
-                (s) => s.partNumber === part && s.warehouseCode === wh,
-              )?.quantity ?? 0)
+        for (const s of stock) {
+          this.stock.set(`${s.partNumber}|${s.warehouseCode}`, s.quantity);
+        }
+        const total = (i: MaterialRequestItem, wh: string): number | null =>
+          i.partNumber.trim() && wh
+            ? this.partsOf(i).reduce(
+                (sum, p) => sum + (this.stock.get(`${p}|${wh}`) ?? 0),
+                0,
+              )
             : null;
         this.r.items = this.r.items.map((i) => ({
           ...i,
-          stockIssue: qty(partOf(i), from),
-          stockReceive: qty(partOf(i), to),
+          stockIssue: total(i, from),
+          stockReceive: total(i, to),
         }));
-        this.stockText = "Chưa tra được";
+        this.stockState = "done";
       },
-      error: () => (this.stockText = "Chưa tra được"),
+      error: () => (this.stockState = "error"),
     });
   }
 }

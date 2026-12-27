@@ -600,7 +600,7 @@ export class WarehouseExportDialogComponent
     key: string;
     requestCode: string;
     requisitionId?: number;
-    /** Nhãn nguồn (SAP / Tem-in) */
+    /** Nhãn nguồn (SAP / WMS) */
     source: string;
     item: ExportRequestItem;
   }[] {
@@ -1713,7 +1713,7 @@ export class WarehouseExportDialogComponent
     return r.source === "SAP"
       ? "SAP"
       : r.source === "TEMIN"
-        ? "Tem-in"
+        ? "WMS"
         : r.source === "PLANNING"
           ? "Planning"
           : "";
