@@ -41,7 +41,7 @@ public class ApprovalScenarioFullResource {
     /**
      * {@code POST  /approval-scenarios/full} : tao kich ban kem kho va buoc ky.
      *
-     * @return {@code 201} kem cay kich ban da luu; {@code 400} du lieu sai; {@code 409} kho da thuoc kich ban khac.
+     * @return {@code 201} kem cay kich ban da luu; {@code 400} du lieu sai.
      */
     @PostMapping("/full")
     public ResponseEntity<ApprovalScenarioFullDTO> createFull(
@@ -79,8 +79,7 @@ public class ApprovalScenarioFullResource {
      * {@code PUT  /approval-scenarios/:id/full} : luu lai toan bo kich ban, kho va buoc ky.
      * Kho khong con trong request bi xoa; thu tu buoc ky lay theo thu tu trong mang steps.
      *
-     * @return {@code 200} kem cay kich ban da luu; {@code 400} du lieu sai; {@code 404} khong co kich ban;
-     * {@code 409} kho da thuoc kich ban khac.
+     * @return {@code 200} kem cay kich ban da luu; {@code 400} du lieu sai; {@code 404} khong co kich ban.
      */
     @PutMapping("/{id}/full")
     public ResponseEntity<ApprovalScenarioFullDTO> updateFull(

@@ -9,7 +9,9 @@ import javax.validation.constraints.*;
 /**
  * A DTO for the {@link com.mycompany.myapp.domain.ApprovalScenarioArea} entity.
  */
-@Schema(description = "Kho ap dung kich ban, moi kho chi thuoc mot kich ban")
+@Schema(
+    description = "Kho ap dung kich ban. Mot kho co the thuoc nhieu kich ban; trong mot kich ban khong trung (areaId, applyAs)"
+)
 @SuppressWarnings("common-java:DuplicatedBlocks")
 public class ApprovalScenarioAreaDTO implements Serializable {
 
