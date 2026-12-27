@@ -8,8 +8,8 @@ export interface SapTokenProfile {
   /** Tài khoản SAP — claim "sapUser" ("" nếu chưa gán) */
   sapUser: string;
   /**
-   * Các mã kho user được quản lý — claim "whsCode" ([] nếu chưa gán). Claim có thể là
-   * mảng JSON, chuỗi "[03, IQC]" hoặc chuỗi 1 kho "03".
+   * Các mã kho user được quản lý — claim "whsCode" ([] nếu chưa gán). Claim là chuỗi các
+   * mã cách nhau dấu phẩy "03,IQC"; vẫn nhận dạng cũ: mảng JSON, chuỗi "[03, IQC]".
    */
   whsCodes: string[];
 }
@@ -47,16 +47,16 @@ export class SsoUserService {
   }
 }
 
-/** Claim dạng mảng / chuỗi "[03, IQC]" / "03, IQC" / "03" → danh sách mã đã trim, không trùng */
+/** Claim dạng chuỗi "03,IQC" / "[03, IQC]" / mảng (kể cả ["03,IQC"]) → danh sách mã đã trim, không trùng */
 function claimList(claim: unknown): string[] {
-  const items = Array.isArray(claim)
-    ? claim
-    : typeof claim === "string"
-      ? claim.replace(/^\s*\[|\]\s*$/g, "").split(",")
-      : [];
-  const codes = items
-    .map((v) =>
-      typeof v === "string" || typeof v === "number" ? String(v) : "",
+  const values: unknown[] = Array.isArray(claim) ? claim : [claim];
+  const codes = values
+    .flatMap((v) =>
+      typeof v === "string" || typeof v === "number"
+        ? String(v)
+            .replace(/^\s*\[|\]\s*$/g, "")
+            .split(",")
+        : [],
     )
     .map((v) =>
       v
