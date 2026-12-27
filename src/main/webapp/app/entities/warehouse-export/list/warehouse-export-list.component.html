@@ -304,7 +304,12 @@
               (change)="toggleAllPage($event.checked)"
             ></mat-checkbox>
           </th>
-          <td mat-cell *matCellDef="let row" class="col-select">
+          <td
+            mat-cell
+            *matCellDef="let row"
+            class="col-select"
+            (click)="$event.stopPropagation()"
+          >
             <mat-checkbox
               *ngIf="!isDone(row)"
               color="primary"
@@ -349,7 +354,9 @@
               />
             </div>
           </th>
-          <td mat-cell *matCellDef="let row">{{ row.proposer }}</td>
+          <td mat-cell *matCellDef="let row">
+            <div jhiClampTip="Người đề nghị">{{ row.proposer }}</div>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="receivingUnit">
@@ -368,7 +375,9 @@
               />
             </div>
           </th>
-          <td mat-cell *matCellDef="let row">{{ row.receivingUnit }}</td>
+          <td mat-cell *matCellDef="let row">
+            <div jhiClampTip="Đơn vị lĩnh">{{ row.receivingUnit }}</div>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="issuingUnit">
@@ -387,7 +396,9 @@
               />
             </div>
           </th>
-          <td mat-cell *matCellDef="let row">{{ row.issuingUnit }}</td>
+          <td mat-cell *matCellDef="let row">
+            <div jhiClampTip="Đơn vị xuất">{{ row.issuingUnit }}</div>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="createdDate">
@@ -442,7 +453,9 @@
               />
             </div>
           </th>
-          <td mat-cell *matCellDef="let row">{{ row.approver || "—" }}</td>
+          <td mat-cell *matCellDef="let row">
+            <div jhiClampTip="Người phê duyệt">{{ row.approver || "—" }}</div>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="status">
@@ -486,7 +499,9 @@
               />
             </div>
           </th>
-          <td mat-cell *matCellDef="let row">{{ row.warehouse }}</td>
+          <td mat-cell *matCellDef="let row">
+            <div jhiClampTip="Đơn vị nhận">{{ row.warehouse }}</div>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="description">
@@ -505,7 +520,9 @@
               />
             </div>
           </th>
-          <td mat-cell *matCellDef="let row">{{ row.description }}</td>
+          <td mat-cell *matCellDef="let row">
+            <div jhiClampTip="Mô tả yêu cầu">{{ row.description }}</div>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="progress">
@@ -605,7 +622,7 @@
               </button>
             </div>
           </th>
-          <td mat-cell *matCellDef="let row">
+          <td mat-cell *matCellDef="let row" (click)="$event.stopPropagation()">
             <button
               *ngIf="!isDone(row)"
               type="button"
@@ -648,7 +665,9 @@
         <tr
           mat-row
           *matRowDef="let row; columns: displayedColumns"
+          class="click"
           [class.selected]="isSelected(row)"
+          (click)="onRowClick(row)"
         ></tr>
       </table>
 
@@ -742,7 +761,9 @@
               />
             </div>
           </th>
-          <td mat-cell *matCellDef="let row">{{ row.note }}</td>
+          <td mat-cell *matCellDef="let row">
+            <div jhiClampTip="Ghi chú">{{ row.note }}</div>
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="createdBy">
@@ -811,7 +832,7 @@
               </button>
             </div>
           </th>
-          <td mat-cell *matCellDef="let row">
+          <td mat-cell *matCellDef="let row" (click)="$event.stopPropagation()">
             <button
               type="button"
               class="wel-view"
@@ -828,7 +849,12 @@
           class="wel-filter-head"
           *matHeaderRowDef="sessionColumns; sticky: true"
         ></tr>
-        <tr mat-row *matRowDef="let row; columns: sessionColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: sessionColumns"
+          class="click"
+          (click)="onSessionClick(row)"
+        ></tr>
       </table>
 
       <!-- Mobile: phiếu yêu cầu dạng card -->

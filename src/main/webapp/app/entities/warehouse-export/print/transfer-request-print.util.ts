@@ -78,19 +78,8 @@ const num = (v: number | null): string =>
 const CSS = `
 @page {
   size: A4 landscape;
-  margin: 12mm 14mm 16mm;
-  /* Số trang do trình duyệt đánh (phiếu dài tự sang trang) */
-  @bottom-right {
-    content: "Page " counter(page) " of " counter(pages);
-    width: 35mm;
-    border-top: 0.25mm solid #000;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 9pt;
-    font-style: italic;
-    text-align: right;
-    vertical-align: top;
-    padding-top: 1mm;
-  }
+  /* Lề 0 → trình duyệt không còn chỗ in ngày giờ / tiêu đề / địa chỉ web ở viền giấy */
+  margin: 0;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -101,8 +90,12 @@ body {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
-/* Nội dung cách lề thêm một chút */
-.page { padding: 2mm 4mm; }
+/* Lề giấy nằm trong nội dung; clone = lặp lại lề ở mọi trang khi phiếu dài */
+.page {
+  padding: 10mm 14mm;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 .title {
   margin: 0;
   padding-bottom: 2mm;

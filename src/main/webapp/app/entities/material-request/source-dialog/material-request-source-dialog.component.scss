@@ -1,5 +1,9 @@
 @import "../mr-ui";
 
+:host {
+  height: 100%;
+}
+
 .sd-head {
   padding: 16px 20px;
   border-bottom: 1px solid $border;
@@ -144,8 +148,15 @@ tfoot td {
 }
 
 // Bảng cuộn trong khung → header (kèm ô lọc) luôn dính trên cùng
-.sd-box .mr-table-wrap {
-  max-height: max(260px, calc(100vh - 420px));
+.sd-box:not(.green) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 320px;
+
+  .mr-table-wrap {
+    min-height: 0;
+  }
 }
 
 .sd-box .mr-table thead th {
@@ -234,10 +245,6 @@ tfoot td {
 
   .sd-stt {
     display: none;
-  }
-
-  .sd-box .mr-table-wrap {
-    max-height: none;
   }
 
   .sd-expect,

@@ -1,5 +1,9 @@
 @import "../../material-request/mr-ui";
 
+:host {
+  height: 100%;
+}
+
 .se-name {
   margin-bottom: 8px;
 }

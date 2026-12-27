@@ -321,6 +321,38 @@ $muted: #64748b;
   }
 }
 
+/* PC full màn: nội dung gom giữa, thân cuộn, nút dính đáy */
+@media (min-width: 761px) {
+  :host {
+    display: block;
+    height: 100%;
+  }
+
+  .sr {
+    height: 100%;
+    box-sizing: border-box;
+
+    > * {
+      width: 100%;
+      max-width: 1400px;
+      margin-right: auto;
+      margin-left: auto;
+    }
+  }
+
+  .sr-body {
+    flex: 1;
+    align-content: start;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .sr-actions {
+    grid-template-columns: 160px 240px;
+    justify-content: end;
+  }
+}
+
 @media (max-width: 760px) {
   .sr-body {
     grid-template-columns: minmax(0, 1fr);

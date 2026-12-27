@@ -489,6 +489,53 @@ angular-cli removes postcss-rtl processed inline css, processed rules must be ad
   }
 }
 
+/* Dialog kín màn hình (dvh: không bị thanh địa chỉ mobile che nút) */
+.cdk-overlay-pane.m-full-dialog {
+  height: 100vh !important;
+  height: 100dvh !important;
+
+  .mat-mdc-dialog-container,
+  .mat-mdc-dialog-surface {
+    border-radius: 0 !important;
+  }
+}
+
+/* Ô chữ dài: cắt 2 dòng, hover hiện thẻ đủ nội dung (directive jhiClampTip) */
+.tip-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  &.one {
+    -webkit-line-clamp: 1;
+  }
+}
+
+.mat-mdc-tooltip.tip-card .mdc-tooltip__surface {
+  max-width: 420px;
+  max-height: 60vh;
+  padding: 12px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+  color: #111827;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+
+  /* Dòng đầu = tiêu đề thẻ */
+  &::first-line {
+    color: #2563eb;
+    font-weight: 700;
+  }
+}
+
 /* Autocomplete Trạm tiếp nhận (danh sách TBGH + popup mobile) */
 .station-panel.mat-mdc-autocomplete-panel {
   max-height: min(360px, 50vh);

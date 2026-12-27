@@ -22,6 +22,7 @@ import type { VendorNccLabelData } from "app/entities/generate-tem-in/receiving-
 import { RdLabelComponent } from "../rd-label/rd-label.component";
 import { SplitPrintLabel, rebuildRdQrCode } from "../rd-label/rd-label.model";
 import { formatSplitTimestamp } from "app/entities/info-tem-ncc/shared/box-split.util";
+import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
 
 /**
  * ReelID tem tách (đưa vào materialIdsToSplit của PanaCIM): yyyyMMddHHmmss + STT 4 chữ số
@@ -239,11 +240,12 @@ export function openSplitReelDialog(
     .open<SplitReelDialogComponent, SplitReelDialogData, SplitReelDialogResult>(
       SplitReelDialogComponent,
       {
-        width: "92vw",
-        maxWidth: "1280px",
+        // Mobile: popup trượt từ đáy (theo thiết kế); PC: full màn
+        ...(window.innerWidth <= 760
+          ? { width: "100vw", panelClass: "split-reel-dialog-panel" }
+          : FULL_DIALOG),
         autoFocus: false,
         disableClose: true,
-        panelClass: "split-reel-dialog-panel",
         data,
       },
     )

@@ -113,7 +113,7 @@ $muted: #6b7280;
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(260px, 25%) 1fr;
+  grid-template-columns: minmax(260px, 25%) minmax(0, 1fr);
   gap: 16px;
   padding: 16px 20px;
 }
@@ -406,6 +406,7 @@ $muted: #6b7280;
 
 .we-right {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr 1fr;
   gap: 16px;
   min-height: 0;
@@ -554,8 +555,13 @@ $muted: #6b7280;
 
   td {
     padding: 9px 12px;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid $border;
     vertical-align: middle;
+  }
+
+  th + th,
+  td + td {
+    border-left: 1px solid $border;
   }
 
   /* Mọi cột (kể cả số) căn trái cho dễ đọc */

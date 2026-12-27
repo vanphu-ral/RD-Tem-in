@@ -44,6 +44,7 @@ import {
   extractReelIdFromScan,
   normalizeLocationScan,
 } from "app/entities/list-material/services/scan-code.util";
+import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
 import { openChoiceDialog } from "app/entities/info-tem-ncc/shared/choice-dialog/choice-dialog.component";
 import {
   TRANSFER_SESSION_STATUS,
@@ -2393,8 +2394,7 @@ export class WarehouseExportDialogComponent
     this.dialog.open<PickSuggestionDialogComponent, PickSuggestionDialogData>(
       PickSuggestionDialogComponent,
       {
-        width: "960px",
-        maxWidth: "96vw",
+        ...FULL_DIALOG,
         autoFocus: false,
         data: {
           title: r.code,

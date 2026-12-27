@@ -57,19 +57,26 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let s of filteredScenarios">
+        <tr *ngFor="let s of filteredScenarios" class="click" (click)="edit(s)">
           <td>
-            <button type="button" class="mr-link" (click)="edit(s)">
+            <button type="button" class="mr-link">
               {{ s.name }}
             </button>
           </td>
           <td>
-            <span class="mr-chip" *ngFor="let w of warehouseLabels(s)">{{
-              w
-            }}</span>
-            <span class="mr-muted as-role">{{ roleOf(s) }}</span>
+            <div
+              jhiClampTip="Kho áp dụng"
+              [tipText]="warehouseLabels(s).join('\n')"
+            >
+              <span class="mr-chip" *ngFor="let w of warehouseLabels(s)">{{
+                w
+              }}</span>
+              <span class="mr-muted as-role">{{ roleOf(s) }}</span>
+            </div>
           </td>
-          <td>{{ groupNames(s) }}</td>
+          <td>
+            <div jhiClampTip="Nhóm ký duyệt">{{ groupNames(s) }}</div>
+          </td>
           <td class="mr-muted">{{ s.updatedBy }} · {{ s.updatedAt }}</td>
           <td>
             <span
@@ -80,7 +87,7 @@
               {{ s.active ? "Đang dùng" : "Ngừng dùng" }}
             </span>
           </td>
-          <td class="as-actions">
+          <td class="as-actions" (click)="$event.stopPropagation()">
             <button
               type="button"
               class="mr-icon-btn"
@@ -125,18 +132,18 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let r of lookupRows" [class.as-missing]="!r.scenario">
+        <tr
+          *ngFor="let r of lookupRows"
+          [class.as-missing]="!r.scenario"
+          [class.click]="r.scenario"
+          (click)="r.scenario && edit(r.scenario)"
+        >
           <td>
             <b>{{ r.warehouse }}</b>
           </td>
           <td>{{ r.scenario ? roleLabel[r.role] : "—" }}</td>
           <td>
-            <button
-              *ngIf="r.scenario"
-              type="button"
-              class="mr-link"
-              (click)="edit(r.scenario)"
-            >
+            <button *ngIf="r.scenario" type="button" class="mr-link">
               {{ r.scenario.name }}
             </button>
             <span *ngIf="!r.scenario" class="as-red">Chưa có kịch bản</span>
@@ -149,9 +156,9 @@
               <span class="as-order">{{ i + 1 }}</span>
               <b>{{ g.name }}</b
               >:
-              <span class="mr-muted">{{
-                g.users.join(", ") || "chưa chọn người"
-              }}</span>
+              <div class="mr-muted one" [jhiClampTip]="g.name">
+                {{ g.users.join(", ") || "chưa chọn người" }}
+              </div>
             </div>
             <span *ngIf="!r.scenario" class="mr-muted"
               >Đề nghị về kho này sẽ không gửi duyệt được</span

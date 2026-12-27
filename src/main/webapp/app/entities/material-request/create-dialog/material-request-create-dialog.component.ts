@@ -35,6 +35,8 @@ import {
   MaterialRequestSourceDialogComponent,
   MaterialRequestSourceDialogData,
 } from "../source-dialog/material-request-source-dialog.component";
+import { ClampTipDirective } from "app/shared/clamp-tip/clamp-tip.directive";
+import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
 import { MrConfirmService } from "app/entities/material-request/shared/mr-confirm-dialog.component";
 
 export interface MaterialRequestCreateDialogData {
@@ -63,7 +65,13 @@ const RD_QR_SAP_INDEX = 14;
 @Component({
   selector: "jhi-material-request-create-dialog",
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, MatIconModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatDialogModule,
+    MatIconModule,
+    ClampTipDirective,
+  ],
   templateUrl: "./material-request-create-dialog.component.html",
   styleUrls: ["./material-request-create-dialog.component.scss"],
 })
@@ -134,6 +142,7 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
       }));
       this.padRows();
       this.refreshStock();
+      this.loadGroups();
     } else {
       const today = new Date();
       // Mã đề nghị = id BE trả khi lưu
@@ -302,6 +311,16 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
     return this.rows.filter((r) => r.state === "loading").length;
   }
 
+  /** Có dòng mang thông số kỹ thuật / nhà cung cấp (chỉ BOM trả) → hiện thêm 2 cột đó */
+  get hasSpec(): boolean {
+    return this.rows.some((r) => !!r.info?.spec || !!r.info?.vendor);
+  }
+
+  /** Số cột thông tin vật tư (từ Tên đến Tồn kho nhận) */
+  get infoCols(): number {
+    return this.hasSpec ? 9 : 7;
+  }
+
   get totalQty(): number {
     return this.rows.reduce(
       (s, r) => s + (r.code.trim() && r.qty ? r.qty : 0),
@@ -433,8 +452,7 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
         MaterialRequestSourceDialogData,
         SourceLine[]
       >(MaterialRequestSourceDialogComponent, {
-        width: "1300px",
-        maxWidth: "96vw",
+        ...FULL_DIALOG,
         autoFocus: false,
         data: {
           kind,
@@ -643,6 +661,9 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
           name: l.name,
           partNumber: l.partNumber,
           unit: l.unit ?? "",
+          group: l.group,
+          spec: l.spec,
+          vendor: l.vendor,
           stockTotal: null,
           stockIssue: l.stockIssue,
           stockReceive: l.stockReceive,
@@ -652,6 +673,17 @@ export class MaterialRequestCreateDialogComponent implements OnInit {
     this.padRows();
     this.refreshStock();
     this.notify.success(`Đã thêm ${lines.length} mã vào đề nghị`);
+  }
+
+  /** Sửa đề nghị: dòng đã lưu không có nhóm vật tư → tra lại OITM */
+  private loadGroups(): void {
+    this.service
+      .lookup(this.rows.map((r) => r.code))
+      .subscribe((found) =>
+        this.rows.forEach(
+          (r) => r.info && (r.info.group = found[r.info.code]?.group),
+        ),
+      );
   }
 
   private firstEmptyRow(): number {

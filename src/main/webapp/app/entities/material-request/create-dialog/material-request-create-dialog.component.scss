@@ -1,14 +1,9 @@
 @import "../mr-ui";
 @import "../m-ui";
 
-/* Dialog gần full màn: khung cao 100% hộp dialog, bảng vật tư giãn lấp phần còn lại */
+/* Dialog full màn: khung cao 100% hộp dialog, bảng vật tư giãn lấp phần còn lại */
 :host {
   height: 100%;
-}
-
-.cd-dlg {
-  height: 100%;
-  max-height: none;
 }
 
 .cd-close {
@@ -35,8 +30,8 @@
   flex-direction: column;
 }
 
-.cd-span4 {
-  grid-column: 1 / -1;
+.cd-span3 {
+  grid-column: span 3;
 }
 
 .cd-approver {
@@ -87,6 +82,7 @@
 
 .cd-grid {
   width: 100%;
+  min-width: 1150px;
   border-collapse: collapse;
   table-layout: fixed;
 
@@ -100,6 +96,10 @@
     font-weight: 600;
     border: 1px solid $border;
     white-space: nowrap;
+
+    &.cd-w-num {
+      white-space: normal;
+    }
   }
 
   td {
@@ -140,24 +140,83 @@
   width: 44px;
 }
 
+/* Chia theo % để màn rộng không dồn hết vào cột Tên vật tư */
 .cd-w-code {
-  width: 180px;
+  width: 9%;
 }
 
 .cd-w-qty {
-  width: 130px;
+  width: 10%;
+}
+
+.cd-w-name {
+  width: 26%;
+}
+
+.cd-w-group {
+  width: 12%;
 }
 
 .cd-w-pn {
-  width: 200px;
+  width: 15%;
 }
 
 .cd-w-unit {
-  width: 70px;
+  width: 5%;
 }
 
 .cd-w-num {
-  width: 140px;
+  width: 7.5%;
+}
+
+/* Có dòng lấy từ BOM: thêm cột Thông số kỹ thuật + Nhà cung cấp */
+.cd-grid.spec {
+  min-width: 1700px;
+
+  .cd-w-code {
+    width: 7.5%;
+  }
+
+  .cd-w-qty {
+    width: 7%;
+  }
+
+  .cd-w-name {
+    width: 17%;
+  }
+
+  .cd-w-spec {
+    width: 19%;
+  }
+
+  .cd-w-vendor {
+    width: 9%;
+  }
+
+  .cd-w-group {
+    width: 8.5%;
+  }
+
+  .cd-w-pn {
+    width: 10.5%;
+  }
+
+  .cd-w-unit {
+    width: 4%;
+  }
+
+  .cd-w-num {
+    width: 5.8%;
+  }
+}
+
+.cd-name {
+  display: flex;
+  align-items: center;
+
+  .cd-tag {
+    flex: none;
+  }
 }
 
 .cd-w-x {
@@ -283,10 +342,6 @@ td.cd-edit {
 .cd-block {
   color: #b45309;
   font-size: 12px;
-}
-
-.cd-scenario {
-  width: 230px;
 }
 
 .cd-part {

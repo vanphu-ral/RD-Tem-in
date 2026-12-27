@@ -232,6 +232,11 @@ $muted: #6b7280;
     vertical-align: middle;
   }
 
+  th + th,
+  td + td {
+    border-left: 1px solid $border;
+  }
+
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
