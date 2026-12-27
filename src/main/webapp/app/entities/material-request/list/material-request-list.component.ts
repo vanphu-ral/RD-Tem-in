@@ -23,6 +23,8 @@ import {
   MaterialRequestDetailDialogComponent,
   MaterialRequestDetailDialogData,
 } from "../detail-dialog/material-request-detail-dialog.component";
+import { ClampTipDirective } from "app/shared/clamp-tip/clamp-tip.directive";
+import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
 import { MrConfirmService } from "app/entities/material-request/shared/mr-confirm-dialog.component";
 import {
   TransferPrintSigner,
@@ -57,7 +59,13 @@ const EMPTY_FILTERS = {
 @Component({
   selector: "jhi-material-request-list",
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, MatIconModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatDialogModule,
+    MatIconModule,
+    ClampTipDirective,
+  ],
   templateUrl: "./material-request-list.component.html",
   styleUrls: ["./material-request-list.component.scss"],
 })
@@ -523,14 +531,7 @@ export class MaterialRequestListComponent implements OnInit, OnDestroy {
         MaterialRequestCreateDialogData,
         boolean
       >(MaterialRequestCreateDialogComponent, {
-        ...(this.isMobile
-          ? {
-              width: "100vw",
-              maxWidth: "100vw",
-              height: "100vh",
-              panelClass: "m-full-dialog",
-            }
-          : { width: "98vw", maxWidth: "98vw", height: "96vh" }),
+        ...FULL_DIALOG,
         autoFocus: false,
         disableClose: true,
         data: { request },
@@ -545,14 +546,7 @@ export class MaterialRequestListComponent implements OnInit, OnDestroy {
       MaterialRequestDetailDialogData,
       boolean
     >(MaterialRequestDetailDialogComponent, {
-      ...(this.isMobile
-        ? {
-            width: "100vw",
-            maxWidth: "100vw",
-            height: "100vh",
-            panelClass: "m-full-dialog",
-          }
-        : { width: "1200px", maxWidth: "96vw" }),
+      ...FULL_DIALOG,
       autoFocus: false,
       data: {
         request: r,

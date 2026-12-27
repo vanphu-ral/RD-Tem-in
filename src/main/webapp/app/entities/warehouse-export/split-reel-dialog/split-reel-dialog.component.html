@@ -137,30 +137,13 @@
             <jhi-rd-label [label]="previewLabel"></jhi-rd-label>
           </div>
 
-          <div class="sr-ncc" *ngIf="printTemplate === 'vendor'">
-            <div class="sr-ncc-qr">
-              <qrcode
-                [qrdata]="previewLabel.qrCode"
-                [width]="140"
-                [margin]="0"
-                [errorCorrectionLevel]="'M'"
-              ></qrcode>
-            </div>
-            <div class="sr-ncc-info">
-              <div class="name">
-                {{ data.materialName || data.materialCode }}
-              </div>
-              <div>
-                <span class="key">Mã part:</span>{{ data.partNumber || "—" }}
-              </div>
-              <div>
-                <span class="key">Số lượng:</span
-                >{{ remainderQty | number }} PCS
-              </div>
-              <div><span class="key">Lô:</span>{{ data.lot || "—" }}</div>
-              <div><span class="key">NSX:</span>{{ data.mfgDate || "—" }}</div>
-              <div class="mono reel">{{ newReelId }}</div>
-            </div>
+          <div
+            #rdStage
+            class="sr-stage ncc"
+            *ngIf="printTemplate === 'vendor'"
+            [style.--scale]="previewScale"
+          >
+            <iframe title="Tem NCC" [srcdoc]="nccPreview"></iframe>
           </div>
 
           <p class="sr-preview-hint">
@@ -170,7 +153,7 @@
                 : "Tem được lưu hàng chờ, in sau ở khu máy in."
             }}
             <ng-container *ngIf="printTemplate === 'vendor'">
-              Khổ tem NCC chọn ở bước in.</ng-container
+              Mẫu 40x100, đổi khổ được ở bước in.</ng-container
             >
           </p>
         </ng-container>

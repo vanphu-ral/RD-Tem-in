@@ -36,6 +36,8 @@ import {
   WarehouseExportDialogData,
 } from "../warehouse-export-dialog.component";
 import { openChoiceDialog } from "app/entities/info-tem-ncc/shared/choice-dialog/choice-dialog.component";
+import { ClampTipDirective } from "app/shared/clamp-tip/clamp-tip.directive";
+import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
 import { NotViewOnlyDirective } from "app/shared/auth/not-view-only.directive";
 import { TRANSFER_STATUS_LABEL } from "../transfer/transfer.models";
 import { TransferService } from "../transfer/transfer.service";
@@ -190,6 +192,7 @@ export interface WarehouseExportListRouteData {
     MatIconModule,
     MatTooltipModule,
     NotViewOnlyDirective,
+    ClampTipDirective,
   ],
   templateUrl: "./warehouse-export-list.component.html",
   styleUrls: ["./warehouse-export-list.component.scss"],
@@ -736,14 +739,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
         TransferSummaryResult
       >(TransferSummaryDialogComponent, {
         data: row,
-        ...(this.isMobile
-          ? {
-              width: "100vw",
-              maxWidth: "100vw",
-              height: "100vh",
-              panelClass: "m-full-dialog",
-            }
-          : { width: "98vw", maxWidth: "98vw", height: "96vh" }),
+        ...FULL_DIALOG,
         autoFocus: false,
       })
       .afterClosed()
@@ -799,6 +795,24 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
   /** Icon xem ở 1 dòng: mở màn Xuất kho với yêu cầu đó */
   openRowDetail(row: ExportRequestListRow): void {
     this.openRequests([row]);
+  }
+
+  /** Bấm vào dòng = icon xem của dòng; phiếu đã hoàn thành → Tổng hợp nhanh. Đang bôi đen chữ thì bỏ qua */
+  onRowClick(row: ExportRequestListRow): void {
+    if (window.getSelection()?.toString()) {
+      return;
+    }
+    if (!this.isDone(row)) {
+      this.openRowDetail(row);
+    } else if (this.useCart) {
+      this.openSummary(row);
+    }
+  }
+
+  onSessionClick(row: TransferSessionRow): void {
+    if (!window.getSelection()?.toString()) {
+      this.openSessionDetail(row);
+    }
   }
 
   /** Nút Hoàn thành: chỉ phiếu Đang xuất (đủ SL cũng không tự hoàn thành) */

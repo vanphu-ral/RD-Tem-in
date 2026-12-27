@@ -76,6 +76,10 @@ public class MaterialRequisitionSessionDTO implements Serializable {
         private String reelId;
         private String sapCode;
         private Integer quantity;
+        private String partNumber;
+        private String lot;
+        private String manufacturingDate;
+        private String expirationDate;
         /** null = du lieu cu chua gan phieu. */
         private Long materialRequisitionId;
         /** Thung nam tren pallet da scan trong phien. */
@@ -111,6 +115,38 @@ public class MaterialRequisitionSessionDTO implements Serializable {
 
         public void setQuantity(Integer quantity) {
             this.quantity = quantity;
+        }
+
+        public String getPartNumber() {
+            return partNumber;
+        }
+
+        public void setPartNumber(String partNumber) {
+            this.partNumber = partNumber;
+        }
+
+        public String getLot() {
+            return lot;
+        }
+
+        public void setLot(String lot) {
+            this.lot = lot;
+        }
+
+        public String getManufacturingDate() {
+            return manufacturingDate;
+        }
+
+        public void setManufacturingDate(String manufacturingDate) {
+            this.manufacturingDate = manufacturingDate;
+        }
+
+        public String getExpirationDate() {
+            return expirationDate;
+        }
+
+        public void setExpirationDate(String expirationDate) {
+            this.expirationDate = expirationDate;
         }
 
         public Long getMaterialRequisitionId() {

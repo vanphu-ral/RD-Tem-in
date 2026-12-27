@@ -160,9 +160,11 @@
       <div class="field">
         <span class="key">Mã part:</span><span>{{ label.partNumber }}</span>
       </div>
+      <div class="field" *ngIf="label.showSnBox">
+        <span class="key">SN Box:</span><span>{{ label.reelId }}</span>
+      </div>
       <div class="field">
-        <span class="key">Số lượng:</span
-        ><span>{{ label.quantity }} PCS</span>
+        <span class="key">Số lượng:</span><span>{{ label.quantity }} PCS</span>
       </div>
       <div class="field">
         <span class="key">Khối lượng:</span
@@ -193,6 +195,9 @@
         <div class="field">
           <span class="key">Người vận hành:</span>
           <span>{{ label.operator }}</span>
+        </div>
+        <div class="field" *ngIf="label.showSnBox">
+          <span class="key">Số khuôn:</span> <span></span>
         </div>
       </div>
       <img [src]="shippingIconsSrc" alt="Handling icons" />

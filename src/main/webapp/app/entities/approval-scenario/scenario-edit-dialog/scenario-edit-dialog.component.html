@@ -12,7 +12,12 @@
     </button>
   </div>
 
-  <div class="mr-dlg-body">
+  <!-- Chỉ xem: khoá mọi ô nhập trong khung -->
+  <fieldset
+    class="mr-dlg-body"
+    [class.se-view]="!canEdit"
+    [disabled]="!canEdit"
+  >
     <div class="mr-field se-name">
       <label><span class="req">*</span> Tên kịch bản</label>
       <input
@@ -34,7 +39,12 @@
         <div class="se-bar">
           <b>Danh sách kho ({{ model.warehouses.length }})</b>
           <span class="spacer"></span>
-          <button type="button" class="mr-btn dash sm" (click)="addWarehouse()">
+          <button
+            type="button"
+            class="mr-btn dash sm"
+            *ngIf="canEdit"
+            (click)="addWarehouse()"
+          >
             <mat-icon>add</mat-icon> Thêm kho
           </button>
         </div>
@@ -94,6 +104,7 @@
                   type="button"
                   class="mr-icon-btn danger"
                   title="Xoá kho"
+                  *ngIf="canEdit"
                   (click)="$event.stopPropagation(); removeWarehouse(i)"
                 >
                   <mat-icon>delete</mat-icon>
@@ -101,7 +112,9 @@
               </td>
             </tr>
             <tr *ngIf="!model.warehouses.length">
-              <td colspan="4" class="mr-empty">Chưa có kho, bấm Thêm kho.</td>
+              <td colspan="4" class="mr-empty">
+                {{ canEdit ? "Chưa có kho, bấm Thêm kho." : "Chưa có kho." }}
+              </td>
             </tr>
           </tbody>
         </table>
@@ -119,7 +132,12 @@
             }}
           </b>
           <span class="spacer"></span>
-          <button type="button" class="mr-btn dash sm" (click)="addGroup()">
+          <button
+            type="button"
+            class="mr-btn dash sm"
+            *ngIf="canEdit"
+            (click)="addGroup()"
+          >
             <mat-icon>add</mat-icon> Thêm nhóm
           </button>
         </div>
@@ -132,7 +150,11 @@
               <th class="se-w-act"></th>
             </tr>
           </thead>
-          <tbody cdkDropList (cdkDropListDropped)="dropGroup($event)">
+          <tbody
+            cdkDropList
+            [cdkDropListDisabled]="!canEdit"
+            (cdkDropListDropped)="dropGroup($event)"
+          >
             <tr
               *ngFor="let g of w.groups; let gi = index"
               cdkDrag
@@ -142,7 +164,7 @@
                 <span
                   class="se-order"
                   cdkDragHandle
-                  title="Kéo để đổi thứ tự ô ký"
+                  [title]="canEdit ? 'Kéo để đổi thứ tự ô ký' : ''"
                 >
                   <mat-icon>drag_indicator</mat-icon><i>{{ gi + 1 }}</i>
                 </span>
@@ -265,7 +287,7 @@
                     type="button"
                     class="mr-icon-btn plain"
                     title="Bỏ người này"
-                    *ngIf="g.userCodes.length > 1"
+                    *ngIf="canEdit && g.userCodes.length > 1"
                     (click)="removeUser(g, j)"
                   >
                     <mat-icon>close</mat-icon>
@@ -274,7 +296,9 @@
                 <button
                   type="button"
                   class="mr-link se-add-user"
-                  *ngIf="g.groupId && g.userCodes.length < groupSize(g)"
+                  *ngIf="
+                    canEdit && g.groupId && g.userCodes.length < groupSize(g)
+                  "
                   (click)="addUser(g)"
                 >
                   + Thêm người
@@ -288,6 +312,7 @@
                   type="button"
                   class="mr-icon-btn danger"
                   title="Bỏ nhóm"
+                  *ngIf="canEdit"
                   (click)="removeGroup(gi)"
                 >
                   <mat-icon>delete</mat-icon>
@@ -296,7 +321,11 @@
             </tr>
             <tr *ngIf="!w.groups.length">
               <td colspan="4" class="mr-empty">
-                Chưa có nhóm ký. Bấm Thêm nhóm — mỗi nhóm là 1 ô ký trên bản in.
+                {{
+                  canEdit
+                    ? "Chưa có nhóm ký. Bấm Thêm nhóm — mỗi nhóm là 1 ô ký trên bản in."
+                    : "Chưa có nhóm ký."
+                }}
                 <div class="mr-err-text" *ngIf="errors[selected]?.groups">
                   {{ errors[selected]?.groups }}
                 </div>
@@ -306,11 +335,18 @@
         </table>
       </div>
     </div>
-  </div>
+  </fieldset>
 
   <div class="mr-dlg-foot">
-    <button type="button" class="mr-btn" (click)="close()">Hủy bỏ</button>
-    <button type="button" class="mr-btn primary" (click)="save()">
+    <button type="button" class="mr-btn" (click)="close()">
+      {{ canEdit ? "Hủy bỏ" : "Đóng" }}
+    </button>
+    <button
+      type="button"
+      class="mr-btn primary"
+      *ngIf="canEdit"
+      (click)="save()"
+    >
       <mat-icon>save</mat-icon> Lưu lại
     </button>
   </div>

@@ -28,6 +28,11 @@ export interface MaterialInfo {
   name: string;
   partNumber: string;
   unit: string;
+  /** Nhóm vật tư — OITM / BOM; chỉ để xem, không lưu */
+  group?: string;
+  /** Thông số kỹ thuật, nhà cung cấp — chỉ BOM có; chỉ để xem, không lưu */
+  spec?: string;
+  vendor?: string;
   /** Tổng tồn kho (mọi kho) — null: chưa có dữ liệu tồn */
   stockTotal: number | null;
   /** Tồn kho xuất */
@@ -83,6 +88,9 @@ export interface SourceLine {
   partOptions: string[];
   /** ĐVT — có khi lấy từ BOM QMS */
   unit?: string;
+  group?: string;
+  spec?: string;
+  vendor?: string;
   /** Định mức / 1 sản phẩm */
   norm: number;
   altCodes: string[];

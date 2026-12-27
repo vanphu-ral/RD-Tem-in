@@ -14,6 +14,10 @@ export interface QmsBomResponse {
     details: {
       item_code: string;
       item_name: string;
+      item_group?: string | null;
+      /** Thông số kỹ thuật */
+      technical_name?: string | null;
+      vendor?: string | null;
       part_number: string | null;
       alter_item: string | null;
       quantity: number;
@@ -121,6 +125,8 @@ export interface SapOitmRow {
   uPartNumber?: string | null;
   /** ĐVT (OITM.BuyUnitMsr) */
   buyUnitMsr?: string | null;
+  /** Nhóm vật tư (OITM.U_IGroupName) */
+  uIGroupName?: string | null;
 }
 
 /**

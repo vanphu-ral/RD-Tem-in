@@ -78,6 +78,7 @@ export class MaterialRequestService {
               name: (data.itemName ?? "").trim(),
               partNumber: (data.uPartNumber ?? "").trim(),
               unit: (data.buyUnitMsr ?? "").trim(),
+              group: (data.uIGroupName ?? "").trim(),
               stockTotal: null,
               stockIssue: null,
               stockReceive: null,
@@ -112,6 +113,10 @@ export class MaterialRequestService {
                 ? splitParts(d.part_number)[0]
                 : "",
             unit: d.unit ?? "",
+            group: d.item_group ?? "",
+            // BOM ngắt dòng bằng \r
+            spec: (d.technical_name ?? "").replace(/\r\n?/g, "\n").trim(),
+            vendor: d.vendor ?? "",
             norm: d.quantity,
             altCodes: d.alter_item
               ? d.alter_item.split(/[,;\s]+/).filter(Boolean)
@@ -154,6 +159,7 @@ export class MaterialRequestService {
                 partOptions: parts,
                 partNumber: parts.length === 1 ? parts[0] : "",
                 unit: info[i.itemCode]?.unit ?? "",
+                group: info[i.itemCode]?.group,
                 norm: i.baseQty,
                 altCodes: [],
                 needQty,

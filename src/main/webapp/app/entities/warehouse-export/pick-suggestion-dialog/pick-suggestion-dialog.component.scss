@@ -4,10 +4,15 @@ $border: #e5e7eb;
 $text: #111827;
 $muted: #6b7280;
 
+:host {
+  display: block;
+  height: 100%;
+}
+
 .ps {
   display: flex;
   flex-direction: column;
-  max-height: 88vh;
+  height: 100%;
   color: $text;
   font-size: 14px;
 }
@@ -141,6 +146,7 @@ $muted: #6b7280;
 }
 
 .ps-part {
+  flex-shrink: 0;
   border: 1px solid $border;
   border-radius: 10px;
   overflow: hidden;
@@ -261,7 +267,12 @@ $muted: #6b7280;
 
   td {
     padding: 6px 12px;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid $border;
+  }
+
+  th + th,
+  td + td {
+    border-left: 1px solid $border;
   }
 
   .num {

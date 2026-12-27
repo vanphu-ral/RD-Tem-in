@@ -305,7 +305,7 @@
 </div>
 
 <ng-template #desktop>
-  <div class="mr-dlg cd-dlg">
+  <div class="mr-dlg">
     <div class="mr-dlg-head blue">
       <h3>{{ title }}</h3>
       <span class="spacer"></span>
@@ -350,22 +350,8 @@
             />
           </div>
           <div class="mr-field">
-            <label>Người phê duyệt</label>
-            <div
-              class="cd-approver"
-              [class.none]="form.toWarehouse && !approver"
-            >
-              <ng-container *ngIf="approver; else noApprover">{{
-                approverNames()
-              }}</ng-container>
-              <ng-template #noApprover>
-                {{
-                  form.toWarehouse
-                    ? "Kho nhận / kho xuất chưa có kịch bản duyệt"
-                    : "Tự gán theo kho nhận / kho xuất"
-                }}
-              </ng-template>
-            </div>
+            <label>Ngày tạo</label>
+            <input class="mr-input" [value]="form.createdAt" readonly />
           </div>
           <div class="mr-field">
             <label>Đơn vị xuất – Từ kho <span class="req">*</span></label>
@@ -396,8 +382,36 @@
             </select>
           </div>
           <div class="mr-field">
-            <label>Ngày tạo</label>
-            <input class="mr-input" [value]="form.createdAt" readonly />
+            <label>Kịch bản duyệt</label>
+            <select class="mr-select" [(ngModel)]="form.scenarioId">
+              <option [ngValue]="null">-- Chọn kịch bản --</option>
+              <option
+                *ngFor="let o of scenarioOptions"
+                [ngValue]="o.s.id"
+                [disabled]="!o.match"
+              >
+                {{ o.s.name
+                }}{{ o.match ? "" : " (không áp dụng cho kho đã chọn)" }}
+              </option>
+            </select>
+          </div>
+          <div class="mr-field">
+            <label>Người phê duyệt</label>
+            <div
+              class="cd-approver"
+              [class.none]="form.toWarehouse && !approver"
+            >
+              <ng-container *ngIf="approver; else noApprover">{{
+                approverNames()
+              }}</ng-container>
+              <ng-template #noApprover>
+                {{
+                  form.toWarehouse
+                    ? "Kho nhận / kho xuất chưa có kịch bản duyệt"
+                    : "Tự gán theo kho nhận / kho xuất"
+                }}
+              </ng-template>
+            </div>
           </div>
           <div class="mr-field">
             <label>Ngày yêu cầu <span class="req">*</span></label>
@@ -408,7 +422,7 @@
               [(ngModel)]="form.requiredDate"
             />
           </div>
-          <div class="mr-field cd-span4">
+          <div class="mr-field cd-span3">
             <label>Mô tả yêu cầu</label>
             <input
               class="mr-input"
@@ -473,7 +487,7 @@
         </div>
 
         <div class="cd-grid-wrap">
-          <table class="cd-grid">
+          <table class="cd-grid" [class.spec]="hasSpec">
             <thead>
               <tr>
                 <th class="cd-w-idx"></th>
@@ -483,8 +497,11 @@
                 <th class="cd-w-qty">
                   SL yêu cầu <span class="cd-in">nhập</span>
                 </th>
-                <th>Tên vật tư</th>
                 <th class="cd-w-pn">Part number</th>
+                <th class="cd-w-name">Tên vật tư</th>
+                <th class="cd-w-spec" *ngIf="hasSpec">Thông số kỹ thuật</th>
+                <th class="cd-w-vendor" *ngIf="hasSpec">Nhà cung cấp</th>
+                <th class="cd-w-group">Nhóm vật tư</th>
                 <th class="cd-w-unit">ĐVT</th>
                 <th class="cd-w-num">Tổng SL tồn kho</th>
                 <th class="cd-w-num">Tồn kho xuất</th>
@@ -528,24 +545,17 @@
                   />
                 </td>
                 <ng-container [ngSwitch]="r.state">
-                  <td *ngSwitchCase="'loading'" colspan="6">
+                  <td *ngSwitchCase="'loading'" [attr.colspan]="infoCols">
                     <span class="cd-skel"></span>
                   </td>
-                  <td *ngSwitchCase="'notfound'" colspan="6" class="cd-red">
+                  <td
+                    *ngSwitchCase="'notfound'"
+                    [attr.colspan]="infoCols"
+                    class="cd-red"
+                  >
                     Không tìm thấy mã
                   </td>
                   <ng-container *ngSwitchCase="'ok'">
-                    <td class="cd-ro">
-                      {{ r.info?.name }}
-                      <span class="cd-tag" *ngIf="dupOf(i)"
-                        >Trùng dòng {{ dupOf(i) }}</span
-                      >
-                      <span
-                        class="cd-tag red"
-                        *ngIf="!dupOf(i) && submitted && rowError(i)"
-                        >{{ rowError(i) }}</span
-                      >
-                    </td>
                     <td class="cd-ro">
                       <select
                         *ngIf="
@@ -573,6 +583,40 @@
                         r.info?.partNumber
                       }}</ng-template>
                     </td>
+                    <td class="cd-ro">
+                      <div class="cd-name">
+                        <div class="one" jhiClampTip="Tên vật tư">
+                          {{ r.info?.name }}
+                        </div>
+                        <span class="cd-tag" *ngIf="dupOf(i)"
+                          >Trùng dòng {{ dupOf(i) }}</span
+                        >
+                        <span
+                          class="cd-tag red"
+                          *ngIf="!dupOf(i) && submitted && rowError(i)"
+                          >{{ rowError(i) }}</span
+                        >
+                      </div>
+                    </td>
+                    <td class="cd-ro" *ngIf="hasSpec">
+                      <div
+                        class="one"
+                        jhiClampTip="Thông số kỹ thuật"
+                        [tipText]="r.info?.spec ?? ''"
+                      >
+                        {{ r.info?.spec }}
+                      </div>
+                    </td>
+                    <td class="cd-ro" *ngIf="hasSpec">
+                      <div class="one" jhiClampTip="Nhà cung cấp">
+                        {{ r.info?.vendor }}
+                      </div>
+                    </td>
+                    <td class="cd-ro">
+                      <div class="one" jhiClampTip="Nhóm vật tư">
+                        {{ r.info?.group }}
+                      </div>
+                    </td>
                     <td class="cd-ro">{{ r.info?.unit }}</td>
                     <td class="cd-ro cd-num">
                       {{ r.info?.stockTotal | number }}
@@ -585,7 +629,7 @@
                     </td>
                   </ng-container>
                   <ng-container *ngSwitchDefault>
-                    <td class="cd-ro" colspan="6">
+                    <td class="cd-ro" [attr.colspan]="infoCols">
                       <span class="cd-red" *ngIf="submitted && rowError(i)">{{
                         rowError(i)
                       }}</span>
@@ -653,20 +697,6 @@
       <span class="cd-block" *ngIf="blockReason">{{ blockReason }}</span>
       <span class="spacer"></span>
       <button type="button" class="mr-btn" (click)="close()">Huỷ</button>
-      <select
-        class="mr-select cd-scenario"
-        [(ngModel)]="form.scenarioId"
-        title="Kịch bản duyệt"
-      >
-        <option [ngValue]="null">Kịch bản duyệt...</option>
-        <option
-          *ngFor="let o of scenarioOptions"
-          [ngValue]="o.s.id"
-          [disabled]="!o.match"
-        >
-          {{ o.s.name }}{{ o.match ? "" : " (không áp dụng cho kho đã chọn)" }}
-        </option>
-      </select>
       <button
         type="button"
         class="mr-btn"

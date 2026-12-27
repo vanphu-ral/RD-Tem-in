@@ -37,6 +37,8 @@ import { printVendorNccLabels } from "../vendor-ncc-label-print-doc.util";
 export interface VendorNccPrintDialogData {
   labels: VendorNccLabelData[];
   requestLabel?: string;
+  /** Khổ tem chọn sẵn khi mở — không truyền → khổ dùng lần trước */
+  paperSize?: VendorNccPaperSize;
 }
 
 /** 96dpi: 1mm ≈ 3.7795px — dùng để ước lượng khổ tem trên màn. */
@@ -93,7 +95,7 @@ export class VendorNccPrintDialogComponent
   ) {}
 
   ngOnInit(): void {
-    this.paperSize = loadVendorNccPaperSizePreference();
+    this.paperSize = this.data.paperSize ?? loadVendorNccPaperSizePreference();
     this.allLabels = [...(this.data.labels ?? [])];
     this.previewIndex = 0;
   }

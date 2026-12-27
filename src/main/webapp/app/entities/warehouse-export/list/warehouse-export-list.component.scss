@@ -143,7 +143,30 @@ $muted: #6b7280;
   td.mat-mdc-cell {
     font-size: 14px;
     color: $text;
-    border-right: 1px solid #f1f5f9;
+    border-right: 1px solid $border;
+    border-bottom-color: $border;
+  }
+
+  tr.click {
+    cursor: pointer;
+
+    &:hover td {
+      background: #f9fafb;
+    }
+  }
+
+  .mat-column-code {
+    width: 130px;
+    white-space: nowrap;
+  }
+
+  .mat-column-requestCodes {
+    width: 180px;
+  }
+
+  .mat-column-description,
+  .mat-column-note {
+    min-width: 160px;
   }
 
   th,
@@ -216,17 +239,38 @@ $muted: #6b7280;
   cursor: pointer;
 }
 
+/* Badge trạng thái phiếu: cùng kiểu .mr-status của Đề nghị lĩnh */
 .wel-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
   &.doing {
-    color: #2563eb;
+    background: #dbeafe;
+    color: #1d4ed8;
   }
 
   &.waiting {
-    color: #d97706;
+    background: #fef3c7;
+    color: #b45309;
   }
 
   &.done {
-    color: #16a34a;
+    background: #dcfce7;
+    color: #15803d;
   }
 }
 
@@ -1029,14 +1073,4 @@ $muted: #6b7280;
 
 .wel-m:has(.wel-mcart) {
   padding-bottom: 90px;
-}
-
-/* Các đợt xuất trên mobile: kín màn hình (dvh: không bị thanh địa chỉ che nút) */
-::ng-deep .m-full-dialog {
-  height: 100vh !important;
-  height: 100dvh !important;
-
-  .mat-mdc-dialog-surface {
-    border-radius: 0 !important;
-  }
 }

@@ -521,7 +521,18 @@
                             </tr>
                           </thead>
                           <tbody>
-                            <tr *ngIf="!boxesOf(i).length">
+                            <tr *ngIf="isPriorLoading(r)">
+                              <td colspan="10" class="pl-none">
+                                Đang tải thùng đã scan ở phiên khác…
+                              </td>
+                            </tr>
+                            <tr
+                              *ngIf="
+                                !isPriorLoading(r) &&
+                                !boxesOf(i).length &&
+                                !priorLinesOf(r, i).length
+                              "
+                            >
                               <td colspan="10" class="pl-none">
                                 Chưa scan thùng nào của vật tư này.
                               </td>
@@ -547,6 +558,34 @@
                               <td class="num">
                                 {{ b.inventoryQty ?? 0 | number }}
                               </td>
+                              <td class="num strong">
+                                {{ b.quantity | number }}
+                              </td>
+                            </tr>
+                            <tr
+                              *ngFor="
+                                let b of priorLinesOf(r, i);
+                                let idx = index;
+                                trackBy: trackPriorLine
+                              "
+                              class="pl-reel"
+                            >
+                              <td class="col-no">
+                                {{ boxesOf(i).length + idx + 1 }}
+                              </td>
+                              <td class="mono">
+                                {{ b.reelId || "Khai báo SL (không tem)" }}
+                                <span class="pl-sub"
+                                  >Đã scan ở phiên #{{ b.sessionId }}</span
+                                >
+                              </td>
+                              <td class="mono">{{ b.partNumber || "—" }}</td>
+                              <td>{{ b.lot || "—" }}</td>
+                              <td>{{ b.mfgDate || "—" }}</td>
+                              <td>{{ b.expirationDate || "—" }}</td>
+                              <td>—</td>
+                              <td>—</td>
+                              <td class="num">—</td>
                               <td class="num strong">
                                 {{ b.quantity | number }}
                               </td>
@@ -2031,9 +2070,21 @@
                   </ng-container>
 
                   <div class="mx-detail-caption">
-                    Thùng đã scan ({{ boxesOf(i).length }})
+                    Thùng đã scan ({{
+                      boxesOf(i).length + priorLinesOf(r, i).length
+                    }})
                   </div>
-                  <div class="mx-sub" *ngIf="!boxesOf(i).length">
+                  <div class="mx-sub" *ngIf="isPriorLoading(r)">
+                    Đang tải thùng đã scan ở phiên khác…
+                  </div>
+                  <div
+                    class="mx-sub"
+                    *ngIf="
+                      !isPriorLoading(r) &&
+                      !boxesOf(i).length &&
+                      !priorLinesOf(r, i).length
+                    "
+                  >
                     Chưa scan thùng nào của vật tư này.
                   </div>
                   <div
@@ -2058,6 +2109,30 @@
                       <span class="mx-sub" *ngIf="b.inventoryQty !== undefined"
                         >/ {{ b.inventoryQty | number }}</span
                       >
+                    </span>
+                  </div>
+                  <div
+                    class="mx-detail-row"
+                    *ngFor="
+                      let b of priorLinesOf(r, i);
+                      trackBy: trackPriorLine
+                    "
+                  >
+                    <span class="mx-detail-main">
+                      <span class="mx-mono" [title]="b.reelId">{{
+                        b.reelId || "Khai báo SL (không tem)"
+                      }}</span>
+                      <span class="mx-sub"
+                        >Phiên #{{ b.sessionId
+                        }}<ng-container *ngIf="b.lot">
+                          · Lô {{ b.lot }}</ng-container
+                        ><ng-container *ngIf="b.expirationDate">
+                          · HSD {{ b.expirationDate }}</ng-container
+                        ></span
+                      >
+                    </span>
+                    <span class="mx-detail-side">
+                      <strong>{{ b.quantity | number }}</strong>
                     </span>
                   </div>
                 </div>

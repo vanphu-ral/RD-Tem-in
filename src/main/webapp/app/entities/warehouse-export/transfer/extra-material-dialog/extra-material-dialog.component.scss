@@ -1,9 +1,24 @@
 @import "../../../material-request/mr-ui";
 
+:host {
+  height: 100%;
+}
+
+/* Full màn: ô nhập và nút gom giữa, không kéo dài hết chiều ngang */
 .em-body {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 12px;
+
+  > * {
+    width: 100%;
+    max-width: 720px;
+  }
+}
+
+.mr-dlg-foot {
+  justify-content: center;
 }
 
 .em-row {

@@ -1,9 +1,11 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule, Location } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { MatDialog, MatDialogModule } from "@angular/material/dialog";
 import { MatIconModule } from "@angular/material/icon";
+import { AccountService } from "app/core/auth/account.service";
+import { Authority } from "app/config/authority.constants";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import {
   ApprovalScenarioService,
@@ -18,6 +20,8 @@ import {
   ScenarioEditDialogComponent,
   ScenarioEditDialogData,
 } from "../scenario-edit-dialog/scenario-edit-dialog.component";
+import { ClampTipDirective } from "app/shared/clamp-tip/clamp-tip.directive";
+import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
 import { MrConfirmService } from "app/entities/material-request/shared/mr-confirm-dialog.component";
 
 interface WarehouseLookupRow {
@@ -30,7 +34,13 @@ interface WarehouseLookupRow {
 @Component({
   selector: "jhi-approval-scenario-list",
   standalone: true,
-  imports: [CommonModule, FormsModule, MatDialogModule, MatIconModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatDialogModule,
+    MatIconModule,
+    ClampTipDirective,
+  ],
   templateUrl: "./approval-scenario-list.component.html",
   styleUrls: ["./approval-scenario-list.component.scss"],
 })
@@ -39,6 +49,10 @@ export class ApprovalScenarioListComponent implements OnInit {
   search = "";
   scenarios: ApprovalScenario[] = [];
   readonly roleLabel = ROLE_LABEL;
+  /** Chỉ ROLE_ADMIN_TEM được thêm / sửa / xoá; tài khoản khác chỉ xem */
+  readonly canEdit = inject(AccountService).hasAnyAuthority(
+    Authority.ADMIN_TEM,
+  );
 
   constructor(
     private service: ApprovalScenarioService,
@@ -164,8 +178,7 @@ export class ApprovalScenarioListComponent implements OnInit {
       .open<ScenarioEditDialogComponent, ScenarioEditDialogData, boolean>(
         ScenarioEditDialogComponent,
         {
-          width: "1560px",
-          maxWidth: "98vw",
+          ...FULL_DIALOG,
           autoFocus: false,
           disableClose: true,
           data: { scenario },

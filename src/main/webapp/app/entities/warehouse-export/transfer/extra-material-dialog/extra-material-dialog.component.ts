@@ -10,6 +10,7 @@ import {
 import { MatIconModule } from "@angular/material/icon";
 import { Observable } from "rxjs";
 import { MaterialRequestApiService } from "app/entities/material-request/material-request-api.service";
+import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
 
 /** Vật tư phát sinh (ngoài đề nghị) thêm trong phiên xuất */
 export interface ExtraMaterial {
@@ -86,10 +87,13 @@ export function openExtraMaterialDialog(
   requestCodes: string[],
 ): Observable<ExtraMaterial | undefined> {
   return dialog
-    .open<
+    .open<ExtraMaterialDialogComponent, string[], ExtraMaterial>(
       ExtraMaterialDialogComponent,
-      string[],
-      ExtraMaterial
-    >(ExtraMaterialDialogComponent, { data: requestCodes, width: "520px", autoFocus: false })
+      {
+        ...FULL_DIALOG,
+        data: requestCodes,
+        autoFocus: false,
+      },
+    )
     .afterClosed();
 }

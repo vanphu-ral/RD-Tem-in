@@ -1,13 +1,19 @@
 @import "../mr-ui";
 @import "../m-ui";
 
-// Cột cố định theo % để ô lọc trong header không tràn sang nhau
+// Cột chứa mã / nhãn / số / nút: px vừa nội dung; cột chữ (người đề nghị, kho, người duyệt, mô tả) chia đều phần còn lại
 .ml-table {
   table-layout: fixed;
   min-width: 1200px;
 
+  // Tiêu đề có xuống 2 dòng thì các ô lọc vẫn thẳng 1 hàng
   th {
     white-space: normal;
+    vertical-align: bottom;
+
+    &:not(:has(input, select)) {
+      vertical-align: top;
+    }
   }
 
   td {
@@ -15,34 +21,37 @@
   }
 
   .c-code {
-    width: 9%;
+    width: 116px;
   }
   .c-src {
-    width: 6%;
-  }
-  .c-req {
-    width: 12%;
-  }
-  .c-wh {
-    width: 10%;
+    width: 112px;
   }
   .c-qty {
-    width: 7%;
+    width: 136px;
   }
   .c-date {
-    width: 8%;
-  }
-  .c-appr {
-    width: 12%;
+    width: 156px;
   }
   .c-st {
-    width: 8%;
-  }
-  .c-desc {
-    width: 9%;
+    width: 132px;
   }
   .c-act {
-    width: 9%;
+    width: 160px;
+  }
+
+  @media (max-width: 1500px) {
+    .c-src {
+      width: 104px;
+    }
+    .c-qty {
+      width: 92px;
+    }
+    .c-date {
+      width: 116px;
+    }
+    .c-st {
+      width: 124px;
+    }
   }
 }
 
@@ -56,10 +65,6 @@
 
 .ml-red {
   color: $red !important;
-}
-
-.ml-desc {
-  max-width: 220px;
 }
 
 .ml-actions {
@@ -105,15 +110,5 @@
     width: 16px;
     height: 16px;
     font-size: 16px;
-  }
-}
-
-// Chi tiết đề nghị trên mobile: kín màn hình (dvh: không bị thanh địa chỉ che nút)
-::ng-deep .m-full-dialog {
-  height: 100vh !important;
-  height: 100dvh !important;
-
-  .mat-mdc-dialog-surface {
-    border-radius: 0 !important;
   }
 }

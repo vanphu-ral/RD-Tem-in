@@ -1,5 +1,9 @@
 @import "../../material-request/mr-ui";
 
+:host {
+  height: 100%;
+}
+
 .se-name {
   margin-bottom: 8px;
 }
@@ -69,6 +73,17 @@
 
   &.has-err:not(.on) td {
     background: #fef2f2;
+  }
+}
+
+// Chỉ xem: ô đã khoá không nhận chuột → bấm vào đâu trên dòng kho cũng chọn được dòng
+.se-view {
+  .se-wrow .mr-select {
+    pointer-events: none;
+  }
+
+  .se-order {
+    cursor: default;
   }
 }
 
