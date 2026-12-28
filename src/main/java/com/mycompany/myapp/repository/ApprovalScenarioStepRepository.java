@@ -59,9 +59,10 @@ public interface ApprovalScenarioStepRepository
     );
 
     @QueryHints(@QueryHint(name = "org.hibernate.flushMode", value = "COMMIT"))
-    boolean existsByApprovalScenarioAreaIdAndApprovalGroupIdAndIdNot(
+    boolean existsByApprovalScenarioAreaIdAndApprovalGroupIdAndApproverUserIdAndIdNot(
         Long approvalScenarioAreaId,
         Long approvalGroupId,
+        String approverUserId,
         Long id
     );
 

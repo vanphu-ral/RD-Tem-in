@@ -211,16 +211,19 @@ public class ApprovalScenarioStepServiceImpl
         }
         Long selfId = ApprovalSupport.idOrNone(step.getId());
         if (
-            approvalScenarioStepRepository.existsByApprovalScenarioAreaIdAndApprovalGroupIdAndIdNot(
+            approvalScenarioStepRepository.existsByApprovalScenarioAreaIdAndApprovalGroupIdAndApproverUserIdAndIdNot(
                 areaId,
                 groupId,
+                approverUserId,
                 selfId
             )
         ) {
             throw ApprovalSupport.badRequest(
-                "Nhóm ký duyệt này đã có trong kho",
+                "User " +
+                approverUserId +
+                " đã có trong nhóm ký duyệt này ở kho",
                 ENTITY_NAME,
-                "groupexists"
+                "approverexists"
             );
         }
         if (

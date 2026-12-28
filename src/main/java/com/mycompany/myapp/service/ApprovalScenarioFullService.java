@@ -173,7 +173,8 @@ public class ApprovalScenarioFullService {
             if (steps.isEmpty()) {
                 throw bad(label + " chưa có nhóm ký duyệt", "stepsrequired");
             }
-            Set<Long> groupsInArea = new HashSet<>();
+            // Mot nhom co the co nhieu nguoi duyet trong cung kho, chi chan trung ca nhom lan nguoi
+            Set<String> approversInArea = new HashSet<>();
             for (ApprovalScenarioFullDTO.Step s : steps) {
                 ApprovalGroup group = s.getApprovalGroupId() == null
                     ? null
@@ -185,12 +186,6 @@ public class ApprovalScenarioFullService {
                         s.getApprovalGroupId() +
                         " không tồn tại",
                         "groupnotfound"
-                    );
-                }
-                if (!groupsInArea.add(group.getId())) {
-                    throw bad(
-                        label + ": nhóm '" + group.getName() + "' bị lặp",
-                        "groupduplicated"
                     );
                 }
                 String approver = s.getApproverUserId() == null
@@ -218,6 +213,17 @@ public class ApprovalScenarioFullService {
                         group.getName() +
                         "'",
                         "approvernotmember"
+                    );
+                }
+                if (!approversInArea.add(group.getId() + "|" + approver)) {
+                    throw bad(
+                        label +
+                        ": user " +
+                        approver +
+                        " bị lặp trong nhóm '" +
+                        group.getName() +
+                        "'",
+                        "approverduplicated"
                     );
                 }
             }
