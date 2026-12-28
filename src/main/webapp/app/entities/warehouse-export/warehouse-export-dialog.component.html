@@ -219,9 +219,10 @@
               *ngIf="!isPlanning && ws.requests.length"
               type="button"
               class="we-extra-btn"
+              [disabled]="savingExtra"
               (click)="openExtra()"
             >
-              + Thêm vật tư phát sinh
+              {{ savingExtra ? "Đang lưu..." : "+ Thêm vật tư phát sinh" }}
             </button>
           </ng-container>
           <span class="we-muted">{{ ws.requests.length }} yêu cầu</span>
@@ -317,7 +318,12 @@
                           sourceLabel(r)
                         }}</small>
                       </td>
-                      <td class="mono">{{ i.materialCode }}</td>
+                      <td class="mono">
+                        {{ i.materialCode }}
+                        <span class="we-extra-tag" *ngIf="i.extra"
+                          >Phát sinh</span
+                        >
+                      </td>
                       <td>
                         {{ i.materialName }}
                         <span class="pl-sub" *ngIf="i.partNumbers">{{
@@ -416,7 +422,7 @@
                       <td>
                         <button
                           type="button"
-                          class="pl-lookup"
+                          class="mr-icon-btn"
                           matTooltip="Vị trí có vật tư của phiếu"
                           (click)="openItemLocations(r, $event)"
                         >
@@ -1089,12 +1095,12 @@
                   <button
                     *jhiNotViewOnly
                     type="button"
-                    class="we-del"
+                    class="mr-icon-btn danger"
                     matTooltip="Bỏ thùng"
                     [disabled]="isDeletingBoxes"
                     (click)="removeBox(b)"
                   >
-                    <mat-icon>delete_outline</mat-icon>
+                    <mat-icon>delete</mat-icon>
                   </button>
                 </td>
               </tr>
@@ -1256,7 +1262,7 @@
                     <button
                       *jhiNotViewOnly
                       type="button"
-                      class="we-del"
+                      class="mr-icon-btn danger"
                       [matTooltip]="
                         isBoxExported(b)
                           ? 'Đã xuất — không xoá được'
@@ -1265,7 +1271,7 @@
                       [disabled]="isDeletingBoxes || isBoxExported(b)"
                       (click)="removeBox(b)"
                     >
-                      <mat-icon>delete_outline</mat-icon>
+                      <mat-icon>delete</mat-icon>
                     </button>
                   </td>
                 </tr>
@@ -1354,7 +1360,7 @@
                     <ng-container *jhiNotViewOnly>
                       <button
                         type="button"
-                        class="we-del"
+                        class="mr-icon-btn"
                         matTooltip="Sửa"
                         (click)="editDeclare(d)"
                       >
@@ -1362,11 +1368,11 @@
                       </button>
                       <button
                         type="button"
-                        class="we-del"
+                        class="mr-icon-btn danger"
                         matTooltip="Xoá"
                         (click)="removeDeclare(d)"
                       >
-                        <mat-icon>delete_outline</mat-icon>
+                        <mat-icon>delete</mat-icon>
                       </button>
                     </ng-container>
                   </td>
@@ -1375,7 +1381,7 @@
             </table>
           </ng-container>
 
-          <!-- Vật tư phát sinh ngoài đề nghị (chỉ giữ trên màn hình, chưa có API) -->
+          <!-- Vật tư phát sinh: đã lưu vào phiếu, cũng có ở Danh sách yêu cầu -->
           <ng-container *ngIf="scannedTab === 'extra'">
             <div class="we-empty" *ngIf="!extras.length">
               Chưa có vật tư phát sinh.
@@ -1388,29 +1394,36 @@
                   <th>Tên vật tư</th>
                   <th>Part number</th>
                   <th>Mã đề nghị</th>
-                  <th class="num">SL</th>
-                  <th>Ghi chú</th>
+                  <th class="num">SL yêu cầu</th>
+                  <th class="num">SL đã scan</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let m of extras; let i = index">
+                <tr
+                  *ngFor="
+                    let m of extras;
+                    let i = index;
+                    trackBy: trackDeclareOption
+                  "
+                >
                   <td class="col-no">{{ i + 1 }}</td>
-                  <td class="mono">{{ m.code }}</td>
-                  <td>{{ m.name }}</td>
-                  <td class="mono">{{ m.partNumber }}</td>
-                  <td>{{ m.requestCode }}</td>
-                  <td class="num strong">{{ m.qty | number }}</td>
-                  <td>{{ m.note }}</td>
+                  <td class="mono">{{ m.i.materialCode }}</td>
+                  <td>{{ m.i.materialName }}</td>
+                  <td class="mono">{{ m.i.partNumbers }}</td>
+                  <td>{{ m.r.code }}</td>
+                  <td class="num strong">{{ m.i.requiredQty | number }}</td>
+                  <td class="num">{{ m.i.scannedQty | number }}</td>
                   <td class="col-del">
                     <button
                       *jhiNotViewOnly
                       type="button"
-                      class="we-del"
-                      matTooltip="Xoá"
-                      (click)="removeExtra(m)"
+                      class="mr-icon-btn danger"
+                      matTooltip="Bỏ khỏi đề nghị"
+                      [disabled]="savingExtra"
+                      (click)="removeExtra(m.r, m.i)"
                     >
-                      <mat-icon>delete_outline</mat-icon>
+                      <mat-icon>delete</mat-icon>
                     </button>
                   </td>
                 </tr>
@@ -1452,12 +1465,12 @@
                   <td class="col-del">
                     <button
                       type="button"
-                      class="we-del"
+                      class="mr-icon-btn danger"
                       matTooltip="Bỏ pallet (và các thùng trên pallet)"
                       [disabled]="isDeletingBoxes"
                       (click)="$event.stopPropagation(); removePallet(p)"
                     >
-                      <mat-icon>delete_outline</mat-icon>
+                      <mat-icon>delete</mat-icon>
                     </button>
                   </td>
                 </tr>
@@ -1517,7 +1530,7 @@
                             <button
                               *jhiNotViewOnly
                               type="button"
-                              class="we-del"
+                              class="mr-icon-btn danger"
                               [matTooltip]="
                                 isBoxExported(b)
                                   ? 'Đã xuất — không xoá được'
@@ -1526,7 +1539,7 @@
                               [disabled]="isDeletingBoxes || isBoxExported(b)"
                               (click)="removeBox(b)"
                             >
-                              <mat-icon>delete_outline</mat-icon>
+                              <mat-icon>delete</mat-icon>
                             </button>
                           </td>
                         </tr>
@@ -1652,8 +1665,8 @@
     <button
       type="button"
       class="mx-icon-btn"
-      (click)="onClose()"
-      aria-label="Đóng"
+      (click)="onMobileBack()"
+      aria-label="Quay lại"
     >
       <mat-icon>chevron_left</mat-icon>
     </button>
@@ -1748,7 +1761,7 @@
           *ngIf="!isPlanning"
           type="button"
           [class.active]="scanTab === 'declare'"
-          (click)="scanTab = 'declare'"
+          (click)="openMobileDeclare()"
         >
           <mat-icon>keyboard</mat-icon> Khai báo SL
         </button>
@@ -1913,6 +1926,15 @@
         <div class="mx-sec">
           <span>Cần lấy · {{ itemRows.length }} mã</span>
           <button
+            *jhiNotViewOnly
+            type="button"
+            class="mx-link extra"
+            [disabled]="savingExtra"
+            (click)="openExtra()"
+          >
+            {{ savingExtra ? "Đang lưu..." : "+ Phát sinh" }}
+          </button>
+          <button
             type="button"
             class="mx-link"
             (click)="refreshAllItemStocks($event)"
@@ -1959,6 +1981,7 @@
                 </div>
 
                 <div class="mx-box-tags">
+                  <span class="we-extra-tag" *ngIf="i.extra">Phát sinh</span>
                   <span class="mx-tag">{{ itemBoxCount(r, i) }} thùng</span>
                   <span class="mx-tag" *ngIf="i.warehouseCode || i.toWhsCode"
                     >Kho {{ i.warehouseCode || "?" }} →
@@ -2189,7 +2212,7 @@
             [disabled]="isDeletingBoxes || isCompleting || isCancelling"
             (click)="onDeleteAllBoxes()"
           >
-            <mat-icon>delete_outline</mat-icon>
+            <mat-icon>delete</mat-icon>
             {{ isDeletingBoxes ? "Đang xoá..." : "Xoá tất cả" }}
           </button>
         </ng-container>
@@ -2268,7 +2291,7 @@
               (click)="removeBox(b)"
               aria-label="Bỏ thùng"
             >
-              <mat-icon>delete_outline</mat-icon>
+              <mat-icon>delete</mat-icon>
             </button>
           </div>
 
@@ -2414,7 +2437,7 @@
               [disabled]="isDeletingBoxes"
               (click)="removePallet(p)"
             >
-              <mat-icon>delete_outline</mat-icon>
+              <mat-icon>delete</mat-icon>
             </button>
           </div>
           <div class="mx-box-tags">
@@ -2451,7 +2474,7 @@
                 aria-label="Xoá khai báo"
                 (click)="removeDeclare(d)"
               >
-                <mat-icon>delete_outline</mat-icon>
+                <mat-icon>delete</mat-icon>
               </button>
             </ng-container>
           </div>
@@ -2778,8 +2801,27 @@
 <!-- Khai báo SL: hàng không có QR (vd hàng chưa có tem) — dùng chung desktop + mobile -->
 <ng-template #declareForm>
   <div class="we-declare">
-    <label class="we-label" for="weDeclareItem">Vật tư</label>
-    <select id="weDeclareItem" class="we-field" [(ngModel)]="declareKey">
+    <!-- Mobile: vật tư lấy theo dòng đã chạm ở tab Cần lấy, không cho chọn lại ở đây -->
+    <div class="we-declare-item" *ngIf="isMobile">
+      <ng-container *ngIf="declareItem as d; else noDeclareItem">
+        <b class="mono">{{ d.item.materialCode }}</b>
+        <span class="we-muted">Mã YC: {{ d.requestCode }}</span>
+        <div>{{ d.item.materialName }}</div>
+      </ng-container>
+      <ng-template #noDeclareItem>
+        <div class="we-muted">Chưa chọn vật tư để khai báo.</div>
+        <button type="button" class="mx-link" (click)="setMobileTab('pick')">
+          Chọn ở tab Cần lấy
+        </button>
+      </ng-template>
+    </div>
+    <label *ngIf="!isMobile" class="we-label" for="weDeclareItem">Vật tư</label>
+    <select
+      *ngIf="!isMobile"
+      id="weDeclareItem"
+      class="we-field"
+      [(ngModel)]="declareKey"
+    >
       <option value="">— Chọn vật tư —</option>
       <option
         *ngFor="let o of declareOptions; trackBy: trackDeclareOption"

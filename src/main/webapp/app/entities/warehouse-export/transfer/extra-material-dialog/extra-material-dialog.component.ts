@@ -12,17 +12,26 @@ import { Observable } from "rxjs";
 import { MaterialRequestApiService } from "app/entities/material-request/material-request-api.service";
 import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
 
-/** Vật tư phát sinh (ngoài đề nghị) thêm trong phiên xuất */
+/** Phiếu có thể thêm vật tư phát sinh */
+export interface ExtraMaterialRequest {
+  key: string;
+  code: string;
+  /** Mã vật tư đã có trong phiếu — không cho thêm trùng */
+  itemCodes: string[];
+}
+
+/** Vật tư phát sinh (ngoài đề nghị) thêm vào phiếu lúc đang xuất */
 export interface ExtraMaterial {
-  requestCode: string;
+  /** key của phiếu được thêm */
+  key: string;
   code: string;
   name: string;
   partNumber: string;
+  uom: string;
   qty: number;
-  note: string;
 }
 
-/** Thêm vật tư phát sinh: nhập mã SAP → tự lấy tên / part (SAP OITM), nhập SL */
+/** Thêm vật tư phát sinh: nhập mã SAP → tự lấy tên / part (SAP OITM), hoặc tìm theo tên rồi chọn mã */
 @Component({
   selector: "jhi-extra-material-dialog",
   standalone: true,
@@ -32,43 +41,115 @@ export interface ExtraMaterial {
 })
 export class ExtraMaterialDialogComponent {
   m: ExtraMaterial = {
-    requestCode: this.requestCodes[0] ?? "",
+    key: this.requests[0]?.key ?? "",
     code: "",
     name: "",
     partNumber: "",
+    uom: "",
     qty: 0,
-    note: "",
   };
   looking = false;
+  searching = false;
   lookupError = "";
-  private lastLookup = "";
+  searchError = "";
+  /** Tìm theo tên ra nhiều mã → ô Mã SAP thành ô chọn */
+  matches: { itemCode: string; itemName: string }[] = [];
+  /** Mã đã tra được trên SAP — khác mã đang nhập thì chưa cho thêm */
+  private foundCode = "";
+  private lastSearch = "";
 
   constructor(
-    @Inject(MAT_DIALOG_DATA) public requestCodes: string[],
+    @Inject(MAT_DIALOG_DATA) public requests: ExtraMaterialRequest[],
     private ref: MatDialogRef<ExtraMaterialDialogComponent, ExtraMaterial>,
     private api: MaterialRequestApiService,
   ) {}
 
-  get valid(): boolean {
-    return !!this.m.requestCode && !!this.m.code.trim() && this.m.qty > 0;
+  /** Mã đã có trong phiếu đang chọn */
+  get duplicated(): boolean {
+    const code = this.m.code.trim();
+    return !!this.requests
+      .find((r) => r.key === this.m.key)
+      ?.itemCodes.includes(code);
   }
 
+  get valid(): boolean {
+    const code = this.m.code.trim();
+    return (
+      !!this.m.key &&
+      !!code &&
+      code === this.foundCode &&
+      !this.duplicated &&
+      this.m.qty > 0
+    );
+  }
+
+  /** Tra tên / part / ĐVT theo mã SAP */
   lookup(): void {
     const code = this.m.code.trim();
-    if (!code || code === this.lastLookup) {
+    if (!code || code === this.foundCode) {
       return;
     }
-    this.lastLookup = code;
     this.looking = true;
     this.lookupError = "";
     this.api.getSapOitm(code).subscribe((row) => {
+      if (this.m.code.trim() !== code) {
+        return;
+      }
       this.looking = false;
-      this.m.name = row?.itemName ?? "";
+      this.foundCode = row ? code : "";
       this.m.partNumber = row?.uPartNumber ?? "";
-      if (!row) {
+      this.m.uom = row?.buyUnitMsr ?? "";
+      if (row) {
+        this.m.name = row.itemName ?? "";
+        this.lastSearch = this.m.name.trim();
+      } else {
         this.lookupError = "Không tìm thấy mã trên SAP";
       }
     });
+  }
+
+  /** Tìm mã theo tên: 1 mã → lấy luôn, nhiều mã → chọn ở ô Mã SAP */
+  search(): void {
+    const name = this.m.name.trim();
+    if (name.length < 2 || name === this.lastSearch) {
+      return;
+    }
+    this.lastSearch = name;
+    this.clearCode();
+    this.searching = true;
+    this.api.searchSapOitm(name).subscribe({
+      next: (list) => {
+        if (this.lastSearch !== name) {
+          return;
+        }
+        this.searching = false;
+        if (!list.length) {
+          this.searchError = "Không tìm thấy vật tư có tên này";
+        } else if (list.length === 1) {
+          this.m.code = list[0].itemCode;
+          this.lookup();
+        } else {
+          this.matches = list;
+        }
+      },
+      error: () => {
+        this.searching = false;
+        this.lastSearch = "";
+        this.searchError = "Không tìm được theo tên — thử lại hoặc nhập mã SAP";
+      },
+    });
+  }
+
+  /** Bỏ kết quả tìm theo tên → nhập mã SAP bằng tay */
+  clearCode(): void {
+    this.matches = [];
+    this.m.code = "";
+    this.m.partNumber = "";
+    this.m.uom = "";
+    this.foundCode = "";
+    this.looking = false;
+    this.lookupError = "";
+    this.searchError = "";
   }
 
   save(): void {
@@ -84,14 +165,14 @@ export class ExtraMaterialDialogComponent {
 
 export function openExtraMaterialDialog(
   dialog: MatDialog,
-  requestCodes: string[],
+  requests: ExtraMaterialRequest[],
 ): Observable<ExtraMaterial | undefined> {
   return dialog
-    .open<ExtraMaterialDialogComponent, string[], ExtraMaterial>(
+    .open<ExtraMaterialDialogComponent, ExtraMaterialRequest[], ExtraMaterial>(
       ExtraMaterialDialogComponent,
       {
         ...FULL_DIALOG,
-        data: requestCodes,
+        data: requests,
         autoFocus: false,
       },
     )

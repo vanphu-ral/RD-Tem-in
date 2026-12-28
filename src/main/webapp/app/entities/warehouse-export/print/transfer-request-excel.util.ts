@@ -182,7 +182,7 @@ function sheetXml(d: TransferPrintDoc): string {
   // Tổng nằm dưới đúng cột Số lượng đề xuất / Thực xuất
   const total = add(
     line(S.plain, {
-      6: ["Tổng cộng:", S.total],
+      6: ["Tổng SL đề nghị:", S.total],
       7: [null, S.total],
       8: [requested, S.totalNum],
       9: ["Tổng thực xuất:", S.total],

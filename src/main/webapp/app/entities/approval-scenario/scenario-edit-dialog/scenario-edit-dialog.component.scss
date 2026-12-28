@@ -1,106 +1,80 @@
 @import "../../material-request/mr-ui";
 
-:host {
-  height: 100%;
+.se-note {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
 }
 
-.se-name {
-  margin-bottom: 8px;
+.se-intro {
+  margin: 0 0 14px;
 }
 
-.se-active {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 14px;
-  cursor: pointer;
-}
-
-.se-split {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  min-height: 320px;
-}
-
-.se-left {
-  width: 40%;
-  flex: none;
-}
-
-.se-right {
-  flex: 1;
-  min-width: 0;
+.se-section + .se-section {
+  margin-top: 20px;
 }
 
 .se-bar {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
   margin-bottom: 8px;
-  min-height: 30px;
-}
 
-.se-w-role {
-  width: 130px;
-}
-
-.se-w-cnt {
-  width: 80px;
-}
-
-.se-w-act {
-  width: 44px;
-}
-
-.se-w-order {
-  width: 70px;
-}
-
-.se-w-group {
-  width: 280px;
-}
-
-.se-wrow {
-  cursor: pointer;
-
-  &.on td {
-    background: #eff6ff;
-  }
-
-  &.on td:first-child {
-    box-shadow: inset 3px 0 0 $blue;
-  }
-
-  &.has-err:not(.on) td {
-    background: #fef2f2;
+  span {
+    font-size: 12px;
   }
 }
 
-// Chỉ xem: ô đã khoá không nhận chuột → bấm vào đâu trên dòng kho cũng chọn được dòng
-.se-view {
-  .se-wrow .mr-select {
-    pointer-events: none;
-  }
+.se-list {
+  border: 1px solid $border;
+  border-radius: 8px;
+  overflow: hidden;
+}
 
-  .se-order {
-    cursor: default;
+.se-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #fff;
+
+  & + & {
+    border-top: 1px solid $border;
   }
 }
 
-.se-cnt {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: #eef2ff;
-  color: #3730a3;
-  font-size: 12px;
-  font-weight: 600;
+.se-name {
+  flex: 1;
+  min-width: 0;
+
+  b,
+  span {
+    display: block;
+  }
+
+  span {
+    color: #6b7280;
+    font-size: 12px;
+  }
+}
+
+.se-count {
   white-space: nowrap;
+  cursor: default;
+}
 
-  &.zero {
-    background: #fef2f2;
-    color: $red;
-  }
+.se-empty {
+  padding: 12px;
+}
+
+.se-add {
+  width: 320px;
+  max-width: 100%;
+  margin-top: 8px;
 }
 
 .se-order {
@@ -134,30 +108,15 @@
   }
 }
 
-.se-user {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-bottom: 4px;
-}
-
-.se-user-ac {
-  flex: 1;
-  min-width: 0;
-}
-
-.se-add-user {
-  font-size: 12px;
+.se-order.fixed {
+  cursor: default;
 }
 
 .cdk-drag-preview {
-  display: table;
-  background: #fff;
+  border-radius: 8px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
 }
 
 .cdk-drag-placeholder {
   opacity: 0.3;
 }
-
-@import "../ac-panel";

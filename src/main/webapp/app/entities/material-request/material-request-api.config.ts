@@ -43,15 +43,28 @@ export const MR_API = {
     direct: "/api/sap-oitms/itemCode",
     gatewayRoute: "/rd-tem-in/api/sap-oitms/itemCode",
   },
-  /** RD-Tem-in BE — tồn WMS theo part × kho ERP */
-  stockByParts: {
-    direct: "/api/inventory/stock-by-parts",
-    gatewayRoute: "/rd-tem-in/api/inventory/stock-by-parts",
+  /** RD-Tem-in BE — tìm vật tư SAP theo tên: GET ...?name= */
+  sapOitmSearch: {
+    direct: "/api/sap-oitms/search",
+    gatewayRoute: "/rd-tem-in/api/sap-oitms/search",
+  },
+  /** RD-Tem-in BE — tồn WMS theo mã SAP × kho ERP, tách theo part trong kho */
+  stockBySaps: {
+    direct: "/api/inventory/stock-by-saps",
+    gatewayRoute: "/rd-tem-in/api/inventory/stock-by-saps",
   },
   /** Keycloak Admin API — danh sách user (Nhóm ký duyệt › chọn user). Cần Bearer token người đăng nhập */
   keycloakUsers: {
     direct: "http://192.168.68.110:9008/apisix/gateway/keycloak/users",
     gatewayRoute: "/apisix/gateway/keycloak/users",
+  },
+  /**
+   * RD-Tem-in BE (gọi hộ Planning, tránh CORS) — group SSO: GET → [{ id, name }];
+   * user của 1 group: GET .../{groupId}/members
+   */
+  ssoGroups: {
+    direct: "/api/sso/groups",
+    gatewayRoute: "/rd-tem-in/api/sso/groups",
   },
   /** Tem-in BE (environment.baseInTemApiUrl) — phiếu đề nghị lĩnh vật tư (mã đề nghị = id) */
   materialRequisitions: {

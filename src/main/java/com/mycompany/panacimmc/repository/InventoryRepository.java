@@ -4,6 +4,7 @@ import com.mycompany.panacimmc.domain.Inventory;
 import com.mycompany.panacimmc.domain.InventoryResponse;
 import com.mycompany.panacimmc.domain.PartAreaStockRaw;
 import com.mycompany.panacimmc.domain.PartStockRaw;
+import com.mycompany.panacimmc.domain.SapStockRaw;
 import com.mycompany.panacimmc.domain.WarehouseAreaInventoryItemRawResponse;
 import com.mycompany.panacimmc.domain.WarehouseAreaItemSummaryResponse;
 import com.mycompany.panacimmc.domain.WarehouseAreaLocationRawResponse;
@@ -995,6 +996,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
         "        THEN LTRIM(RTRIM(LEFT(d1.InventoryMaterialTraceDetail_MaterialTraceDataValue, CHARINDEX(N'-', d1.InventoryMaterialTraceDetail_MaterialTraceDataValue) - 1)))\n" +
         "        ELSE LTRIM(RTRIM(ISNULL(d1.InventoryMaterialTraceDetail_MaterialTraceDataValue, N'')))\n" +
         "     END AS itemCode\n" +
+        "    ,a.Inventory_PartNumber AS partNumber\n" +
         "    ,SUM(a.Inventory_Quantity) AS quantity\n" +
         "    ,COUNT(a.Inventory_MaterialIdentifier) AS materialIdentifierCount\n" +
         "FROM Inventory a\n" +
@@ -1009,6 +1011,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
         "WHERE a.Inventory_Status IN (3,6,19) AND a.Inventory_Quantity > 0\n" +
         "GROUP BY ISNULL(NULLIF(LTRIM(RTRIM(ar.Area_Name)), N''), ISNULL(b.Location_AreaName, N'')),\n" +
         "    ISNULL(ar.Area_Description, N''),\n" +
+        "    a.Inventory_PartNumber,\n" +
         "    CASE \n" +
         "        WHEN CHARINDEX(N'-', ISNULL(d1.InventoryMaterialTraceDetail_MaterialTraceDataValue, N'')) > 0 \n" +
         "        THEN LTRIM(RTRIM(LEFT(d1.InventoryMaterialTraceDetail_MaterialTraceDataValue, CHARINDEX(N'-', d1.InventoryMaterialTraceDetail_MaterialTraceDataValue) - 1)))\n" +
@@ -1035,6 +1038,36 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     List<PartAreaStockRaw> getStockByPartsAndAreas(
         @Param("partNumbers") List<String> partNumbers,
         @Param("areaCodes") List<String> areaCodes
+    );
+
+    /**
+     * Tồn (trạng thái 3, 6, 19) theo mã SAP + part tại 1 area. Mã SAP = phần trước dấu "-"
+     * đầu tiên của "User data 4" (VD: 00078062-19102026). Chỉ tra 1 area mỗi lần: gộp 2 area
+     * trở lên thì SQL Server quét toàn bảng (24-40s thay vì 0,3-3s).
+     */
+    @Query(
+        value = "SELECT d1.sapCode AS sapCode\n" +
+        "    ,a.Inventory_PartNumber AS partNumber\n" +
+        "    ,ar.Area_Name AS areaCode\n" +
+        "    ,CAST(SUM(a.Inventory_Quantity) AS FLOAT) AS quantity\n" +
+        "FROM Inventory a\n" +
+        "INNER JOIN Location b ON a.Inventory_LocationId = b.Location_Id\n" +
+        "INNER JOIN Area ar ON ar.Area_Id = b.Location_AreaId\n" +
+        "CROSS APPLY (\n" +
+        "    SELECT TOP 1 LTRIM(RTRIM(LEFT(InventoryMaterialTraceDetail_MaterialTraceDataValue, CHARINDEX(N'-', InventoryMaterialTraceDetail_MaterialTraceDataValue + N'-') - 1))) AS sapCode\n" +
+        "    FROM InventoryMaterialTraceDetail\n" +
+        "    WHERE InventoryMaterialTraceDetail_MaterialTraceId = a.Inventory_MaterialTraceId\n" +
+        "      AND InventoryMaterialTraceDetail_MaterialTraceDataName = 'User data 4'\n" +
+        ") d1\n" +
+        "WHERE a.Inventory_Status IN (3, 6, 19) AND a.Inventory_Quantity > 0\n" +
+        "  AND ar.Area_Name = :areaCode\n" +
+        "  AND d1.sapCode IN (:sapCodes)\n" +
+        "GROUP BY d1.sapCode, a.Inventory_PartNumber, ar.Area_Name",
+        nativeQuery = true
+    )
+    List<SapStockRaw> getStockBySapCodesAndArea(
+        @Param("sapCodes") List<String> sapCodes,
+        @Param("areaCode") String areaCode
     );
 
     /** Tổng tồn (trạng thái 3, 6, 19) theo part number ở mọi vị trí — kể cả vị trí không gắn area. */

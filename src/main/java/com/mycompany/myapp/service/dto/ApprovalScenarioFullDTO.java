@@ -193,7 +193,7 @@ public class ApprovalScenarioFullDTO implements Serializable {
 
         private String printTitle;
 
-        @NotBlank
+        /** Bo trong = ca nhom duyet duoc (tu theo danh sach thanh vien cua nhom). */
         @Size(max = 50)
         private String approverUserId;
 

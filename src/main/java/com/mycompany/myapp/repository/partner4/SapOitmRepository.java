@@ -38,6 +38,16 @@ public interface SapOitmRepository extends JpaRepository<SapOitm, Long> {
     )
     List<String> findItemCodesByItemNameLike(@Param("pattern") String pattern);
 
+    /** Mã + tên vật tư có tên khớp pattern (không phân biệt hoa thường / dấu), tối đa 100 mã. */
+    @Query(
+        value = "SELECT DISTINCT TOP 100 ItemCode, ItemName FROM SAP_OITM " +
+        "WHERE ItemCode IS NOT NULL AND LTRIM(RTRIM(ItemCode)) <> '' " +
+        "AND ItemName COLLATE Latin1_General_CI_AI LIKE :pattern COLLATE Latin1_General_CI_AI " +
+        "ORDER BY ItemName, ItemCode",
+        nativeQuery = true
+    )
+    List<Object[]> findItemsByNameLike(@Param("pattern") String pattern);
+
     @Query(
         value = "SELECT ItemCode, ItemName FROM SAP_OITM WHERE ItemCode IN (:itemCodes)",
         nativeQuery = true

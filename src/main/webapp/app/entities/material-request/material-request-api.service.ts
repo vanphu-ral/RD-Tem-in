@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from "@angular/common/http";
 import { Observable, of, throwError } from "rxjs";
 import { catchError, map } from "rxjs/operators";
 import { ApplicationConfigService } from "app/core/config/application-config.service";
-import { PartWarehouseStock } from "./material-request.models";
+import { SapWarehouseStock } from "./material-request.models";
 import { ApiDef, GATEWAY, MR_API } from "./material-request-api.config";
 
 export interface QmsBomResponse {
@@ -41,6 +41,8 @@ export interface WorkOrderResponse {
 
 /** Phiếu đề nghị lĩnh — /api/material-requisitions (chỉ các trường dùng tới) */
 export interface MaterialRequisitionDto {
+  /** Có ghi mã vật tư phát sinh (warehouse-export/transfer/extra-material.ts) */
+  jrnlMemo?: string | null;
   id?: number;
   requestCode?: string | null;
   /** Phiếu lấy từ SAP: docEntry OWTQ */
@@ -167,14 +169,24 @@ export class MaterialRequestApiService {
       );
   }
 
-  /** Tồn WMS nhiều part × kho ERP; includeTotal → thêm dòng warehouseCode = "ALL" */
-  getStockByParts(
-    partNumbers: string[],
+  /** Vật tư SAP có tên chứa các từ đã gõ (tối đa 100) */
+  searchSapOitm(
+    name: string,
+  ): Observable<{ itemCode: string; itemName: string }[]> {
+    return this.http.get<{ itemCode: string; itemName: string }[]>(
+      this.url(MR_API.sapOitmSearch),
+      { params: { name: name.trim() } },
+    );
+  }
+
+  /** Tồn WMS nhiều mã SAP × kho ERP; includeTotal → thêm dòng warehouseCode = "ALL" */
+  getStockBySaps(
+    sapCodes: string[],
     warehouseCodes: string[],
     includeTotal: boolean,
-  ): Observable<PartWarehouseStock[]> {
-    return this.http.post<PartWarehouseStock[]>(this.url(MR_API.stockByParts), {
-      partNumbers,
+  ): Observable<SapWarehouseStock[]> {
+    return this.http.post<SapWarehouseStock[]>(this.url(MR_API.stockBySaps), {
+      sapCodes,
       warehouseCodes,
       includeTotal,
     });

@@ -8,14 +8,7 @@ import {
   MatAutocompleteSelectedEvent,
 } from "@angular/material/autocomplete";
 import { Subject, of } from "rxjs";
-import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  map,
-  switchMap,
-  tap,
-} from "rxjs/operators";
+import { catchError, debounceTime, map, switchMap, tap } from "rxjs/operators";
 import { AccountService } from "app/core/auth/account.service";
 import { Authority } from "app/config/authority.constants";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
@@ -23,7 +16,13 @@ import {
   ApprovalScenarioService,
   apiErrorText,
 } from "../approval-scenario.service";
-import { AppUser, SignGroup, userInitials } from "../approval-scenario.models";
+import {
+  AppUser,
+  SignGroup,
+  SsoGroup,
+  foldText,
+  userInitials,
+} from "../approval-scenario.models";
 import { MrConfirmService } from "app/entities/material-request/shared/mr-confirm-dialog.component";
 
 /** 1 dòng user: code = mã đã chọn, text = nội dung ô nhập */
@@ -63,6 +62,14 @@ export class SignGroupComponent implements OnInit {
   suggestRow = -1;
   searching = false;
   searchError = "";
+
+  /** Group SSO: chọn → đổ user của group xuống bảng, ô chọn user chỉ gợi ý người trong group */
+  ssoText = "";
+  ssoGroups: SsoGroup[] | null = null;
+  ssoLoading = false;
+  ssoError = "";
+  private ssoMembers: AppUser[] | null = null;
+
   private search$ = new Subject<string>();
   private destroyRef = inject(DestroyRef);
 
@@ -78,13 +85,15 @@ export class SignGroupComponent implements OnInit {
       .pipe(
         debounceTime(250),
         map((q) => q.trim()),
-        distinctUntilChanged(),
         tap(() => {
           this.searching = true;
           this.searchError = "";
         }),
         switchMap((q) =>
-          this.service.searchUsers(q).pipe(
+          (this.ssoMembers
+            ? of(filterUsers(this.ssoMembers, q))
+            : this.service.searchUsers(q)
+          ).pipe(
             catchError((e: { status?: number }) => {
               this.searchError =
                 e?.status === 401 || e?.status === 403
@@ -151,6 +160,7 @@ export class SignGroupComponent implements OnInit {
       printTitle: g.printTitle,
       members: g.memberCodes.map((c) => ({ code: c, text: this.label(c) })),
     };
+    this.resetSso();
     if (this.canEdit && !this.form.members.length) {
       this.form.members.push({ code: null, text: "" });
     }
@@ -164,10 +174,82 @@ export class SignGroupComponent implements OnInit {
       printTitle: "",
       members: [{ code: null, text: "" }],
     };
+    this.resetSso();
   }
 
   addMember(): void {
     this.form?.members.push({ code: null, text: "" });
+  }
+
+  onSsoFocus(): void {
+    if (!!this.ssoGroups || this.ssoLoading) {
+      return;
+    }
+    this.ssoLoading = true;
+    this.ssoError = "";
+    this.service.ssoGroups().subscribe({
+      next: (list) => {
+        this.ssoGroups = list;
+        this.ssoLoading = false;
+      },
+      error: (e: unknown) => {
+        this.ssoError = ssoErrorText(e, "Không tải được group SSO");
+        this.ssoLoading = false;
+      },
+    });
+  }
+
+  /** Gõ lại / xoá ô group → ô chọn user tìm trên toàn SSO như cũ, bảng user giữ nguyên */
+  onSsoInput(v: string | SsoGroup): void {
+    if (typeof v === "string") {
+      this.ssoText = v;
+      this.ssoMembers = null;
+    }
+  }
+
+  readonly ssoLabel = (g: SsoGroup | string | null): string =>
+    !g ? "" : typeof g === "string" ? g : g.name;
+
+  get ssoOptions(): SsoGroup[] {
+    const q = foldText(this.ssoText);
+    return (this.ssoGroups ?? []).filter((g) => foldText(g.name).includes(q));
+  }
+
+  onSsoSelected(e: MatAutocompleteSelectedEvent): void {
+    const g = e.option.value as SsoGroup;
+    const form = this.form;
+    this.ssoText = g.name;
+    this.ssoLoading = true;
+    this.service.ssoGroupMembers(g.id).subscribe({
+      next: (list) => {
+        this.ssoLoading = false;
+        // Đã chuyển sang nhóm / group khác trong lúc chờ
+        if (!form || this.form !== form || this.ssoText !== g.name) {
+          return;
+        }
+        if (!list.length) {
+          this.notify.warning(`Group ${g.name} chưa có user nào`);
+          return;
+        }
+        this.ssoMembers = list;
+        this.suggestRow = -1;
+        form.members = list.map((u) => ({
+          code: u.code,
+          text: this.label(u.code),
+        }));
+        if (!form.name.trim()) {
+          this.onNameChange(form.name, g.name);
+          form.name = g.name;
+        }
+        this.notify.success(`Đã lấy ${list.length} người từ group ${g.name}`);
+      },
+      error: (e2: unknown) => {
+        this.ssoLoading = false;
+        this.notify.error(
+          ssoErrorText(e2, `Không lấy được user của group ${g.name}`),
+        );
+      },
+    });
   }
 
   removeMember(i: number): void {
@@ -331,6 +413,11 @@ export class SignGroupComponent implements OnInit {
     this.location.back();
   }
 
+  private resetSso(): void {
+    this.ssoText = "";
+    this.ssoMembers = null;
+  }
+
   private queryFor(i: number, text: string): void {
     if (this.suggestRow !== i) {
       this.suggestRow = i;
@@ -338,4 +425,18 @@ export class SignGroupComponent implements OnInit {
     }
     this.search$.next(text);
   }
+}
+
+function filterUsers(list: AppUser[], q: string): AppUser[] {
+  const key = foldText(q);
+  return list.filter((u) =>
+    foldText(`${u.code} ${u.name} ${u.email ?? ""}`).includes(key),
+  );
+}
+
+function ssoErrorText(e: unknown, fallback: string): string {
+  const status = (e as { status?: number }).status;
+  return status === 401 || status === 403
+    ? "Tài khoản không có quyền xem group SSO"
+    : fallback;
 }

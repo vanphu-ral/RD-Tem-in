@@ -30,8 +30,8 @@
   flex-direction: column;
 }
 
-.cd-span3 {
-  grid-column: span 3;
+.cd-full {
+  grid-column: 1 / -1;
 }
 
 .cd-approver {
@@ -82,7 +82,7 @@
 
 .cd-grid {
   width: 100%;
-  min-width: 1150px;
+  min-width: 1250px;
   border-collapse: collapse;
   table-layout: fixed;
 
@@ -150,15 +150,15 @@
 }
 
 .cd-w-name {
-  width: 26%;
+  width: 20%;
 }
 
 .cd-w-group {
-  width: 12%;
+  width: 9.5%;
 }
 
 .cd-w-pn {
-  width: 15%;
+  width: 12%;
 }
 
 .cd-w-unit {
@@ -182,11 +182,11 @@
   }
 
   .cd-w-name {
-    width: 17%;
+    width: 14.5%;
   }
 
   .cd-w-spec {
-    width: 19%;
+    width: 15.5%;
   }
 
   .cd-w-vendor {
@@ -194,11 +194,11 @@
   }
 
   .cd-w-group {
-    width: 8.5%;
+    width: 8%;
   }
 
   .cd-w-pn {
-    width: 10.5%;
+    width: 8.5%;
   }
 
   .cd-w-unit {
@@ -344,11 +344,6 @@ td.cd-edit {
   font-size: 12px;
 }
 
-.cd-part {
-  height: 28px;
-  min-width: 140px;
-}
-
 /* Cụm nút lấy nguồn */
 .cd-src-group {
   display: flex;
@@ -437,8 +432,7 @@ td.cd-edit {
 }
 
 .cm-form input,
-.cm-form select,
-.cm-part {
+.cm-form select {
   display: block;
   width: 100%;
   height: 44px;
@@ -638,4 +632,10 @@ td.cd-edit {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+// Dòng lưới cao 34px → nút xoá nhỏ hơn 1 cỡ
+.cd-x .mr-icon-btn {
+  width: 26px;
+  height: 26px;
 }

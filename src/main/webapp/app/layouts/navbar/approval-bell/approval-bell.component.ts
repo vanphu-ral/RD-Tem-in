@@ -2,7 +2,7 @@ import { Component, HostListener, OnDestroy, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { MatDialog, MatDialogModule } from "@angular/material/dialog";
 import { MatIconModule } from "@angular/material/icon";
-import { EMPTY, Subject, Subscription, merge, timer } from "rxjs";
+import { EMPTY, Subject, Subscription, forkJoin, merge, of, timer } from "rxjs";
 import { catchError, filter, switchMap, tap } from "rxjs/operators";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import { ApprovalScenarioService } from "app/entities/approval-scenario/approval-scenario.service";
@@ -18,7 +18,10 @@ const REFRESH_MS = 3 * 60 * 1000;
 /** Số phiếu hiện trong danh sách của chuông; còn lại xem ở màn Phê duyệt */
 const MAX_ROWS = 50;
 
-/** Chuông trên topnav: đề nghị lĩnh đang chờ tài khoản đăng nhập phê duyệt */
+/**
+ * Chuông trên topnav: đề nghị lĩnh đang chờ tài khoản đăng nhập phê duyệt (kho nhận)
+ * + đề nghị đã duyệt cần xuất từ kho tài khoản quản lý (kho xuất)
+ */
 @Component({
   selector: "jhi-approval-bell",
   standalone: true,
@@ -28,10 +31,14 @@ const MAX_ROWS = 50;
 })
 export class ApprovalBellComponent implements OnInit, OnDestroy {
   rows: MaterialRequest[] = [];
+  /** Đã duyệt / đang xuất, kho xuất thuộc whsCode */
+  exportRows: MaterialRequest[] = [];
+  tab: "approve" | "export" = "approve";
   isOpen = false;
   loading = false;
   failed = false;
   sapFailed = false;
+  exportFailed = false;
   /** Phiếu đang tải chi tiết */
   opening: MaterialRequest | null = null;
   readonly sapDays = SAP_RECENT_DAYS;
@@ -57,7 +64,10 @@ export class ApprovalBellComponent implements OnInit, OnDestroy {
       .pipe(
         tap(() => (this.loading = true)),
         switchMap(() =>
-          this.approval.pending().pipe(
+          forkJoin([
+            this.approval.pending(),
+            this.approval.toExport().pipe(catchError(() => of(null))),
+          ]).pipe(
             catchError(() => {
               this.loading = false;
               this.failed = true;
@@ -66,8 +76,10 @@ export class ApprovalBellComponent implements OnInit, OnDestroy {
           ),
         ),
       )
-      .subscribe((res) => {
+      .subscribe(([res, toExport]) => {
         this.rows = res.rows;
+        this.exportRows = toExport ?? [];
+        this.exportFailed = !toExport;
         this.sapFailed = res.sapFailed;
         this.failed = false;
         this.loading = false;
@@ -93,23 +105,48 @@ export class ApprovalBellComponent implements OnInit, OnDestroy {
   }
 
   get badge(): string {
-    return this.rows.length > 99 ? "99+" : String(this.rows.length);
+    return this.total > 99 ? "99+" : String(this.total);
+  }
+
+  get total(): number {
+    return this.rows.length + this.exportRows.length;
+  }
+
+  get tabRows(): MaterialRequest[] {
+    return this.tab === "approve" ? this.rows : this.exportRows;
   }
 
   get shown(): MaterialRequest[] {
-    return this.rows.slice(0, MAX_ROWS);
+    return this.tabRows.slice(0, MAX_ROWS);
   }
 
   toggle(): void {
     this.isOpen = !this.isOpen;
     if (this.isOpen) {
+      // Mở đúng mục đang có việc
+      this.tab =
+        !this.rows.length && this.exportRows.length ? "export" : "approve";
       this.refresh$.next();
     }
   }
 
   viewAll(): void {
     this.close();
-    this.tabs.openTab("Phê duyệt đề nghị lĩnh", "/material-request/approval");
+    if (this.tab === "approve") {
+      this.tabs.openTab("Phê duyệt đề nghị lĩnh", "/material-request/approval");
+    } else {
+      this.tabs.openTab("Xuất chuyển kho", "/warehouse-export");
+    }
+  }
+
+  /** Phiếu cần xuất → mở màn xuất tương ứng (Planning ở Xuất kho khuyến nghị) */
+  openExport(r: MaterialRequest): void {
+    this.close();
+    if (r.source === "PLANNING") {
+      this.tabs.openTab("Xuất kho khuyến nghị", "/warehouse-export-planning");
+    } else {
+      this.tabs.openTab("Xuất chuyển kho", "/warehouse-export");
+    }
   }
 
   /** Mở chi tiết để duyệt / từ chối ngay (dialog tải khi cần, không nằm trong gói khởi động) */
@@ -154,9 +191,9 @@ export class ApprovalBellComponent implements OnInit, OnDestroy {
         request,
         approveView: true,
         // Người khác vừa duyệt xong → chỉ xem
-        choices:
+        check:
           request.status === "pending"
-            ? this.approval.choices(request)
+            ? this.approval.check(request)
             : undefined,
       },
     });

@@ -1,17 +1,23 @@
 package com.mycompany.myapp.service;
 
 import com.mycompany.myapp.service.dto.PartWarehouseStockDTO;
+import com.mycompany.myapp.service.dto.SapWarehouseStockDTO;
 import com.mycompany.myapp.service.dto.StockByPartsRequestDTO;
+import com.mycompany.myapp.service.dto.StockBySapsRequestDTO;
 import com.mycompany.panacimmc.domain.PartAreaStockRaw;
 import com.mycompany.panacimmc.domain.PartStockRaw;
+import com.mycompany.panacimmc.domain.SapStockRaw;
+import com.mycompany.panacimmc.domain.WarehouseAreaItemSummaryResponse;
 import com.mycompany.panacimmc.repository.InventoryRepository;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 /**
@@ -51,9 +57,98 @@ public class WarehouseStockService {
     private static final int PART_BATCH = 1000;
 
     private final InventoryRepository inventoryRepository;
+    private final WarehouseSummaryDataCacheService summaryCache;
 
-    public WarehouseStockService(InventoryRepository inventoryRepository) {
+    public WarehouseStockService(
+        InventoryRepository inventoryRepository,
+        WarehouseSummaryDataCacheService summaryCache
+    ) {
         this.inventoryRepository = inventoryRepository;
+        this.summaryCache = summaryCache;
+    }
+
+    /**
+     * Tồn theo mã SAP, tách theo part đang có trong kho. Chỉ trả các dòng có tồn — không có dòng = 0.
+     * Tồn từng kho lấy thẳng từ PanaCIM; dòng tổng "ALL" (includeTotal) lấy từ bộ nhớ đệm của
+     * Tổng hợp kho (tối đa 10 phút) vì quét mọi kho mất nhiều giây.
+     */
+    public List<SapWarehouseStockDTO> getStockBySaps(
+        StockBySapsRequestDTO request
+    ) {
+        List<String> sapCodes = distinctTrimmed(request.getSapCodes());
+        Map<String, String> areaToWarehouse = areaToWarehouse(
+            distinctTrimmed(request.getWarehouseCodes())
+        );
+
+        // 1 kho có thể gồm nhiều area → cộng dồn theo (mã, kho, part)
+        Map<List<String>, Double> totals = new LinkedHashMap<>();
+        for (int i = 0; i < sapCodes.size(); i += PART_BATCH) {
+            List<String> batch = sapCodes.subList(
+                i,
+                Math.min(i + PART_BATCH, sapCodes.size())
+            );
+            areaToWarehouse
+                .keySet()
+                .parallelStream()
+                .flatMap(area ->
+                    inventoryRepository
+                        .getStockBySapCodesAndArea(batch, area)
+                        .stream()
+                )
+                .filter(row -> areaToWarehouse.containsKey(row.getAreaCode()))
+                .collect(Collectors.toList())
+                .forEach(row ->
+                    totals.merge(
+                        List.of(
+                            row.getSapCode(),
+                            areaToWarehouse.get(row.getAreaCode()),
+                            Objects.requireNonNullElse(
+                                row.getPartNumber(),
+                                ""
+                            ).trim()
+                        ),
+                        Objects.requireNonNullElse(row.getQuantity(), 0d),
+                        Double::sum
+                    )
+                );
+        }
+        if (request.isIncludeTotal() && !sapCodes.isEmpty()) {
+            Set<String> wanted = new HashSet<>(sapCodes);
+            for (WarehouseAreaItemSummaryResponse row : summaryCache
+                .getOrLoadFullSnapshot()
+                .getRawRows()) {
+                if (
+                    row.getItemCode() != null &&
+                    wanted.contains(row.getItemCode()) &&
+                    row.getQuantity() != null
+                ) {
+                    totals.merge(
+                        List.of(
+                            row.getItemCode(),
+                            ALL_WAREHOUSES,
+                            Objects.requireNonNullElse(
+                                row.getPartNumber(),
+                                ""
+                            ).trim()
+                        ),
+                        row.getQuantity().doubleValue(),
+                        Double::sum
+                    );
+                }
+            }
+        }
+        List<SapWarehouseStockDTO> result = new ArrayList<>();
+        totals.forEach((key, quantity) ->
+            result.add(
+                new SapWarehouseStockDTO(
+                    key.get(0),
+                    key.get(1),
+                    key.get(2),
+                    quantity
+                )
+            )
+        );
+        return result;
     }
 
     /**
@@ -72,12 +167,7 @@ public class WarehouseStockService {
             return List.of();
         }
 
-        Map<String, String> areaToWarehouse = new LinkedHashMap<>();
-        for (String wh : warehouses) {
-            for (String area : WAREHOUSE_AREAS.getOrDefault(wh, List.of())) {
-                areaToWarehouse.put(area, wh);
-            }
-        }
+        Map<String, String> areaToWarehouse = areaToWarehouse(warehouses);
 
         // key: part|kho → tổng tồn
         Map<String, Double> totals = new LinkedHashMap<>();
@@ -143,6 +233,18 @@ public class WarehouseStockService {
             }
         }
         return result;
+    }
+
+    private static Map<String, String> areaToWarehouse(
+        List<String> warehouses
+    ) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String wh : warehouses) {
+            for (String area : WAREHOUSE_AREAS.getOrDefault(wh, List.of())) {
+                out.put(area, wh);
+            }
+        }
+        return out;
     }
 
     private static List<String> distinctTrimmed(List<String> values) {

@@ -23,6 +23,8 @@ export interface ExportRequestItem {
   requisitionItemId?: number;
   /** Xuất chuyển kho: mã kho SAP chuyển đến (whsCode của WTQ1, vd 05) */
   toWhsCode?: string;
+  /** Xuất chuyển kho: vật tư phát sinh, thêm vào phiếu lúc đang xuất */
+  extra?: boolean;
 }
 
 /** Thùng được Planning khuyến nghị xuất (materialId = ReelID) */

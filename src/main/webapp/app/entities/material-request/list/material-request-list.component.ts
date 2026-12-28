@@ -7,15 +7,16 @@ import { MatIconModule } from "@angular/material/icon";
 import { Subscription } from "rxjs";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import { ApprovalScenarioService } from "app/entities/approval-scenario/approval-scenario.service";
-import { MaterialRequestApprovalService } from "../material-request-approval.service";
 import {
-  MaterialRequestService,
-  splitParts,
-} from "../material-request.service";
+  EXTRA_MATERIAL_NOTE,
+  extraCodesOf,
+} from "app/entities/warehouse-export/transfer/extra-material";
+import { MaterialRequestApprovalService } from "../material-request-approval.service";
+import { MaterialRequestService, stockQty } from "../material-request.service";
 import {
   MaterialRequest,
   MaterialRequestStatus,
-  PartWarehouseStock,
+  SapWarehouseStock,
   STATUS_LABEL,
 } from "../material-request.models";
 import {
@@ -29,16 +30,13 @@ import {
 import { ClampTipDirective } from "app/shared/clamp-tip/clamp-tip.directive";
 import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
 import { MrConfirmService } from "app/entities/material-request/shared/mr-confirm-dialog.component";
-import {
-  TransferPrintSigner,
-  printTransferRequests,
-} from "app/entities/warehouse-export/print/transfer-request-print.util";
+import { printTransferRequests } from "app/entities/warehouse-export/print/transfer-request-print.util";
 
 type Tab = "all" | MaterialRequestStatus;
 
 const PAGE_SIZE = 10;
-/** Số nút trang hiện 2 bên trang đang xem */
-const PAGE_WINDOW = 3;
+/** Số nút trang hiện 2 bên trang đang xem (ngoài trang đầu / cuối) */
+const PAGE_WINDOW = 1;
 /** Chờ gõ xong ô lọc rồi mới gọi SAP */
 const FILTER_DEBOUNCE_MS = 400;
 /** Màn hình hẹp → giao diện mobile */
@@ -258,9 +256,18 @@ export class MaterialRequestListComponent implements OnInit, OnDestroy {
     return Array.from({ length: n }, (_, i) => i + 1);
   }
 
-  /** Các nút trang quanh trang đang xem */
-  get visiblePages(): number[] {
-    return this.pages.filter((p) => Math.abs(p - this.page) <= PAGE_WINDOW);
+  /** Nút trang gọn: trang đầu, quanh trang đang xem, trang cuối; khoảng bị ẩn = null ("…") */
+  get visiblePages(): (number | null)[] {
+    const last = this.pages.length;
+    const out: (number | null)[] = [];
+    for (const p of this.pages) {
+      if (p === 1 || p === last || Math.abs(p - this.page) <= PAGE_WINDOW) {
+        out.push(p);
+      } else if (out[out.length - 1] !== null) {
+        out.push(null);
+      }
+    }
+    return out;
   }
 
   get rangeText(): string {
@@ -308,29 +315,27 @@ export class MaterialRequestListComponent implements OnInit, OnDestroy {
     return r.totalQuantity ?? r.items.reduce((s, i) => s + i.qty, 0);
   }
 
-  /** [dòng chính, dòng phụ] của cột Người duyệt */
+  /** [dòng chính, dòng phụ, người duyệt được (tooltip + tìm kiếm)] của cột Người duyệt */
   approverText(r: MaterialRequest): string[] {
     if (r.status !== "draft" && r.status !== "pending") {
       const verb = r.status === "rejected" ? "Từ chối" : "Duyệt";
-      return [r.approvedBy ?? "", `${verb} ${r.approvedAt ?? ""}`.trim()];
+      const by = this.scenarios.knownLabel(r.approvedBy ?? "");
+      return [by, `${verb} ${r.approvedAt ?? ""}`.trim()];
     }
     if (r.status === "draft") {
       return ["— chưa gửi —", ""];
     }
-    const all = this.scenarios.resolveRequests(
-      r.fromWarehouse,
-      r.toWarehouse,
-      r.scenarioId,
-    );
-    if (!all.length) {
-      return ["Chưa có kịch bản", ""];
+    const approver = this.scenarios.resolveRequest(r.toWarehouse);
+    if (!approver) {
+      return ["Chưa có nhóm duyệt", ""];
     }
     const names = new Set(
-      all.flatMap((a) => a.groups.flatMap((g) => g.users.map((u) => u.name))),
+      approver.groups.flatMap((g) => g.users.map((u) => u.name)),
     );
     return [
-      [...names].join(", "),
-      `Theo ${all.map((a) => a.scenario.name).join(" / ")} · kho ${all[0].warehouseCode}`,
+      approver.groups.map((g) => g.group.name).join(", "),
+      `Theo kho nhận ${approver.warehouseCode}`,
+      `Người duyệt được: ${[...names].join(", ")}`,
     ];
   }
 
@@ -370,59 +375,42 @@ export class MaterialRequestListComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** In phiếu Đề nghị lĩnh (mẫu của Xuất chuyển kho); ô ký theo kịch bản của kho nhận (không có → kho xuất) */
+  /** In phiếu Đề nghị lĩnh (mẫu của Xuất chuyển kho); ô ký theo kịch bản của kho nhận + kho xuất */
   print(r: MaterialRequest): void {
     this.withItems(r, (full) => {
-      // Tồn kho xưởng = tồn tại kho xuất (POST /api/inventory/stock-by-parts); lỗi → in để trống
-      const parts = [
-        ...new Set(full.items.flatMap((i) => splitParts(i.partNumber))),
-      ];
-      if (!parts.length || !full.fromWarehouse) {
+      // Tồn kho xưởng = tồn tại kho xuất theo mã SAP; lỗi → in để trống
+      if (!full.fromWarehouse) {
         this.printRequest(full, null);
         return;
       }
-      this.service.getStock(parts, [full.fromWarehouse]).subscribe({
-        next: (stock) => this.printRequest(full, stock),
-        error: () => {
-          this.notify.warning("Không lấy được tồn kho — in với ô tồn để trống");
-          this.printRequest(full, null);
-        },
-      });
+      this.service
+        .getStock(
+          full.items.map((i) => i.code),
+          [full.fromWarehouse],
+        )
+        .subscribe({
+          next: (stock) => this.printRequest(full, stock),
+          error: () => {
+            this.notify.warning(
+              "Không lấy được tồn kho — in với ô tồn để trống",
+            );
+            this.printRequest(full, null);
+          },
+        });
     });
   }
 
   private printRequest(
     full: MaterialRequest,
-    stock: PartWarehouseStock[] | null,
+    stock: SapWarehouseStock[] | null,
   ): void {
-    // Vật tư nhiều part → tổng tồn các part
-    const stockOf = (partNumber: string): number | null => {
-      const parts = splitParts(partNumber);
-      if (!stock || !parts.length) {
-        return null;
-      }
-      return stock
-        .filter(
-          (x) =>
-            parts.includes(x.partNumber) &&
-            x.warehouseCode === full.fromWarehouse,
-        )
-        .reduce((sum, x) => sum + x.quantity, 0);
-    };
-    const resolved = this.scenarios.resolveRequest(
-      full.fromWarehouse,
-      full.toWarehouse,
-      full.scenarioId,
-    );
-    const signers: TransferPrintSigner[] | undefined = resolved?.groups.map(
-      (g) => ({
-        title: g.group.printTitle,
-        name: g.users.map((u) => u.name).join(", "),
-      }),
-    );
+    const extras = extraCodesOf(full.raw?.jrnlMemo);
     printTransferRequests({
       deliveryDate: full.requiredDate,
-      signers,
+      signers: this.scenarios.printSigners(
+        full.toWarehouse,
+        full.status === "rejected" ? undefined : full.approvedBy,
+      ),
       lines: full.items.map((i) => ({
         requestCode: full.code,
         itemCode: i.code,
@@ -431,11 +419,11 @@ export class MaterialRequestListComponent implements OnInit, OnDestroy {
         batches: [],
         uom: i.unit,
         requestedQty: i.qty,
-        stockQty: stockOf(i.partNumber),
+        stockQty: stock && stockQty(stock, i.code, full.fromWarehouse),
         issuedQty: 0,
         fromLabel: this.wh(full.fromWarehouse),
         toLabel: this.wh(full.toWarehouse),
-        note: full.description,
+        note: extras.includes(i.code) ? EXTRA_MATERIAL_NOTE : full.description,
       })),
     });
   }
@@ -553,9 +541,9 @@ export class MaterialRequestListComponent implements OnInit, OnDestroy {
       data: {
         request: r,
         approveView: this.mode === "approve",
-        choices:
+        check:
           this.mode === "approve" && r.status === "pending"
-            ? this.approval.choices(r)
+            ? this.approval.check(r)
             : undefined,
       },
     });

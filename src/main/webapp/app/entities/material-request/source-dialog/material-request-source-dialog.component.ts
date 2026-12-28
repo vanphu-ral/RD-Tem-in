@@ -8,7 +8,11 @@ import {
 } from "@angular/material/dialog";
 import { MatIconModule } from "@angular/material/icon";
 import { ApprovalScenarioService } from "app/entities/approval-scenario/approval-scenario.service";
-import { MaterialRequestService } from "../material-request.service";
+import {
+  MaterialRequestService,
+  stockParts,
+  stockQty,
+} from "../material-request.service";
 import { SourceLine, SourceResult } from "../material-request.models";
 
 export interface MaterialRequestSourceDialogData {
@@ -81,6 +85,7 @@ export class MaterialRequestSourceDialogComponent {
         this.loading = false;
         this.recalc();
         this.loadStock(r.lines);
+        this.loadParts(r.lines);
       },
       error: (e: {
         message?: string;
@@ -114,14 +119,6 @@ export class MaterialRequestSourceDialogComponent {
     this.result.lines.forEach((l) => this.recalcLine(l));
   }
 
-  /** Đổi part của 1 dòng → lấy lại tồn dòng đó */
-  onPartChange(l: SourceLine): void {
-    l.stockIssue = null;
-    l.stockReceive = null;
-    this.recalcLine(l);
-    this.loadStock([l]);
-  }
-
   get lines(): SourceLine[] {
     const f = this.filters;
     const has = (t: string, q: string): boolean =>
@@ -130,7 +127,7 @@ export class MaterialRequestSourceDialogComponent {
       (l) =>
         has(l.code, f.code) &&
         has(l.name, f.name) &&
-        has(l.partOptions.join(" ") || l.partNumber, f.pn) &&
+        has(`${l.partNumber} ${l.stockParts ?? ""}`, f.pn) &&
         has(String(l.norm), f.norm),
     );
   }
@@ -152,23 +149,9 @@ export class MaterialRequestSourceDialogComponent {
       .map((l) => l.code);
   }
 
-  /** Dòng có nhiều part mà chưa chọn */
-  get unpickedParts(): number {
-    return (this.result?.lines ?? []).filter(
-      (l) => l.partOptions.length > 1 && !l.partNumber,
-    ).length;
-  }
-
   /** Số mã sẽ chuyển (SL dự kiến > 0) */
   get pickCount(): number {
     return (this.result?.lines ?? []).filter((l) => l.expectQty > 0).length;
-  }
-
-  /** Còn dòng sẽ chuyển (SL > 0) mà chưa chọn part → chặn chuyển */
-  get blockedByPart(): boolean {
-    return (this.result?.lines ?? []).some(
-      (l) => l.expectQty > 0 && l.partOptions.length > 1 && !l.partNumber,
-    );
   }
 
   stockClass(l: SourceLine): string {
@@ -198,25 +181,44 @@ export class MaterialRequestSourceDialogComponent {
     l.expectQty = round(Math.max(l.needQty - (l.stockReceive ?? 0), 0));
   }
 
-  /** 1 lần gọi lấy tồn kho xuất + kho nhận cho các dòng đã có part */
+  /** Part đang có ở mọi kho — không phụ thuộc kho xuất / kho nhận đã chọn */
+  private loadParts(lines: SourceLine[]): void {
+    this.service
+      .getStock(
+        lines.map((l) => l.code),
+        [],
+        true,
+      )
+      .subscribe({
+        next: (stock) =>
+          lines.forEach(
+            (l) => (l.stockParts = stockParts(stock, l.code, "ALL")),
+          ),
+        error: () => {
+          lines.forEach((l) => (l.stockParts = ""));
+          this.stockError = "Không lấy được part trong kho";
+        },
+      });
+  }
+
+  /** 1 lần gọi lấy tồn kho xuất + kho nhận (theo mã SAP) của mọi dòng */
   private loadStock(lines: SourceLine[]): void {
     const from = this.data.fromWarehouse;
     const to = this.data.toWarehouse;
-    const targets = lines.filter((l) => l.partNumber);
-    if (!from || !to || !targets.length) {
+    if (!from || !to || !lines.length) {
       return;
     }
     this.stockLoading = true;
     this.service
-      .getStock([...new Set(targets.map((l) => l.partNumber))], [from, to])
+      .getStock(
+        lines.map((l) => l.code),
+        [from, to],
+      )
       .subscribe({
-        next: (rows) => {
-          const qty = (part: string, wh: string): number =>
-            rows.find((r) => r.partNumber === part && r.warehouseCode === wh)
-              ?.quantity ?? 0;
-          for (const l of targets) {
-            l.stockIssue = qty(l.partNumber, from);
-            l.stockReceive = qty(l.partNumber, to);
+        next: (stock) => {
+          for (const l of lines) {
+            l.stockIssue = stockQty(stock, l.code, from);
+            l.stockReceive = stockQty(stock, l.code, to);
             this.recalcLine(l);
           }
           this.stockLoading = false;

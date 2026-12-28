@@ -1,0 +1,50 @@
+// Nút icon dùng chung cho mọi bảng: viền xám, icon xanh; xoá = đỏ (.danger); đóng dialog = .plain
+.mr-icon-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  color: #2563eb;
+  padding: 0;
+  vertical-align: middle;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    line-height: 18px;
+  }
+
+  &:hover:not(:disabled) {
+    background: #eff6ff;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &.danger {
+    color: #dc2626;
+    border-color: #fecaca;
+    background: #fef2f2;
+
+    &:hover:not(:disabled) {
+      background: #fee2e2;
+    }
+  }
+
+  &.plain {
+    border: 0;
+    background: none;
+    color: #6b7280;
+  }
+}
+
+td .mr-icon-btn + .mr-icon-btn {
+  margin-left: 6px;
+}

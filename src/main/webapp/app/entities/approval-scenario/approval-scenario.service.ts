@@ -17,13 +17,13 @@ import { MaterialRequestApiService } from "app/entities/material-request/materia
 import { MR_API } from "app/entities/material-request/material-request-api.config";
 import {
   AppUser,
-  ApprovalScenario,
   ResolvedApprover,
-  ResolvedRequestApprover,
-  ScenarioGroup,
   SignGroup,
+  SsoGroup,
   Warehouse,
+  WarehouseGroup,
   WarehouseRole,
+  WarehouseScenario,
 } from "./approval-scenario.models";
 
 /** Danh sách kho ERP (10/2026) — bỏ các kho "Không sử dụng" (04, 16, 23–26) */
@@ -95,6 +95,10 @@ interface KeycloakUserDto {
   enabled?: boolean;
 }
 
+interface KeycloakGroupDto extends SsoGroup {
+  subGroups?: KeycloakGroupDto[];
+}
+
 /** Số user tối đa mỗi lần tìm (autocomplete) */
 const USER_SEARCH_MAX = 20;
 
@@ -109,7 +113,8 @@ interface ScenarioFullDto {
     /** thứ tự trong mảng = thứ tự ký */
     steps: {
       approvalGroupId: number;
-      approverUserId: string;
+      /** null = cả nhóm duyệt được */
+      approverUserId: string | null;
       approverUserName?: string;
     }[];
   }[];
@@ -139,7 +144,8 @@ function fromAreaId(id: number): string {
  * Kịch bản người duyệt — API BE (/api/approval-*). Dữ liệu tải 1 lần vào bộ nhớ để các hàm tra
  * cứu đồng bộ (resolve, group, user…) dùng được ở mọi màn; mỗi lần lưu / xoá thì tải lại.
  *
- * Người ký ở từng kho lưu theo bước (approverUserId); bước cũ chưa có người → coi là cả nhóm.
+ * Mỗi kho nhận 1 kịch bản (tên tự đặt "KB-Kho03"): area IMPORT = nhóm duyệt đề nghị, area EXPORT =
+ * nhóm chỉ ký trên phiếu. Mỗi nhóm 1 bước, không ghi người (cả nhóm); bước cũ có ghi người gộp về nhóm.
  */
 @Injectable({ providedIn: "root" })
 export class ApprovalScenarioService {
@@ -148,9 +154,8 @@ export class ApprovalScenarioService {
   users: AppUser[] = [];
 
   private groups: SignGroup[] = [];
-  private scenarios: ApprovalScenario[] = [];
   private groupDtos = new Map<number, GroupDto>();
-  private scenarioDtos = new Map<number, ScenarioDto>();
+  private scenarioDtos: ScenarioDto[] = [];
   private members: MemberDto[] = [];
   private areas: AreaDto[] = [];
   private steps: StepDto[] = [];
@@ -188,21 +193,53 @@ export class ApprovalScenarioService {
           },
         ),
       ),
-      map((list) =>
-        (list ?? [])
-          .filter((u) => u.enabled !== false)
-          // Gateway bỏ qua tham số max
-          .slice(0, USER_SEARCH_MAX)
-          .map((u) => ({
-            code: u.username,
-            // Keycloak công ty: họ ở firstName, tên đệm + tên ở lastName
-            name:
-              [u.firstName, u.lastName].filter(Boolean).join(" ") || u.username,
-            email: u.email,
-          })),
-      ),
+      // Gateway bỏ qua tham số max
+      map((list) => toAppUsers(list).slice(0, USER_SEARCH_MAX)),
       tap((list) => this.rememberUsers(list)),
     );
+  }
+
+  /** Mọi group trên SSO (kể cả group con) */
+  ssoGroups(): Observable<SsoGroup[]> {
+    const flat = (list: KeycloakGroupDto[]): SsoGroup[] =>
+      list.flatMap((g) => [
+        { id: g.id, name: g.name },
+        ...flat(g.subGroups ?? []),
+      ]);
+    return this.http
+      .get<KeycloakGroupDto[]>(this.api.endpoint(MR_API.ssoGroups))
+      .pipe(map((list) => flat(list ?? [])));
+  }
+
+  /** User đang hoạt động của 1 group SSO */
+  ssoGroupMembers(groupId: string): Observable<AppUser[]> {
+    return this.http
+      .get<
+        KeycloakUserDto[]
+      >(`${this.api.endpoint(MR_API.ssoGroups)}/${encodeURIComponent(groupId)}/members`)
+      .pipe(
+        map(toAppUsers),
+        tap((list) => this.rememberUsers(list)),
+      );
+  }
+
+  /** "mã - họ tên" của 1 tài khoản; chưa biết thì tra Keycloak, không có / lỗi → chỉ mã */
+  userLabel(code: string): Observable<string> {
+    const known = this.knownLabel(code);
+    return known !== code
+      ? of(known)
+      : this.searchUsers(code).pipe(
+          map(() => this.knownLabel(code)),
+          catchError(() => of(code)),
+        );
+  }
+
+  /** "mã - họ tên" nếu đã biết user, không thì chỉ mã */
+  knownLabel(code: string): string {
+    const u = this.users.find(
+      (x) => x.code.toLowerCase() === code.toLowerCase(),
+    );
+    return u && u.name !== u.code ? `${code} - ${u.name}` : code;
   }
 
   /** Lưu lại user đã thấy để user(code) trả được họ tên */
@@ -299,161 +336,146 @@ export class ApprovalScenarioService {
     return this.runInOrder(calls).pipe(switchMap(() => this.reload()));
   }
 
-  /** Các kho (theo kịch bản đang dùng) có dùng nhóm này */
+  /** Các kho đang gọi nhóm này */
   warehousesUsingGroup(id: number): string[] {
-    const codes: string[] = [];
-    for (const s of this.scenarios) {
-      for (const w of s.warehouses) {
-        if (w.warehouseCode && w.groups.some((g) => g.groupId === id)) {
-          codes.push(w.warehouseCode);
-        }
-      }
-    }
-    return codes;
+    const areaIds = this.steps
+      .filter((st) => st.approvalGroup?.id === id)
+      .map((st) => st.approvalScenarioArea?.id);
+    return [
+      ...new Set(
+        this.areas
+          .filter((a) => areaIds.includes(a.id))
+          .map((a) => fromAreaId(a.areaId)),
+      ),
+    ];
   }
 
-  getScenarios(): Observable<ApprovalScenario[]> {
+  /** Thành viên hiện tại của nhóm */
+  usersOf(g: WarehouseGroup): AppUser[] {
+    const codes = this.group(g.groupId)?.memberCodes ?? [];
+    return codes.map((c) => this.user(c) ?? { code: c, name: c });
+  }
+
+  /** BE lưu mã kho dạng số → kho mã chữ (IQC) chưa gán được kịch bản */
+  canAssign(warehouseCode: string): boolean {
+    return toAreaId(warehouseCode) !== null;
+  }
+
+  /** Kịch bản của mọi kho, theo thứ tự danh sách kho */
+  getWarehouseScenarios(): Observable<WarehouseScenario[]> {
     return this.ensureLoaded().pipe(
-      map(() => this.scenarios.map((s) => clone(s))),
+      map(() => WAREHOUSES.map((w) => this.scenarioOf(w.code))),
     );
   }
 
   /**
-   * Lưu kịch bản 1 lần gọi (BE tự xử lý kho + bước ký): POST /full khi tạo, PUT /{id}/full khi sửa
-   * (kho không còn trong body bị xoá, bước ký ghi lại theo thứ tự mới).
-   * Mỗi người được chọn trong 1 nhóm = 1 bước (approverUserId); khi tải lại, các bước liền nhau
-   * cùng nhóm được gộp lại thành 1 ô ký.
+   * Lưu kịch bản của 1 kho (BE tự xử lý kho + bước ký): POST /full khi chưa có, PUT /{id}/full khi sửa.
+   * Bỏ hết nhóm → chuyển ngừng dùng, giữ cấu hình cũ. Kịch bản khác còn gắn kho này (dữ liệu cũ:
+   * 1 kịch bản nhiều kho) → bỏ kho này ra để mỗi kho chỉ còn 1 kịch bản.
    */
-  saveScenario(scenario: ApprovalScenario): Observable<ApprovalScenario> {
-    const bad = scenario.warehouses.find(
-      (w) => w.warehouseCode && toAreaId(w.warehouseCode) === null,
-    );
-    if (bad) {
+  saveWarehouse(w: WarehouseScenario): Observable<void> {
+    const areaId = toAreaId(w.warehouseCode);
+    if (areaId === null) {
       return throwError(
-        () =>
-          new Error(
-            `Kho ${bad.warehouseCode} chưa lưu được (BE đang lưu mã kho dạng số).`,
-          ),
+        () => new Error(`Kho ${w.warehouseCode} chưa lưu được kịch bản`),
       );
     }
-    const body: ScenarioFullDto = {
-      ...(scenario.id ? { id: scenario.id } : {}),
-      name: scenario.name,
-      status: scenario.active ? "ACTIVE" : "INACTIVE",
-      areas: scenario.warehouses
-        .filter((w) => !!w.warehouseCode)
-        .map((w) => ({
-          areaId: toAreaId(w.warehouseCode!)!,
-          applyAs: w.role === "issue" ? "EXPORT" : "IMPORT",
-          steps: w.groups
-            .filter((g) => g.groupId != null)
-            .flatMap((g) =>
-              g.userCodes
-                .filter((c): c is string => !!c)
-                .map((c) => ({
-                  approvalGroupId: g.groupId!,
-                  approverUserId: c,
-                  approverUserName: this.user(c)?.name ?? c,
-                })),
-            ),
-        })),
-    };
-    const save$ = scenario.id
-      ? this.http.put<ScenarioDto>(
-          `${this.url("scenarios")}/${scenario.id}/full`,
-          body,
-        )
-      : this.http.post<ScenarioDto>(`${this.url("scenarios")}/full`, body);
-    return save$.pipe(
-      switchMap((saved) => {
-        const id = saved?.id ?? scenario.id;
-        return this.reload().pipe(
-          map(
-            () =>
-              this.scenarios.find((s) => s.id === id) ?? { ...scenario, id },
-          ),
-        );
-      }),
-    );
-  }
-
-  /** Xoá kịch bản: xoá bước → kho → kịch bản */
-  deleteScenario(id: number): Observable<void> {
-    const areas = this.areas.filter((a) => a.approvalScenario?.id === id);
-    return this.runInOrder([
-      ...this.removeAreaCalls(areas),
-      this.http.delete(`${this.url("scenarios")}/${id}`),
-    ]).pipe(switchMap(() => this.reload()));
-  }
-
-  /** Tra nhóm ký + người duyệt theo kho (mặc định theo kho nhận) */
-  resolve(
-    warehouseCode: string | null | undefined,
-    role: WarehouseRole = "receive",
-    scenarioId?: number | null,
-  ): ResolvedApprover | null {
-    if (!warehouseCode) {
-      return null;
+    const own = this.scenarioDtos.find((s) => s.id === w.id);
+    const areas = (["receive", "issue"] as const)
+      .filter((role) => w[role].length)
+      .map((role) => this.areaBody(areaId, role, w[role]));
+    const calls: Observable<unknown>[] = [];
+    if (own) {
+      calls.push(
+        areas.length
+          ? this.putScenario(own, "ACTIVE", areas)
+          : this.putScenario(own, "INACTIVE", this.savedAreas(own.id!)),
+      );
+    } else if (areas.length) {
+      calls.push(
+        this.http.post(`${this.url("scenarios")}/full`, {
+          name: this.newName(w.warehouseCode),
+          status: "ACTIVE",
+          areas,
+        }),
+      );
     }
-    const scenario = this.scenarios.find(
-      (s) =>
-        s.active &&
-        (scenarioId == null || s.id === scenarioId) &&
-        s.warehouses.some(
-          (w) => w.warehouseCode === warehouseCode && w.role === role,
-        ),
-    );
-    const row = scenario?.warehouses.find(
-      (w) => w.warehouseCode === warehouseCode && w.role === role,
-    );
-    if (!scenario || !row) {
-      return null;
+    for (const s of this.scenarioDtos) {
+      const all = this.savedAreas(s.id!);
+      const rest = all.filter((a) => a.areaId !== areaId);
+      if (
+        s.id === w.id ||
+        s.status !== "ACTIVE" ||
+        rest.length === all.length
+      ) {
+        continue;
+      }
+      calls.push(
+        rest.length
+          ? this.putScenario(s, "ACTIVE", rest)
+          : this.putScenario(s, "INACTIVE", all),
+      );
     }
-    return {
-      scenario: clone(scenario),
-      groups: row.groups
-        .map((g) => ({
-          group: this.group(g.groupId)!,
-          users: g.userCodes
-            .map((c) => this.user(c))
-            .filter((u): u is AppUser => !!u),
-        }))
-        .filter((g) => !!g.group),
-    };
+    return this.runInOrder(calls).pipe(
+      catchError((e: unknown) =>
+        this.reload().pipe(switchMap(() => throwError(() => e))),
+      ),
+      switchMap(() => this.reload()),
+    );
   }
 
-  /** Người duyệt của 1 đề nghị: kịch bản của kho nhận, không có thì kịch bản của kho xuất */
+  /** Các nhóm duyệt đề nghị về kho nhận; kho chưa gọi nhóm nào → null (kho xuất không duyệt đề nghị) */
   resolveRequest(
-    fromWarehouse: string | null | undefined,
     toWarehouse: string | null | undefined,
-    scenarioId?: number | null,
-  ): ResolvedRequestApprover | null {
-    return (
-      this.resolveRequests(fromWarehouse, toWarehouse, scenarioId)[0] ?? null
-    );
+  ): ResolvedApprover | null {
+    const warehouseCode = (toWarehouse ?? "").trim();
+    const groups = this.groupsOf(warehouseCode, "receive");
+    return groups.length
+      ? {
+          scenarioId: this.scenarioOf(warehouseCode).id,
+          warehouseCode,
+          groups,
+        }
+      : null;
   }
 
-  /** Như resolveRequest nhưng trả mọi kịch bản khớp (nhiều kịch bản có thể dùng chung 1 kho) */
-  resolveRequests(
-    fromWarehouse: string | null | undefined,
-    toWarehouse: string | null | undefined,
-    scenarioId?: number | null,
-  ): ResolvedRequestApprover[] {
-    const sides: [WarehouseRole, string][] = [
-      ["receive", (toWarehouse ?? "").trim()],
-      ["issue", (fromWarehouse ?? "").trim()],
-    ];
-    for (const [role, warehouseCode] of sides) {
-      const hits = this.scenarios
-        .filter((s) => scenarioId == null || s.id === scenarioId)
-        .map((s) => this.resolve(warehouseCode, role, s.id))
-        .filter((hit): hit is ResolvedApprover => !!hit)
-        .map((hit) => ({ ...hit, role, warehouseCode }));
-      if (hits.length) {
-        return hits;
+  /**
+   * Ô ký trên bản in, đều theo kịch bản của kho nhận: nhóm duyệt đề nghị rồi đến nhóm ký trên phiếu.
+   * Chỉ ghi tên người đã duyệt, các ô khác để trống ký tay.
+   * Chưa cấu hình gì → undefined (bản in dùng ô ký mặc định).
+   */
+  printSigners(
+    toWarehouse: string,
+    approvedBy: string | undefined,
+  ): { title: string; name: string }[] | undefined {
+    const approver = this.resolveRequest(toWarehouse);
+    const signed = approver && this.signedGroup(approver, approvedBy);
+    const boxes = new Map<number, { title: string; name: string }>();
+    for (const { group } of [
+      ...(approver?.groups ?? []),
+      ...this.groupsOf(toWarehouse.trim(), "issue"),
+    ]) {
+      boxes.set(group.id, {
+        title: group.printTitle,
+        name: signed?.groupId === group.id ? signed.name : "",
+      });
+    }
+    return boxes.size ? [...boxes.values()] : undefined;
+  }
+
+  /** Nhóm mà người đã duyệt thuộc về (đầu tiên) + họ tên; chưa duyệt / không thuộc nhóm nào → null */
+  signedGroup(
+    approver: ResolvedApprover,
+    approvedBy: string | undefined,
+  ): { groupId: number; name: string } | null {
+    const login = approvedBy?.toLowerCase();
+    for (const { group, users } of approver.groups) {
+      const u = users.find((x) => x.code.toLowerCase() === login);
+      if (u) {
+        return { groupId: group.id, name: u.name };
       }
     }
-    return [];
+    return null;
   }
 
   /** Tải lại toàn bộ cấu hình từ BE */
@@ -494,7 +516,7 @@ export class ApprovalScenarioService {
     this.areas = areas ?? [];
     this.steps = steps ?? [];
     this.groupDtos = new Map((groups ?? []).map((g) => [g.id!, g]));
-    this.scenarioDtos = new Map((scenarios ?? []).map((s) => [s.id!, s]));
+    this.scenarioDtos = scenarios ?? [];
 
     // Người trong các nhóm (họ tên lưu ở BE) để tra tên theo mã
     const users = new Map(this.users.map((u) => [u.code, u]));
@@ -521,56 +543,124 @@ export class ApprovalScenarioService {
         .filter((m) => m.approvalGroup?.id === g.id)
         .map((m) => m.userId),
     }));
-
-    this.scenarios = (scenarios ?? []).map((s) => ({
-      id: s.id!,
-      name: s.name,
-      active: s.status === "ACTIVE",
-      updatedBy: s.updatedBy ?? s.createdBy ?? "",
-      updatedAt: formatTime(s.updatedAt ?? s.createdAt),
-      warehouses: this.areas
-        .filter((a) => a.approvalScenario?.id === s.id)
-        .map((a) => ({
-          warehouseCode: fromAreaId(a.areaId),
-          role: (a.applyAs === "EXPORT" ? "issue" : "receive") as WarehouseRole,
-          groups: this.stepsToGroups(
-            this.steps
-              .filter((st) => st.approvalScenarioArea?.id === a.id)
-              .sort((x, y) => x.stepOrder - y.stepOrder),
-          ),
-        })),
-    }));
   }
 
-  /** Gộp các bước liền nhau cùng nhóm thành 1 ô ký; bước chưa có người (dữ liệu cũ) = cả nhóm */
-  private stepsToGroups(steps: StepDto[]): ScenarioGroup[] {
-    const out: ScenarioGroup[] = [];
-    for (const st of steps) {
-      const groupId = st.approvalGroup?.id ?? null;
-      const prev = out[out.length - 1];
-      const codes = st.approverUserId
-        ? [st.approverUserId]
-        : [...(this.group(groupId)?.memberCodes ?? [])];
-      if (prev && prev.groupId === groupId) {
-        prev.userCodes.push(
-          ...codes.filter((c) => !prev.userCodes.includes(c)),
-        );
-      } else {
-        out.push({ groupId, userCodes: codes });
+  /**
+   * Kịch bản riêng của kho: đang dùng → không có thì bản ngừng dùng (để dùng lại).
+   * Dữ liệu cũ có kịch bản khác đang gắn kho này → gộp nhóm của chúng vào.
+   */
+  private scenarioOf(warehouseCode: string): WarehouseScenario {
+    const areaId = toAreaId(warehouseCode);
+    const own = this.scenarioDtos
+      .filter((s) => {
+        const areas = this.areasOf(s.id!);
+        return areas.length > 0 && areas.every((a) => a.areaId === areaId);
+      })
+      .sort(
+        (a, b) => Number(b.status === "ACTIVE") - Number(a.status === "ACTIVE"),
+      )[0] as ScenarioDto | undefined;
+    const active = this.scenarioDtos.filter(
+      (s) =>
+        s.status === "ACTIVE" &&
+        this.areasOf(s.id!).some((a) => a.areaId === areaId),
+    );
+    const used = active.length ? active : own ? [own] : [];
+    const groups = (role: WarehouseRole): WarehouseGroup[] => {
+      const out: WarehouseGroup[] = [];
+      for (const s of used) {
+        for (const a of this.areasOf(s.id!)) {
+          if (a.areaId === areaId && roleOf(a) === role) {
+            out.push(
+              ...this.areaGroups(a).filter(
+                (g) => !out.some((x) => x.groupId === g.groupId),
+              ),
+            );
+          }
+        }
       }
-    }
-    return out;
+      return out;
+    };
+    const latest = used[0] as ScenarioDto | undefined;
+    return {
+      warehouseCode,
+      id: own?.id ?? null,
+      active: active.length > 0,
+      receive: groups("receive"),
+      issue: groups("issue"),
+      updatedBy: latest?.updatedBy ?? latest?.createdBy ?? "",
+      updatedAt: formatTime(latest?.updatedAt ?? latest?.createdAt),
+    };
   }
 
-  /** Xoá các bước rồi tới kho (BE không xoá dây chuyền) */
-  private removeAreaCalls(areas: AreaDto[]): Observable<unknown>[] {
-    const ids = new Set(areas.map((a) => a.id));
-    return [
-      ...this.steps
-        .filter((st) => ids.has(st.approvalScenarioArea?.id))
-        .map((st) => this.http.delete(`${this.url("steps")}/${st.id}`)),
-      ...areas.map((a) => this.http.delete(`${this.url("areas")}/${a.id}`)),
-    ];
+  /** Nhóm + người ký đang dùng của kho ở 1 vai trò */
+  private groupsOf(
+    warehouseCode: string,
+    role: WarehouseRole,
+  ): ResolvedApprover["groups"] {
+    const s = this.scenarioOf(warehouseCode);
+    return s.active
+      ? s[role]
+          .map((g) => ({
+            group: this.group(g.groupId)!,
+            users: this.usersOf(g),
+          }))
+          .filter((g) => !!g.group)
+      : [];
+  }
+
+  private areasOf(scenarioId: number): AreaDto[] {
+    return this.areas.filter((a) => a.approvalScenario?.id === scenarioId);
+  }
+
+  /** Các nhóm của area theo thứ tự bước; bước cũ ghi từng người cùng nhóm → gộp 1 nhóm */
+  private areaGroups(area: AreaDto): WarehouseGroup[] {
+    const ids = this.steps
+      .filter((st) => st.approvalScenarioArea?.id === area.id)
+      .sort((x, y) => x.stepOrder - y.stepOrder)
+      .map((st) => st.approvalGroup?.id)
+      .filter((id): id is number => id != null);
+    return [...new Set(ids)].map((groupId) => ({ groupId }));
+  }
+
+  /** Các kho đang lưu của kịch bản, dạng body để PUT lại */
+  private savedAreas(scenarioId: number): ScenarioFullDto["areas"] {
+    return this.areasOf(scenarioId).map((a) =>
+      this.areaBody(a.areaId, roleOf(a), this.areaGroups(a)),
+    );
+  }
+
+  private areaBody(
+    areaId: number,
+    role: WarehouseRole,
+    groups: WarehouseGroup[],
+  ): ScenarioFullDto["areas"][number] {
+    return {
+      areaId,
+      applyAs: role === "issue" ? "EXPORT" : "IMPORT",
+      steps: groups.map((g) => ({
+        approvalGroupId: g.groupId,
+        approverUserId: null,
+      })),
+    };
+  }
+
+  private putScenario(
+    s: ScenarioDto,
+    status: ScenarioDto["status"],
+    areas: ScenarioFullDto["areas"],
+  ): Observable<unknown> {
+    const body: ScenarioFullDto = { id: s.id, name: s.name, status, areas };
+    return this.http.put(`${this.url("scenarios")}/${s.id}/full`, body);
+  }
+
+  /** Tên kịch bản là duy nhất ở BE → trùng thì thêm số */
+  private newName(warehouseCode: string): string {
+    const base = `KB-Kho${warehouseCode}`;
+    let name = base;
+    for (let i = 2; this.scenarioDtos.some((s) => s.name === name); i++) {
+      name = `${base} (${i})`;
+    }
+    return name;
   }
 
   /** Gọi lần lượt (giữ thứ tự xoá → tạo); rỗng thì xong ngay */
@@ -625,8 +715,19 @@ export function apiErrorText(e: unknown, fallback: string): string {
   );
 }
 
-function clone<T>(v: T): T {
-  return JSON.parse(JSON.stringify(v)) as T;
+function toAppUsers(list: KeycloakUserDto[] | null): AppUser[] {
+  return (list ?? [])
+    .filter((u) => u.enabled !== false)
+    .map((u) => ({
+      code: u.username,
+      // Keycloak công ty: họ ở firstName, tên đệm + tên ở lastName
+      name: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.username,
+      email: u.email,
+    }));
+}
+
+function roleOf(a: AreaDto): WarehouseRole {
+  return a.applyAs === "EXPORT" ? "issue" : "receive";
 }
 
 /** ISO → dd/MM/yyyy HH:mm */

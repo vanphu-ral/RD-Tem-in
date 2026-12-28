@@ -4,9 +4,9 @@ import { catchError, map, mergeMap, take, tap } from "rxjs/operators";
 import { AccountService } from "app/core/auth/account.service";
 import { SsoUserService } from "app/entities/info-tem-ncc/services/sso-user.service";
 import { ApprovalScenarioService } from "app/entities/approval-scenario/approval-scenario.service";
-import { ResolvedRequestApprover } from "app/entities/approval-scenario/approval-scenario.models";
+import { ResolvedApprover } from "app/entities/approval-scenario/approval-scenario.models";
 import { MaterialRequestService } from "./material-request.service";
-import { MaterialRequest, ScenarioChoice } from "./material-request.models";
+import { MaterialRequest, ApproveCheck } from "./material-request.models";
 
 /** Chuông thông báo: chỉ tính phiếu SAP chưa lưu tạo trong số ngày này */
 export const SAP_RECENT_DAYS = 7;
@@ -33,7 +33,7 @@ export class MaterialRequestApprovalService {
     private account: AccountService,
   ) {}
 
-  /** Đọc tài khoản + quyền kho; gọi trước khi dùng choices() / canApprove() */
+  /** Đọc tài khoản + quyền kho; gọi trước khi dùng check() / canApprove() */
   loadAccount(): Observable<void> {
     return forkJoin([
       this.account.identity().pipe(take(1)),
@@ -48,25 +48,13 @@ export class MaterialRequestApprovalService {
   }
 
   canApprove(r: MaterialRequest): boolean {
-    return (
-      r.status === "pending" && this.choices(r).some((c) => !c.blockedReason)
-    );
+    return r.status === "pending" && !this.check(r).blockedReason;
   }
 
-  /**
-   * Các kịch bản duyệt được của phiếu: phiếu đã chọn kịch bản → chỉ kịch bản đó; chưa chọn
-   * (SAP / Planning) → mọi kịch bản khớp kho; không có kịch bản nào → 1 lựa chọn approver = null.
-   */
-  choices(r: MaterialRequest): ScenarioChoice[] {
-    const all = this.scenarios.resolveRequests(
-      r.fromWarehouse,
-      r.toWarehouse,
-      r.scenarioId,
-    );
-    return (all.length ? all : [null]).map((approver) => ({
-      approver,
-      blockedReason: this.approveBlock(r, approver),
-    }));
+  /** Người bất kỳ trong các nhóm duyệt đề nghị của kho nhận là duyệt được */
+  check(r: MaterialRequest): ApproveCheck {
+    const approver = this.scenarios.resolveRequest(r.toWarehouse);
+    return { approver, blockedReason: this.approveBlock(r, approver) };
   }
 
   /** Các đề nghị đang chờ mà tài khoản duyệt được: phiếu đã lưu + phiếu SAP gần đây chưa lưu */
@@ -82,6 +70,16 @@ export class MaterialRequestApprovalService {
         rows: [...saved.filter((r) => this.canApprove(r)), ...(sap ?? [])],
         sapFailed: !sap,
       })),
+    );
+  }
+
+  /** Đề nghị đã duyệt, chờ / đang xuất từ kho tài khoản quản lý (whsCode) — việc của bên kho xuất */
+  toExport(): Observable<MaterialRequest[]> {
+    return this.loadAccount().pipe(
+      mergeMap(() => this.service.getRequests(["approved", "exporting"])),
+      map((rows) =>
+        rows.filter((r) => this.myWarehouses.includes(r.fromWarehouse)),
+      ),
     );
   }
 
@@ -130,12 +128,12 @@ export class MaterialRequestApprovalService {
   }
 
   /**
-   * Lý do tài khoản không duyệt được phiếu theo 1 kịch bản ("" = duyệt được): phải quản lý kho mà
+   * Lý do tài khoản không duyệt được phiếu theo kịch bản của kho nhận ("" = duyệt được): phải quản lý kho mà
    * kịch bản áp dụng và nằm trong nhóm duyệt; phiếu chưa có kịch bản → chỉ xét kho nhận.
    */
   private approveBlock(
     r: MaterialRequest,
-    res: ResolvedRequestApprover | null,
+    res: ResolvedApprover | null,
   ): string {
     const warehouse = res?.warehouseCode ?? r.toWarehouse.trim();
     if (!this.myWarehouses.includes(warehouse)) {
@@ -145,7 +143,7 @@ export class MaterialRequestApprovalService {
       g.users.some((u) => u.code.toLowerCase() === this.myLogin),
     );
     return res && !inGroup
-      ? `Tài khoản không thuộc nhóm duyệt của kịch bản ${res.scenario.name}.`
+      ? `Tài khoản không thuộc nhóm duyệt đề nghị của kho ${warehouse}.`
       : "";
   }
 }

@@ -26,3 +26,17 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+
+.em-pick {
+  display: flex;
+  gap: 8px;
+
+  .mr-select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mr-btn {
+    flex: none;
+  }
+}
