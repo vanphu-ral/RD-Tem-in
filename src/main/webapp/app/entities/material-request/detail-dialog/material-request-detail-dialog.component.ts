@@ -10,25 +10,30 @@ import { MatIconModule } from "@angular/material/icon";
 import { AccountService } from "app/core/auth/account.service";
 import { NotificationService } from "app/entities/list-material/services/notification.service";
 import { ApprovalScenarioService } from "app/entities/approval-scenario/approval-scenario.service";
-import { ResolvedRequestApprover } from "app/entities/approval-scenario/approval-scenario.models";
+import {
+  AppUser,
+  ResolvedApprover,
+} from "app/entities/approval-scenario/approval-scenario.models";
 import { MrConfirmService } from "../shared/mr-confirm-dialog.component";
 import {
   MaterialRequestService,
   splitParts,
+  stockQty,
 } from "../material-request.service";
 import {
   MaterialRequest,
   MaterialRequestItem,
   STATUS_LABEL,
-  ScenarioChoice,
+  SapWarehouseStock,
+  ApproveCheck,
 } from "../material-request.models";
 
 export interface MaterialRequestDetailDialogData {
   request: MaterialRequest;
   /** Mở từ màn Phê duyệt */
   approveView?: boolean;
-  /** Màn Phê duyệt + phiếu chờ duyệt: các kịch bản để duyệt; không có → chỉ xem */
-  choices?: ScenarioChoice[];
+  /** Màn Phê duyệt + phiếu chờ duyệt; không có → chỉ xem */
+  check?: ApproveCheck;
 }
 
 /** Xem chi tiết đề nghị; đề nghị chờ duyệt thì duyệt / từ chối ngay tại đây */
@@ -41,9 +46,8 @@ export interface MaterialRequestDetailDialogData {
 })
 export class MaterialRequestDetailDialogComponent implements OnInit {
   r: MaterialRequest;
-  readonly choices: ScenarioChoice[];
-  /** Kịch bản đang chọn; mặc định = kịch bản đầu tiên tài khoản duyệt được */
-  choice: ScenarioChoice | null;
+  readonly check?: ApproveCheck;
+  readonly approver: ResolvedApprover | null;
   busy = false;
   /** Ô tìm ở header bảng vật tư; stock: "enough" = đủ, "short" = tồn kho xuất < SL yêu cầu */
   filters = { code: "", name: "", unit: "", part: "", stock: "" };
@@ -51,10 +55,7 @@ export class MaterialRequestDetailDialogComponent implements OnInit {
   readonly isMobile = window.innerWidth <= 768;
   approveView: boolean;
   private stockState: "loading" | "done" | "error" = "loading";
-  /** Tồn theo "part|kho" */
-  private stock = new Map<string, number>();
-  /** Chỉ xem: kịch bản của phiếu */
-  private viewApprover: ResolvedRequestApprover | null = null;
+  private stock: SapWarehouseStock[] = [];
   private me = "";
   private meLogin = "";
 
@@ -72,19 +73,11 @@ export class MaterialRequestDetailDialogComponent implements OnInit {
   ) {
     this.r = data.request;
     this.approveView = !!data.approveView;
-    this.choices = data.choices ?? [];
-    this.choice =
-      this.choices.find((c) => !c.blockedReason) ?? this.choices[0] ?? null;
+    this.check = data.check;
+    this.approver = scenarios.resolveRequest(this.r.toWarehouse);
   }
 
   ngOnInit(): void {
-    if (!this.choice) {
-      this.viewApprover = this.scenarios.resolveRequest(
-        this.r.fromWarehouse,
-        this.r.toWarehouse,
-        this.r.scenarioId,
-      );
-    }
     this.loadStock();
     this.account.identity().subscribe((a) => {
       if (a) {
@@ -99,15 +92,24 @@ export class MaterialRequestDetailDialogComponent implements OnInit {
   }
 
   get canApprove(): boolean {
-    return !!this.choice && !this.choice.blockedReason;
+    return !!this.check && !this.check.blockedReason;
   }
 
-  get approver(): ResolvedRequestApprover | null {
-    return this.choice ? this.choice.approver : this.viewApprover;
+  /** Tên người đã duyệt nếu thuộc nhóm này, "" nếu không */
+  signedName(groupId: number): string {
+    const signed =
+      this.approver &&
+      this.r.status !== "rejected" &&
+      this.scenarios.signedGroup(this.approver, this.r.approvedBy);
+    return signed && signed.groupId === groupId ? signed.name : "";
+  }
+
+  userNames(users: AppUser[]): string {
+    return users.map((u) => `${u.code} - ${u.name}`).join("\n");
   }
 
   get blockedReason(): string {
-    return this.choice?.blockedReason ?? "";
+    return this.check?.blockedReason ?? "";
   }
 
   /** Vật tư sau khi lọc ở header */
@@ -127,24 +129,38 @@ export class MaterialRequestDetailDialogComponent implements OnInit {
     );
   }
 
-  /** Các part của dòng — dòng chưa có part vẫn trả 1 phần tử rỗng để hiện 1 dòng */
+  /** Part khai trên phiếu + part khác đang có trong kho; không có part nào vẫn trả 1 phần tử rỗng */
   partsOf(i: MaterialRequestItem): string[] {
-    const parts = splitParts(i.partNumber);
-    return parts.length ? parts : [""];
+    const parts = new Set([
+      ...splitParts(i.partNumber),
+      ...this.stock
+        .filter((s) => s.sapCode === i.code)
+        .map((s) => s.partNumber),
+    ]);
+    return parts.size ? [...parts] : [""];
   }
 
-  /** Số tồn của 1 part tại 1 kho; không có tồn → 0 */
-  stockOf(part: string, warehouse: string): string {
-    if (!part) {
-      return "Chưa có part";
-    }
+  /** Part có trong kho nhưng không khai trên phiếu */
+  isStockOnly(i: MaterialRequestItem, part: string): boolean {
+    return !!part && !splitParts(i.partNumber).includes(part);
+  }
+
+  /** Số tồn của 1 part của vật tư tại 1 kho; không có tồn → 0 */
+  stockOf(i: MaterialRequestItem, part: string, warehouse: string): string {
     if (!warehouse) {
       return "Chưa có kho";
     }
     if (this.stockState !== "done") {
       return this.stockState === "error" ? "Lỗi tra tồn" : "Đang tra...";
     }
-    return formatNumber(this.stock.get(`${part}|${warehouse}`) ?? 0, "vi");
+    return formatNumber(
+      stockQty(
+        this.stock.filter((s) => s.partNumber === part),
+        i.code,
+        warehouse,
+      ),
+      "vi",
+    );
   }
 
   /** Số mã có tồn kho xuất thấp hơn SL yêu cầu */
@@ -189,10 +205,9 @@ export class MaterialRequestDetailDialogComponent implements OnInit {
   private decide(status: "approved" | "rejected", reason?: string): void {
     const verb = status === "approved" ? "duyệt" : "từ chối";
     this.busy = true;
-    // Lưu kịch bản dùng để duyệt → ô ký trên bản in theo đúng kịch bản này
     const request = {
       ...this.r,
-      scenarioId: this.approver?.scenario.id ?? this.r.scenarioId,
+      scenarioId: this.approver?.scenarioId ?? this.r.scenarioId,
     };
     this.service.decide(request, status, this.meLogin, reason).subscribe({
       next: () => {
@@ -206,37 +221,28 @@ export class MaterialRequestDetailDialogComponent implements OnInit {
     });
   }
 
-  /**
-   * Tồn tại kho xuất / kho nhận theo part. 1 vật tư nhiều part (phiếu Planning / SAP) → tra từng
-   * part, tồn của vật tư = tổng các part. Không có tồn → 0.
-   */
+  /** Tồn tại kho xuất / kho nhận theo mã SAP; tồn của vật tư = tổng mọi part trong kho */
   private loadStock(): void {
     const { fromWarehouse: from, toWarehouse: to } = this.r;
-    const parts = [...new Set(this.r.items.flatMap((i) => this.partsOf(i)))];
-    const whs = [...new Set([from, to].filter(Boolean))];
-    if (!parts.filter(Boolean).length || !whs.length) {
+    if (!this.r.items.length || (!from && !to)) {
       return;
     }
-    this.service.getStock(parts.filter(Boolean), whs).subscribe({
-      next: (stock) => {
-        for (const s of stock) {
-          this.stock.set(`${s.partNumber}|${s.warehouseCode}`, s.quantity);
-        }
-        const total = (i: MaterialRequestItem, wh: string): number | null =>
-          i.partNumber.trim() && wh
-            ? this.partsOf(i).reduce(
-                (sum, p) => sum + (this.stock.get(`${p}|${wh}`) ?? 0),
-                0,
-              )
-            : null;
-        this.r.items = this.r.items.map((i) => ({
-          ...i,
-          stockIssue: total(i, from),
-          stockReceive: total(i, to),
-        }));
-        this.stockState = "done";
-      },
-      error: () => (this.stockState = "error"),
-    });
+    this.service
+      .getStock(
+        this.r.items.map((i) => i.code),
+        [from, to],
+      )
+      .subscribe({
+        next: (stock) => {
+          this.stock = stock;
+          this.r.items = this.r.items.map((i) => ({
+            ...i,
+            stockIssue: from ? stockQty(stock, i.code, from) : null,
+            stockReceive: to ? stockQty(stock, i.code, to) : null,
+          }));
+          this.stockState = "done";
+        },
+        error: () => (this.stockState = "error"),
+      });
   }
 }

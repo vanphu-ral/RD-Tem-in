@@ -73,6 +73,16 @@
   margin: 12px 0 16px;
 }
 
+.sg-sso {
+  margin-top: 12px;
+}
+
+.sg-sso-spin {
+  position: absolute;
+  right: 12px;
+  top: calc(50% - 7px);
+}
+
 .sg-bar {
   display: flex;
   align-items: center;
@@ -108,3 +118,15 @@
 }
 
 @import "../ac-panel";
+
+/* Nhóm đông: bảng cuộn trong khung, header đứng yên */
+.sg-members {
+  max-height: max(240px, calc(100vh - 520px));
+  overflow: auto;
+
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}

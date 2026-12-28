@@ -11,7 +11,9 @@ import com.mycompany.myapp.service.WarehouseStockService;
 import com.mycompany.myapp.service.dto.InventoryDTO;
 import com.mycompany.myapp.service.dto.InventoryRequestDTO;
 import com.mycompany.myapp.service.dto.PartWarehouseStockDTO;
+import com.mycompany.myapp.service.dto.SapWarehouseStockDTO;
 import com.mycompany.myapp.service.dto.StockByPartsRequestDTO;
+import com.mycompany.myapp.service.dto.StockBySapsRequestDTO;
 import com.mycompany.myapp.service.dto.WarehouseSummaryRequestDTO;
 import com.mycompany.panacimmc.domain.Inventory;
 import com.mycompany.panacimmc.domain.InventoryResponse;
@@ -37,6 +39,14 @@ public class InventoryController {
         @RequestBody StockByPartsRequestDTO request
     ) {
         return this.warehouseStockService.getStockByParts(request);
+    }
+
+    /** Tồn WMS nhiều mã SAP tại nhiều kho ERP, tách theo part đang có trong kho. */
+    @PostMapping("/stock-by-saps")
+    public List<SapWarehouseStockDTO> getStockBySaps(
+        @RequestBody StockBySapsRequestDTO request
+    ) {
+        return this.warehouseStockService.getStockBySaps(request);
     }
 
     @PostMapping("")

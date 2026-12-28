@@ -4,6 +4,11 @@ import { catchError, map, switchMap, tap } from "rxjs/operators";
 import { saveAs } from "file-saver";
 import { ApprovalScenarioService } from "app/entities/approval-scenario/approval-scenario.service";
 import {
+  MaterialRequestService,
+  stockQty,
+} from "app/entities/material-request/material-request.service";
+import { EXTRA_MATERIAL_NOTE } from "./extra-material";
+import {
   printTransferRequests,
   TransferPrintDoc,
 } from "../print/transfer-request-print.util";
@@ -34,6 +39,7 @@ export class TransferService {
   constructor(
     private exportService: WarehouseExportService,
     private scenarios: ApprovalScenarioService,
+    private materialRequests: MaterialRequestService,
   ) {}
 
   /** Tải phiếu + các phiên; cập nhật luôn tiến độ của dòng ở danh sách cho khớp */
@@ -59,6 +65,8 @@ export class TransferService {
             r.sessions.flatMap((s) => s.lines).reduce((n, l) => n + l.boxes, 0),
             r.sessions.length,
           );
+          this.loadStock(r);
+          this.loadUserLabels(r);
         }
       }),
     );
@@ -119,7 +127,7 @@ export class TransferService {
   }
 
   extraCount(r: TransferRequest): number {
-    return r.sessions.reduce((s, ss) => s + ss.extras.length, 0);
+    return r.items.filter((i) => i.extra).length;
   }
 
   percent(r: TransferRequest): number {
@@ -140,23 +148,48 @@ export class TransferService {
     );
   }
 
-  /** Phiếu Đề nghị lĩnh: ô ký lấy theo kịch bản của phiếu (kho nhận, không có → kho xuất) */
+  /** Tồn thật tại kho xuất lúc mở phiếu; lỗi → để trống */
+  private loadStock(r: TransferRequest): void {
+    if (!r.fromWhs || !r.items.length) {
+      return;
+    }
+    r.stockLoading = true;
+    this.materialRequests
+      .getStock(
+        r.items.map((i) => i.code),
+        [r.fromWhs],
+      )
+      .subscribe({
+        next: (stock) => {
+          r.items.forEach(
+            (i) => (i.stockIssue = stockQty(stock, i.code, r.fromWhs)),
+          );
+          r.stockLoading = false;
+        },
+        error: () => (r.stockLoading = false),
+      });
+  }
+
+  private loadUserLabels(r: TransferRequest): void {
+    const codes = new Set(
+      [r.approver, ...r.sessions.map((s) => s.by)].filter(Boolean),
+    );
+    codes.forEach((code) =>
+      this.scenarios
+        .userLabel(code)
+        .subscribe((label) => (r.userLabels[code] = label)),
+    );
+  }
+
+  /** Phiếu Đề nghị lĩnh: ô ký theo kịch bản của kho nhận */
   private printDoc(
     r: TransferRequest,
     session?: TransferSession | null,
   ): TransferPrintDoc {
-    const resolved = this.scenarios.resolveRequest(
-      r.fromWhs,
-      r.toWhs,
-      r.scenarioId,
-    );
     const sessions = session ? [session] : r.sessions;
     return {
       deliveryDate: r.requestDate,
-      signers: resolved?.groups.map((g) => ({
-        title: g.group.printTitle,
-        name: g.users.map((u) => u.name).join(", "),
-      })),
+      signers: this.scenarios.printSigners(r.toWhs, r.approver),
       lines: r.items
         .filter((i) => !session || this.exported(sessions, i.code) > 0)
         .map((i) => ({
@@ -171,7 +204,7 @@ export class TransferService {
           issuedQty: this.exported(sessions, i.code),
           fromLabel: r.fromArea,
           toLabel: r.toArea,
-          note: r.note,
+          note: i.extra ? EXTRA_MATERIAL_NOTE : r.note,
         })),
     };
   }
@@ -209,6 +242,7 @@ export class TransferService {
           uom: i.uom ?? "",
           requiredQty: i.requiredQty,
           stockIssue: null,
+          extra: !!i.extra,
         });
       }
     }
@@ -222,7 +256,6 @@ export class TransferService {
       toWhs: first?.toWhsCode ?? "",
       toArea: row.warehouse,
       approver: row.approver ?? "",
-      scenarioId: row.scenarioId,
       approvedAt: row.approvedAt ?? "",
       requestDate: row.requestDate,
       source:
@@ -235,6 +268,8 @@ export class TransferService {
       sapClosed: false,
       items: [...items.values()],
       sessions: sessions.map((s) => this.toSession(s, items)),
+      stockLoading: false,
+      userLabels: {},
     };
     // Đủ SL không tự hoàn thành — theo trạng thái người dùng đã chốt ở phiếu
     r.status =

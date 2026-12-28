@@ -1,4 +1,4 @@
-import type { ResolvedRequestApprover } from "app/entities/approval-scenario/approval-scenario.models";
+import type { ResolvedApprover } from "app/entities/approval-scenario/approval-scenario.models";
 import type { MaterialRequisitionDto } from "./material-request-api.service";
 
 /**
@@ -33,6 +33,8 @@ export interface MaterialInfo {
   /** Thông số kỹ thuật, nhà cung cấp — chỉ BOM có; chỉ để xem, không lưu */
   spec?: string;
   vendor?: string;
+  /** Các part đang có trong kho xuất, vd "A,B"; chỉ để xem, không lưu */
+  stockParts?: string;
   /** Tổng tồn kho (mọi kho) — null: chưa có dữ liệu tồn */
   stockTotal: number | null;
   /** Tồn kho xuất */
@@ -82,10 +84,10 @@ export interface MaterialRequest {
 export interface SourceLine {
   code: string;
   name: string;
-  /** Part đang chọn để lấy tồn — "" khi có nhiều part mà chưa chọn */
+  /** Part theo BOM / SAP, nhiều part cách nhau dấu phẩy: "A,B" */
   partNumber: string;
-  /** Các part number có thể chọn (BOM/OITM có thể trả nhiều part) */
-  partOptions: string[];
+  /** Các part đang có trong kho xuất, vd "A,B" */
+  stockParts?: string;
   /** ĐVT — có khi lấy từ BOM QMS */
   unit?: string;
   group?: string;
@@ -102,10 +104,13 @@ export interface SourceLine {
   expectQty: number;
 }
 
-/** Tồn WMS 1 part tại 1 kho ERP — POST /api/inventory/stock-by-parts */
-export interface PartWarehouseStock {
-  partNumber: string;
+/** Tồn WMS của 1 mã SAP tại 1 kho ERP, tách theo part trong kho — POST /api/inventory/stock-by-saps */
+export interface SapWarehouseStock {
+  sapCode: string;
+  /** "ALL" = tổng mọi kho (không tách part) */
   warehouseCode: string;
+  /** "" = thùng không khai part */
+  partNumber: string;
   quantity: number;
 }
 
@@ -118,10 +123,10 @@ export interface SourceResult {
   lines: SourceLine[];
 }
 
-/** 1 kịch bản có thể dùng để duyệt phiếu */
-export interface ScenarioChoice {
-  /** null: kho của phiếu chưa có kịch bản */
-  approver: ResolvedRequestApprover | null;
-  /** Lý do tài khoản không duyệt được theo kịch bản này ("" = duyệt được) */
+/** Tài khoản đang đăng nhập có duyệt được phiếu không */
+export interface ApproveCheck {
+  /** null: kho nhận chưa có kịch bản */
+  approver: ResolvedApprover | null;
+  /** Lý do tài khoản không duyệt được ("" = duyệt được) */
   blockedReason: string;
 }

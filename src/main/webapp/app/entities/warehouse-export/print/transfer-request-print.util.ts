@@ -232,7 +232,7 @@ function renderDoc(d: TransferPrintDoc): string {
       ${groups}
     </table>
     <div class="total">
-      <div class="box"><span>Tổng cộng:</span><span>${num(requested)}</span></div>
+      <div class="box"><span>Tổng SL đề nghị:</span><span>${num(requested)}</span></div>
       <div class="box"><span>Tổng thực xuất:</span><span>${num(issued)}</span></div>
     </div>
     <div class="sign" style="grid-template-columns: repeat(${signers.length}, 1fr)">${signCells}</div>

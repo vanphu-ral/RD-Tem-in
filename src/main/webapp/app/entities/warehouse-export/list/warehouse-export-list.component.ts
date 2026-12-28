@@ -34,6 +34,7 @@ import {
 import {
   WarehouseExportDialogComponent,
   WarehouseExportDialogData,
+  WarehouseExportDialogResult,
 } from "../warehouse-export-dialog.component";
 import { openChoiceDialog } from "app/entities/info-tem-ncc/shared/choice-dialog/choice-dialog.component";
 import { ClampTipDirective } from "app/shared/clamp-tip/clamp-tip.directive";
@@ -122,6 +123,9 @@ interface RequestFilters {
   remark: string;
 }
 
+/** Trạng thái lọc mặc định: phiếu còn phải xuất */
+const STATUS_TO_EXPORT = `${REQUISITION_STATUS.APPROVED},${REQUISITION_STATUS.EXPORTING}`;
+
 const EMPTY_REQUEST_FILTERS: RequestFilters = {
   docEntry: "",
   docDate: "",
@@ -131,7 +135,7 @@ const EMPTY_REQUEST_FILTERS: RequestFilters = {
   uPurNvGiao: "",
   uPurNvNhan: "",
   approver: "",
-  status: "",
+  status: STATUS_TO_EXPORT,
   source: "",
   remark: "",
 };
@@ -169,7 +173,7 @@ export interface WarehouseExportListRouteData {
    * Xuất kho khuyến nghị = PLANNING. Không khai báo → mọi nguồn.
    */
   sources?: string[];
-  /** Chỉ hiện phiếu có kho xuất / kho nhận thuộc kho được gán cho tài khoản (claim whsCode) */
+  /** Chỉ hiện phiếu có kho xuất thuộc kho được gán cho tài khoản (claim whsCode) */
   byWarehouse?: boolean;
 }
 
@@ -221,6 +225,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
   requestFilters: RequestFilters = { ...EMPTY_REQUEST_FILTERS };
   /** Tab trạng thái phiếu (Xuất chuyển kho / Xuất kho khuyến nghị) */
   readonly requestStatusTabs = [
+    { value: STATUS_TO_EXPORT, label: "Chờ + Đang xuất" },
     { value: "", label: "Tất cả phiếu" },
     { value: REQUISITION_STATUS.APPROVED, label: "Chờ xuất" },
     { value: REQUISITION_STATUS.EXPORTING, label: "Đang xuất" },
@@ -413,7 +418,10 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
   get hasRequestFilter(): boolean {
     return (
       this.showRequestFilters &&
-      Object.values(this.requestFilters).some((v) => v.trim() !== "")
+      Object.entries(this.requestFilters).some(
+        ([k, v]) =>
+          v.trim() !== EMPTY_REQUEST_FILTERS[k as keyof RequestFilters],
+      )
     );
   }
 
@@ -997,30 +1005,34 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
     requisitionIds?: number[],
   ): void {
     this.dialog
-      .open<WarehouseExportDialogComponent, WarehouseExportDialogData, boolean>(
+      .open<
         WarehouseExportDialogComponent,
-        {
-          width: "100vw",
-          height: "100vh",
-          maxWidth: "100vw",
-          maxHeight: "100vh",
-          panelClass: "warehouse-export-dialog-panel",
-          autoFocus: false,
-          disableClose: true,
-          data: {
-            requestCodes,
-            requisitionIds,
-            sessionId,
-            mode: this.config.mode,
-            title: this.config.title,
-            hidePrint: this.config.sources?.includes("PLANNING"),
-          },
+        WarehouseExportDialogData,
+        WarehouseExportDialogResult
+      >(WarehouseExportDialogComponent, {
+        width: "100vw",
+        height: "100vh",
+        maxWidth: "100vw",
+        maxHeight: "100vh",
+        panelClass: "warehouse-export-dialog-panel",
+        autoFocus: false,
+        disableClose: true,
+        data: {
+          requestCodes,
+          requisitionIds,
+          sessionId,
+          mode: this.config.mode,
+          title: this.config.title,
+          hidePrint: this.config.sources?.includes("PLANNING"),
         },
-      )
+      })
       .afterClosed()
       .subscribe((done) => {
-        // Đóng chi tiết xuất (xuất xong / hủy phiên / đóng) → về danh sách chính, bỏ mã đã chọn
-        this.resetPicks();
+        // Đóng chi tiết xuất (xuất xong / hủy phiên / đóng) → về danh sách chính, bỏ mã đã chọn.
+        // Mobile mở từ giỏ mà chưa xuất → quay lại giỏ
+        if (!this.isMobile || !this.cartView || done === true) {
+          this.resetPicks();
+        }
         if (sessionId != null && !done) {
           // Phiên / trạng thái phiếu có thể đã đổi → tải lại tab đang mở
           this.exportService.listCache.delete(this.cacheKey("processing"));

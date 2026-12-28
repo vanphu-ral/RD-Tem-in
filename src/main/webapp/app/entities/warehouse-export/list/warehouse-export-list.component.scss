@@ -5,6 +5,7 @@ $text: #111827;
 $muted: #6b7280;
 
 @import "../../material-request/m-ui";
+@import "../../material-request/icon-btn";
 
 :host {
   display: block;
@@ -16,6 +17,15 @@ $muted: #6b7280;
   gap: 12px;
   padding: 12px 16px 16px;
   color: $text;
+
+  /* Desktop: khung cao đúng màn hình, bảng cuộn bên trong nên header và phân trang luôn thấy */
+  &:not(.wel-m) {
+    box-sizing: border-box;
+
+    @media (min-height: 560px) {
+      height: calc(100vh - 126px);
+    }
+  }
 }
 
 .wel-toolbar {
@@ -118,13 +128,15 @@ $muted: #6b7280;
 .wel-card {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 190px);
+  flex: 1;
+  min-height: 0;
   border: 1px solid $border;
   background: #fff;
 }
 
 .wel-table-wrap {
   flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 
@@ -298,38 +310,6 @@ $muted: #6b7280;
 .wel-pct {
   font-size: 12px;
   color: #475569;
-}
-
-.wel-view {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  overflow: visible;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: $header;
-  cursor: pointer;
-
-  &:hover {
-    background: #eef3fd;
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  mat-icon {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
-    line-height: 20px;
-  }
 }
 
 /* Tab Đang xử lý: mã đề nghị của phiên — "124230, 124231 +2", hover hiện đủ */

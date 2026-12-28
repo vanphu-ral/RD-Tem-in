@@ -18,46 +18,40 @@ export interface SignGroup {
   memberCodes: string[];
 }
 
+/** Group có sẵn trên SSO (Keycloak) */
+export interface SsoGroup {
+  id: string;
+  name: string;
+}
+
+/** receive = nhóm duyệt đề nghị; issue = nhóm chỉ ký trên phiếu. Cả hai đều của kho nhận */
 export type WarehouseRole = "receive" | "issue";
 
-/** 1 nhóm trong 1 kho: thứ tự trong mảng = thứ tự ô ký trên bản in */
-export interface ScenarioGroup {
-  groupId: number | null;
-  /** Người được duyệt ở kho này, chọn trong memberCodes của nhóm */
-  userCodes: (string | null)[];
+/**
+ * 1 nhóm ký của kho = 1 ô ký trên bản in (thứ tự trong mảng = thứ tự ô). Người ký = cả nhóm;
+ * ai duyệt được kho nào thì do quyền kho trên Keycloak (whsCode) quyết định.
+ */
+export interface WarehouseGroup {
+  groupId: number;
 }
 
-export interface ScenarioWarehouse {
-  warehouseCode: string | null;
-  role: WarehouseRole;
-  groups: ScenarioGroup[];
-}
-
-export interface ApprovalScenario {
-  id: number;
-  name: string;
+/** Kịch bản của 1 kho nhận: quyết định người duyệt và các ô ký của phiếu đề nghị về kho này */
+export interface WarehouseScenario
+  extends Record<WarehouseRole, WarehouseGroup[]> {
+  warehouseCode: string;
+  /** Kịch bản riêng của kho đã có trên BE (kể cả đang ngừng dùng); null = chưa có */
+  id: number | null;
   active: boolean;
-  warehouses: ScenarioWarehouse[];
   updatedBy: string;
   updatedAt: string;
 }
 
-/** Kết quả tra người duyệt theo kho */
+/** Người duyệt đề nghị về 1 kho nhận */
 export interface ResolvedApprover {
-  scenario: ApprovalScenario;
+  scenarioId: number | null;
+  warehouseCode: string;
   groups: { group: SignGroup; users: AppUser[] }[];
 }
-
-/** Người duyệt của 1 đề nghị + kho / vai trò mà kịch bản áp dụng */
-export interface ResolvedRequestApprover extends ResolvedApprover {
-  warehouseCode: string;
-  role: WarehouseRole;
-}
-
-export const ROLE_LABEL: Record<WarehouseRole, string> = {
-  receive: "Kho nhận",
-  issue: "Kho xuất",
-};
 
 /** Chữ cái đầu của tên (tiếng Việt: lấy tên, không lấy họ) cho avatar gợi ý */
 export function userInitials(u: AppUser): string {

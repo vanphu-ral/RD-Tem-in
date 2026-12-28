@@ -69,13 +69,15 @@
 
 .ml-actions {
   white-space: nowrap;
-
-  > * + * {
-    margin-left: 6px;
-  }
 }
 
 .ml-pager {
+  .ml-gap {
+    width: 20px;
+    color: #9ca3af;
+    text-align: center;
+  }
+
   .mr-icon-btn {
     color: #374151;
     font-weight: 600;

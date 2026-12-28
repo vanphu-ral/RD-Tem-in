@@ -26,6 +26,7 @@
       class="m-sq"
       aria-label="Xuất Excel"
       *ngIf="r"
+      [disabled]="r.stockLoading"
       (click)="exportExcel()"
     >
       <mat-icon>download</mat-icon>
@@ -35,6 +36,7 @@
       class="m-sq"
       aria-label="In phiếu"
       *ngIf="r && !session"
+      [disabled]="r.stockLoading"
       (click)="print()"
     >
       <mat-icon>print</mat-icon>
@@ -79,7 +81,10 @@
       </div>
       <div class="tm-item" *ngFor="let i of sessionItems">
         <div class="tm-main">
-          <div class="tm-code">{{ i.code }}</div>
+          <div class="tm-code">
+            {{ i.code }}
+            <span class="ts-extra-tag" *ngIf="i.extra">Phát sinh</span>
+          </div>
           <div>{{ i.name }}</div>
           <div class="tm-code sub">{{ i.partNumber }}</div>
           <div class="m-sub sm">{{ sessionDetail(i) }}</div>
@@ -150,7 +155,7 @@
         </div>
         <div class="m-sub sm tm-info">
           Đơn vị lĩnh: {{ r.unit || "—" }} · Ngày YC: {{ r.requestDate || "—"
-          }}<br />Phê duyệt: {{ r.approver || "—" }}
+          }}<br />Phê duyệt: {{ r.userLabels[r.approver] || r.approver || "—" }}
           {{ r.approvedAt }}
           <ng-container *ngIf="r.note"
             ><br />Ghi chú: {{ r.note }}</ng-container
@@ -175,7 +180,9 @@
             >
             <b class="tm-ses-qty">{{ sessionQty(s) | number }}</b>
           </div>
-          <div class="m-sub sm">{{ s.at }} · {{ s.by }}</div>
+          <div class="m-sub sm">
+            {{ s.at }} · {{ r.userLabels[s.by] || s.by }}
+          </div>
           <div class="m-sub sm">{{ sessionText(s) }}</div>
           <span class="tm-chip"
             ><mat-icon>content_copy</mat-icon
@@ -200,7 +207,10 @@
         <div class="m-card tm-list">
           <div class="tm-item" *ngFor="let i of r.items">
             <div class="tm-main">
-              <div class="tm-code">{{ i.code }}</div>
+              <div class="tm-code">
+                {{ i.code }}
+                <span class="ts-extra-tag" *ngIf="i.extra">Phát sinh</span>
+              </div>
               <div>{{ i.name }}</div>
               <div class="tm-code sub">{{ i.partNumber }}</div>
               <span class="tm-chip">{{ itemBoxes(i) | number }} thùng</span>
@@ -290,7 +300,10 @@
         <div class="m-card tm-list" *ngIf="shortItems.length">
           <div class="tm-item" *ngFor="let i of shortItems">
             <div class="tm-main">
-              <div class="tm-code">{{ i.code }}</div>
+              <div class="tm-code">
+                {{ i.code }}
+                <span class="ts-extra-tag" *ngIf="i.extra">Phát sinh</span>
+              </div>
               <div>{{ i.name }}</div>
             </div>
             <div class="tm-qty">
@@ -347,12 +360,22 @@
           </div>
         </div>
         <span class="spacer"></span>
-        <button type="button" class="mr-btn" (click)="exportExcel()">
+        <button
+          type="button"
+          class="mr-btn"
+          [disabled]="r.stockLoading"
+          (click)="exportExcel()"
+        >
           <mat-icon>download</mat-icon>Xuất Excel{{
             session ? " phiên " + session.code : ""
           }}
         </button>
-        <button type="button" class="mr-btn" (click)="print()">
+        <button
+          type="button"
+          class="mr-btn"
+          [disabled]="r.stockLoading"
+          (click)="print()"
+        >
           <mat-icon>print</mat-icon>In phiếu
         </button>
         <button type="button" class="mr-icon-btn plain" (click)="close()">
@@ -383,7 +406,8 @@
             <div class="ts-kv">
               <div><small>Đơn vị lĩnh</small>{{ r.unit }}</div>
               <div>
-                <small>Người phê duyệt</small>{{ r.approver || "—" }}
+                <small>Người phê duyệt</small
+                >{{ r.userLabels[r.approver] || r.approver || "—" }}
                 <div class="mr-muted">{{ r.approvedAt }}</div>
               </div>
               <div><small>Ghi chú đề nghị</small>{{ r.note }}</div>
@@ -459,7 +483,7 @@
                     <b>{{ s.code }}</b>
                   </td>
                   <td>{{ s.at }}</td>
-                  <td>{{ s.by }}</td>
+                  <td>{{ r.userLabels[s.by] || s.by }}</td>
                   <td>
                     <span class="ts-mode">{{ sessionModes(s) }}</span>
                   </td>
@@ -477,14 +501,17 @@
                   <td>
                     <button
                       type="button"
-                      class="mr-btn sm"
+                      class="mr-icon-btn"
+                      [title]="
+                        s === session
+                          ? 'Xem tổng hợp phiếu'
+                          : 'Xem thông tin phiên'
+                      "
                       (click)="toggleSession(s)"
                     >
-                      {{
-                        s === session
-                          ? "Xem tổng hợp phiếu"
-                          : "Xem thông tin phiên"
-                      }}
+                      <mat-icon>{{
+                        s === session ? "summarize" : "visibility"
+                      }}</mat-icon>
                     </button>
                   </td>
                 </tr>
@@ -592,7 +619,10 @@
                 </tr>
                 <tr *ngFor="let i of filteredItems; let n = index">
                   <td>{{ n + 1 }}</td>
-                  <td>{{ i.code }}</td>
+                  <td>
+                    {{ i.code }}
+                    <span class="ts-extra-tag" *ngIf="i.extra">Phát sinh</span>
+                  </td>
                   <td>{{ i.name }}</td>
                   <td>
                     {{ i.partNumber }}
@@ -613,7 +643,11 @@
                     </td>
                     <td class="num" [class.ts-red]="i.stockIssue === 0">
                       {{
-                        i.stockIssue === null ? "—" : (i.stockIssue | number)
+                        r.stockLoading
+                          ? "..."
+                          : i.stockIssue === null
+                            ? "—"
+                            : (i.stockIssue | number)
                       }}
                     </td>
                   </ng-container>

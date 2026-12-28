@@ -30,23 +30,6 @@
   margin-left: 6px;
 }
 
-.dd-choice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 10px;
-  font-weight: 600;
-
-  .mr-select {
-    width: 280px;
-  }
-
-  span {
-    font-size: 12px;
-    font-weight: 400;
-  }
-}
-
 .dd-groups {
   display: flex;
   flex-direction: column;
@@ -92,6 +75,20 @@
   background: #f1f5f9;
 }
 
+// Bảng vật tư chiếm phần còn lại của dialog và cuộn bên trong → header luôn thấy
+.dd-list {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  height: 0;
+  min-height: 320px;
+  box-sizing: border-box;
+}
+
+.dd-items {
+  min-height: 0;
+}
+
 // Bề rộng cột cố định để lọc không làm bảng co giãn; Tên vật tư lấy phần còn lại
 .dd-items .mr-table {
   table-layout: fixed;
@@ -133,6 +130,16 @@
 // Dòng part thứ 2 trở đi không có ô nào đứng trước → tự kẻ viền trái
 .mr-table td.dd-part {
   border-left: 1px solid $border;
+}
+
+/* Part có trong kho nhưng không khai trên phiếu */
+.dd-in-stock {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .dd-amber {
@@ -292,27 +299,6 @@
     width: 18px;
     height: 18px;
     font-size: 18px;
-  }
-}
-
-.dm-choice {
-  display: block;
-  margin: 0 0 10px;
-  color: $m-text;
-  font-size: 12px;
-  font-weight: 600;
-
-  select {
-    display: block;
-    width: 100%;
-    height: 44px;
-    margin-top: 5px;
-    padding: 0 12px;
-    border: 1px solid $m-line;
-    border-radius: 12px;
-    background: #fff;
-    color: $m-ink;
-    font-size: 16px;
   }
 }
 

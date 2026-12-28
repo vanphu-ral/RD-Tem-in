@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from "@angular/common/http";
 import {
   AfterViewInit,
   ChangeDetectorRef,
@@ -92,10 +93,8 @@ import {
   PickSuggestionDialogData,
 } from "./pick-suggestion-dialog/pick-suggestion-dialog.component";
 import { openExportCancel } from "./export-confirm-dialog/export-confirm-dialog.component";
-import {
-  ExtraMaterial,
-  openExtraMaterialDialog,
-} from "./transfer/extra-material-dialog/extra-material-dialog.component";
+import { openExtraMaterialDialog } from "./transfer/extra-material-dialog/extra-material-dialog.component";
+import { EXTRA_MATERIAL_NOTE } from "./transfer/extra-material";
 import { UnknownRegisterService } from "app/entities/info-tem-ncc/shared/unknown-register.service";
 import {
   ExportPlannedReel,
@@ -139,6 +138,9 @@ interface TransferSessionRecord {
   deletedAt?: string | null;
   deletedBy?: string | null;
 }
+
+/** true = đã xuất, "cancelled" = đã hủy phiên, false = chỉ đóng */
+export type WarehouseExportDialogResult = boolean | "cancelled";
 
 /** Mở màn Xuất kho từ danh sách: nạp sẵn các mã yêu cầu đã chọn */
 export interface WarehouseExportDialogData {
@@ -390,8 +392,8 @@ export class WarehouseExportDialogComponent
   declareMfgDate = "";
   declarations: DeclareEntry[] = [];
   savingDeclare = false;
-  /** Vật tư phát sinh ngoài đề nghị (chưa có API → chỉ giữ trên màn hình) */
-  extras: ExtraMaterial[] = [];
+  /** Đang lưu / xoá vật tư phát sinh */
+  savingExtra = false;
   /** Tab Pallet: mã pallet (viết thường) đang mở rộng xem thùng */
   expandedPallets = new Set<string>();
 
@@ -513,7 +515,10 @@ export class WarehouseExportDialogComponent
   >();
 
   constructor(
-    private dialogRef: MatDialogRef<WarehouseExportDialogComponent, boolean>,
+    private dialogRef: MatDialogRef<
+      WarehouseExportDialogComponent,
+      WarehouseExportDialogResult
+    >,
     private dialog: MatDialog,
     private exportService: WarehouseExportService,
     private notificationService: NotificationService,
@@ -652,6 +657,20 @@ export class WarehouseExportDialogComponent
       return null;
     }
     return Math.max(o.item.requiredQty - o.item.scannedQty, 0);
+  }
+
+  /** Vật tư đang khai báo (mobile chỉ hiện, không chọn lại) */
+  get declareItem(): { requestCode: string; item: ExportRequestItem } | null {
+    return this.declareOptions.find((x) => x.key === this.declareKey) ?? null;
+  }
+
+  /** Mobile: mở form Khai báo SL; phiếu chỉ có 1 vật tư → chọn sẵn */
+  openMobileDeclare(): void {
+    this.scanTab = "declare";
+    const options = this.declareOptions;
+    if (!this.declareKey && options.length === 1) {
+      this.declareKey = options[0].key;
+    }
   }
 
   addDeclareRow(): void {
@@ -809,21 +828,54 @@ export class WarehouseExportDialogComponent
     return d.rows.map((r) => `${r.boxes} × ${r.perBox}`).join(" + ");
   }
 
+  /** Vật tư phát sinh của các phiếu đang xuất (đã lưu vào phiếu) */
+  get extras(): { key: string; r: ExportRequest; i: ExportRequestItem }[] {
+    return this.ws.requests.flatMap((r) =>
+      r.items
+        .filter((i) => i.extra)
+        .map((i) => ({ key: `${this.reqKey(r)}|${i.materialCode}`, r, i })),
+    );
+  }
+
+  /** Thêm vật tư phát sinh: lưu thẳng vào phiếu → có ở danh sách yêu cầu, tab Phát sinh, bản in */
   openExtra(): void {
     openExtraMaterialDialog(
       this.dialog,
-      this.ws.requests.map((r) => r.code),
+      this.ws.requests.map((r) => ({
+        key: this.reqKey(r),
+        code: r.code,
+        itemCodes: r.items.map((i) => i.materialCode),
+      })),
     ).subscribe((m) => {
-      if (m) {
-        this.extras = [...this.extras, m];
-        this.scannedTab = "extra";
-        this.cdr.markForCheck();
+      const r = m && this.ws.requests.find((x) => this.reqKey(x) === m.key);
+      if (m && r) {
+        this.saveExtra(r, (id, user) =>
+          this.exportService.addExtraItem(id, m, user),
+        );
       }
     });
   }
 
-  removeExtra(m: ExtraMaterial): void {
-    this.extras = this.extras.filter((x) => x !== m);
+  removeExtra(r: ExportRequest, i: ExportRequestItem): void {
+    if (i.scannedQty > 0) {
+      this.notificationService.warning(
+        `Mã ${i.materialCode} đã có SL xuất — xoá thùng / khai báo của mã này trước.`,
+      );
+      return;
+    }
+    openChoiceDialog(this.dialog, {
+      title: `Bỏ vật tư phát sinh ${i.materialCode}?`,
+      message: `Vật tư sẽ bị xoá khỏi đề nghị ${r.code}.`,
+      confirmText: "Bỏ vật tư",
+      cancelText: "Không",
+      tone: "warning",
+    }).subscribe((ok) => {
+      if (ok) {
+        this.saveExtra(r, (id, user) =>
+          this.exportService.removeExtraItem(id, i.materialCode, user),
+        );
+      }
+    });
   }
 
   /** Tiêu đề màn theo menu mở */
@@ -1566,6 +1618,17 @@ export class WarehouseExportDialogComponent
     this.mobileTab = tab;
     this.mobileMenuOpen = false;
     this.focus(this.mobileScanInput);
+  }
+
+  /** Mobile, nút ←: lùi 1 bước (thùng của part → tab Cần lấy → đóng màn) */
+  onMobileBack(): void {
+    if (this.sheet) {
+      this.closeSheet();
+    } else if (this.mobileTab !== "pick") {
+      this.setMobileTab("pick");
+    } else {
+      this.onClose();
+    }
   }
 
   /** Mobile — Cần lấy: chạm 1 vật tư → sang tab Khai báo SL, chọn sẵn vật tư đó */
@@ -3597,6 +3660,7 @@ export class WarehouseExportDialogComponent
         (this.ws.boxes.some((b) => b.split)
           ? " Tem đã tách vẫn giữ nguyên, không gộp lại."
           : "") +
+        (this.extras.length ? " Vật tư phát sinh vẫn giữ trong đề nghị." : "") +
         " Bạn có xác nhận hủy phiên không?",
       confirmText: "Hủy phiên",
       cancelText: "Không, tiếp tục xuất",
@@ -3608,14 +3672,13 @@ export class WarehouseExportDialogComponent
     });
   }
 
-  /** Phiên đã có thùng / pallet / khai báo / vật tư phát sinh */
+  /** Phiên đã có thùng / pallet / khai báo */
   private get hasSessionChanges(): boolean {
     return (
       this.savedDetailIds.size > 0 ||
       this.ws.boxes.length > 0 ||
       this.ws.pallets.length > 0 ||
-      this.declarations.length > 0 ||
-      this.extras.length > 0
+      this.declarations.length > 0
     );
   }
 
@@ -3657,7 +3720,7 @@ export class WarehouseExportDialogComponent
           } else if (!empty) {
             this.notificationService.success(`Đã hủy phiên #${sessionId}.`);
           }
-          this.dialogRef.close(true);
+          this.dialogRef.close("cancelled");
         },
         error: () => {
           this.isCancelling = false;
@@ -5585,7 +5648,7 @@ export class WarehouseExportDialogComponent
             issuedQty: i.scannedQty,
             fromLabel: infoOf(r).fromLabel,
             toLabel: infoOf(r).toLabel,
-            note: "",
+            note: i.extra ? EXTRA_MATERIAL_NOTE : "",
           };
         }),
       ),
@@ -5622,5 +5685,53 @@ export class WarehouseExportDialogComponent
         : ref && desktopRef;
       target?.nativeElement.focus();
     }, 0);
+  }
+
+  /** Lưu thay đổi vật tư phát sinh rồi cập nhật các dòng của phiếu trên màn hình */
+  private saveExtra(
+    r: ExportRequest,
+    save: (id: number, user: string) => Observable<ExportRequest>,
+  ): void {
+    const id = r.requisitionId;
+    if (id == null || this.savingExtra) {
+      return;
+    }
+    this.savingExtra = true;
+    this.accountService
+      .identity()
+      .pipe(
+        take(1),
+        switchMap((account) => save(id, account?.login ?? "")),
+      )
+      .subscribe({
+        next: (saved) => {
+          this.savingExtra = false;
+          // Giữ dòng đang có trên màn hình (SL đã scan, thùng), chỉ thêm / bớt dòng
+          const current = new Map(r.items.map((i) => [i.requisitionItemId, i]));
+          const added = saved.items.filter(
+            (i) => !current.has(i.requisitionItemId),
+          );
+          r.items = saved.items.map(
+            (i) => current.get(i.requisitionItemId) ?? i,
+          );
+          if (added.length) {
+            this.scannedTab = "extra";
+            this.loadItemStocks(added.map((i) => i.materialCode));
+          }
+          if (!this.declareOptions.some((o) => o.key === this.declareKey)) {
+            this.declareKey = "";
+          }
+          this.recalcScanned();
+        },
+        error: (err: Error | HttpErrorResponse) => {
+          this.savingExtra = false;
+          this.notificationService.error(
+            err instanceof HttpErrorResponse
+              ? "Không lưu được vật tư phát sinh — thử lại."
+              : err.message,
+          );
+          this.cdr.markForCheck();
+        },
+      });
   }
 }

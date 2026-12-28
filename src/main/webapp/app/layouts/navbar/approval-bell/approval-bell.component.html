@@ -1,21 +1,35 @@
 <button
   type="button"
   class="ab-btn"
-  title="Đề nghị cần phê duyệt"
-  aria-label="Đề nghị cần phê duyệt"
+  title="Đề nghị cần phê duyệt / cần xuất"
+  aria-label="Đề nghị cần phê duyệt / cần xuất"
   [attr.aria-expanded]="isOpen"
   (click)="toggle()"
 >
   <mat-icon>notifications</mat-icon>
-  <span class="ab-badge" *ngIf="rows.length">{{ badge }}</span>
+  <span class="ab-badge" *ngIf="total">{{ badge }}</span>
 </button>
 
 <ng-container *ngIf="isOpen">
   <div class="ab-bg" (click)="close()"></div>
-  <div class="ab-panel" role="dialog" aria-label="Đề nghị cần phê duyệt">
+  <div class="ab-panel" role="dialog" aria-label="Thông báo đề nghị">
     <div class="ab-head">
-      <b>Cần phê duyệt</b>
-      <span class="ab-count">{{ rows.length }}</span>
+      <button
+        type="button"
+        class="ab-tab"
+        [class.on]="tab === 'approve'"
+        (click)="tab = 'approve'"
+      >
+        Chờ duyệt <span class="ab-count">{{ rows.length }}</span>
+      </button>
+      <button
+        type="button"
+        class="ab-tab"
+        [class.on]="tab === 'export'"
+        (click)="tab = 'export'"
+      >
+        Cần xuất <span class="ab-count">{{ exportRows.length }}</span>
+      </button>
       <span class="ab-loading" *ngIf="loading">Đang cập nhật...</span>
       <button
         type="button"
@@ -28,9 +42,12 @@
     </div>
 
     <div class="ab-warn" *ngIf="failed">
-      Không tải được danh sách cần duyệt.
+      Không tải được danh sách thông báo.
     </div>
-    <div class="ab-warn" *ngIf="sapFailed && !failed">
+    <div class="ab-warn" *ngIf="tab === 'export' && exportFailed && !failed">
+      Không tải được danh sách cần xuất.
+    </div>
+    <div class="ab-warn" *ngIf="tab === 'approve' && sapFailed && !failed">
       Không tải được phiếu SAP, đang chỉ hiện phiếu WMS / Planning.
     </div>
 
@@ -40,7 +57,7 @@
         class="ab-item"
         *ngFor="let r of shown"
         [disabled]="!!opening"
-        (click)="open(r)"
+        (click)="tab === 'approve' ? open(r) : openExport(r)"
       >
         <span class="ab-row">
           <b>{{ r.code }}</b>
@@ -57,7 +74,11 @@
             }}</span
           >
           <span class="ab-date">{{
-            opening === r ? "Đang mở..." : "YC " + (r.requiredDate || "—")
+            opening === r
+              ? "Đang mở..."
+              : tab === "export" && r.status === "exporting"
+                ? "Đang xuất"
+                : "YC " + (r.requiredDate || "—")
           }}</span>
         </span>
         <span class="ab-route"
@@ -68,18 +89,28 @@
           >{{ r.requesterName || "—" }}{{ r.unit ? " · " + r.unit : "" }}</span
         >
       </button>
-      <div class="ab-empty" *ngIf="!rows.length && !failed">
-        {{ loading ? "Đang tải..." : "Không có đề nghị nào cần bạn duyệt" }}
+      <div class="ab-empty" *ngIf="!tabRows.length && !failed">
+        {{
+          loading
+            ? "Đang tải..."
+            : tab === "approve"
+              ? "Không có đề nghị nào cần bạn duyệt"
+              : "Không có đề nghị nào cần xuất từ kho của bạn"
+        }}
       </div>
     </div>
 
     <div class="ab-foot">
       <span
         >{{
-          rows.length > shown.length
-            ? "Hiện " + shown.length + " / " + rows.length + " phiếu. "
+          tabRows.length > shown.length
+            ? "Hiện " + shown.length + " / " + tabRows.length + " phiếu. "
             : ""
-        }}Phiếu SAP: {{ sapDays }} ngày gần nhất</span
+        }}{{
+          tab === "approve"
+            ? "Phiếu SAP: " + sapDays + " ngày gần nhất"
+            : "Theo kho xuất bạn quản lý"
+        }}</span
       >
       <button type="button" (click)="viewAll()">Xem tất cả</button>
     </div>

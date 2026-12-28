@@ -273,7 +273,7 @@
 
 <!-- ===================== DESKTOP ===================== -->
 <ng-template #desktop>
-  <div class="mr-page">
+  <div class="mr-page fit">
     <div class="mr-head">
       <h2>{{ title }}</h2>
       <span class="spacer"></span>
@@ -445,11 +445,12 @@
                 <div
                   class="one"
                   jhiClampTip="Người duyệt"
+                  [title]="a[2] ?? ''"
                   [class.mr-muted]="r.status === 'draft'"
                 >
                   {{ a[0] }}
                 </div>
-                <div class="sub one" jhiClampTip="Kịch bản duyệt">
+                <div class="sub one" jhiClampTip="Người phê duyệt">
                   {{ a[1] }}
                 </div>
               </ng-container>
@@ -474,15 +475,16 @@
               <button
                 *ngIf="canApprove(r)"
                 type="button"
-                class="mr-btn primary sm"
+                class="mr-icon-btn"
+                title="Xem & duyệt"
                 (click)="view(r)"
               >
-                Xem &amp; duyệt
+                <mat-icon>fact_check</mat-icon>
               </button>
               <button
                 *ngIf="r.status !== 'draft' && !canApprove(r)"
                 type="button"
-                class="mr-icon-btn plain"
+                class="mr-icon-btn"
                 title="Xem"
                 (click)="view(r)"
               >
@@ -492,7 +494,7 @@
               <button
                 *ngIf="r.status !== 'draft'"
                 type="button"
-                class="mr-icon-btn plain"
+                class="mr-icon-btn"
                 title="In phiếu đề nghị lĩnh"
                 (click)="print(r)"
               >
@@ -550,51 +552,38 @@
         </button>
       </ng-container>
       <span class="spacer"></span>
-      <button
-        type="button"
-        class="mr-icon-btn"
-        title="Trang đầu"
-        [disabled]="page === 1"
-        (click)="page = 1"
-      >
-        <mat-icon>first_page</mat-icon>
-      </button>
-      <button
-        type="button"
-        class="mr-icon-btn"
-        title="Trang trước"
-        [disabled]="page === 1"
-        (click)="page = page - 1"
-      >
-        <mat-icon>chevron_left</mat-icon>
-      </button>
-      <button
-        type="button"
-        class="mr-icon-btn"
-        *ngFor="let p of visiblePages"
-        [class.on]="p === page"
-        (click)="page = p"
-      >
-        {{ p }}
-      </button>
-      <button
-        type="button"
-        class="mr-icon-btn"
-        title="Trang sau"
-        [disabled]="page === pages.length"
-        (click)="page = page + 1"
-      >
-        <mat-icon>chevron_right</mat-icon>
-      </button>
-      <button
-        type="button"
-        class="mr-icon-btn"
-        title="Trang cuối"
-        [disabled]="page === pages.length"
-        (click)="page = pages.length"
-      >
-        <mat-icon>last_page</mat-icon>
-      </button>
+      <ng-container *ngIf="pages.length > 1">
+        <button
+          type="button"
+          class="mr-icon-btn"
+          title="Trang trước"
+          [disabled]="page === 1"
+          (click)="page = page - 1"
+        >
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <ng-container *ngFor="let p of visiblePages">
+          <button
+            type="button"
+            class="mr-icon-btn"
+            *ngIf="p !== null; else gap"
+            [class.on]="p === page"
+            (click)="page = p"
+          >
+            {{ p }}
+          </button>
+          <ng-template #gap><span class="ml-gap">…</span></ng-template>
+        </ng-container>
+        <button
+          type="button"
+          class="mr-icon-btn"
+          title="Trang sau"
+          [disabled]="page === pages.length"
+          (click)="page = page + 1"
+        >
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </ng-container>
     </div>
   </div>
 </ng-template>

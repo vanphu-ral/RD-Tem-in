@@ -12,8 +12,8 @@ import {
   MaterialRequest,
   MaterialRequestItem,
   MaterialRequestStatus,
-  PartWarehouseStock,
   STATUS_LABEL,
+  SapWarehouseStock,
   SourceResult,
 } from "./material-request.models";
 
@@ -27,6 +27,52 @@ export function splitParts(raw: string | null | undefined): string[] {
         .filter(Boolean),
     ),
   ];
+}
+
+/** Cột part_number của phiếu tối đa 50 ký tự → giữ các part đầu còn vừa, không cắt giữa part */
+export function fitParts(raw: string | null | undefined): string | null {
+  let out = "";
+  for (const p of splitParts(raw)) {
+    const next = out ? `${out},${p}` : p;
+    if (next.length > PART_NUMBER_MAX) {
+      break;
+    }
+    out = next;
+  }
+  return out || null;
+}
+
+/** Tổng tồn của 1 mã SAP tại 1 kho ("ALL" = mọi kho); không có dòng → 0 */
+export function stockQty(
+  stock: SapWarehouseStock[],
+  sapCode: string,
+  warehouse: string,
+): number {
+  return stock
+    .filter((s) => s.sapCode === sapCode && s.warehouseCode === warehouse)
+    .reduce((sum, s) => sum + s.quantity, 0);
+}
+
+/** Các part của 1 mã SAP đang có trong kho, vd "A,B" */
+export function stockParts(
+  stock: SapWarehouseStock[],
+  sapCode: string,
+  warehouse: string,
+): string {
+  return stock
+    .filter(
+      (s) =>
+        s.sapCode === sapCode && s.warehouseCode === warehouse && s.partNumber,
+    )
+    .sort((a, b) => b.quantity - a.quantity)
+    .map((s) => s.partNumber)
+    .join(",");
+}
+
+/** SL kế hoạch của lệnh: API WO chỉ trả planQty từng vật tư = SL kế hoạch × định mức */
+function productPlanQty(items: { baseQty: number; planQty: number }[]): number {
+  const i = items.find((x) => x.baseQty > 0);
+  return i ? Math.round((i.planQty / i.baseQty) * 100) / 100 : 0;
 }
 
 @Injectable({ providedIn: "root" })
@@ -107,11 +153,7 @@ export class MaterialRequestService {
           lines: details.map((d) => ({
             code: d.item_code,
             name: d.item_name,
-            partOptions: splitParts(d.part_number),
-            partNumber:
-              splitParts(d.part_number).length === 1
-                ? splitParts(d.part_number)[0]
-                : "",
+            partNumber: splitParts(d.part_number).join(","),
             unit: d.unit ?? "",
             group: d.item_group ?? "",
             // BOM ngắt dòng bằng \r
@@ -134,7 +176,7 @@ export class MaterialRequestService {
 
   /**
    * Danh sách vật tư theo Work Order (tem-in-info). WO không có part number
-   * → tra OITM để lấy part (chọn ở preview) và tên sản phẩm. SL cần = planQty − đã cấp.
+   * → tra OITM để lấy part và tên sản phẩm. SL cần = planQty − đã cấp.
    */
   getByWorkOrder(wo: string): Observable<SourceResult> {
     return this.api.getWorkOrder(wo).pipe(
@@ -149,15 +191,13 @@ export class MaterialRequestService {
             productName: info[res.productCode]?.name ?? "",
             bomCode: res.workOrderId,
             version: "",
-            quantity: res.items[0]?.planQty ?? 0,
+            quantity: productPlanQty(res.items),
             lines: res.items.map((i) => {
-              const parts = splitParts(info[i.itemCode]?.partNumber);
               const needQty = Math.max(i.planQty - (i.issuedQty || 0), 0);
               return {
                 code: i.itemCode,
                 name: i.description,
-                partOptions: parts,
-                partNumber: parts.length === 1 ? parts[0] : "",
+                partNumber: splitParts(info[i.itemCode]?.partNumber).join(","),
                 unit: info[i.itemCode]?.unit ?? "",
                 group: info[i.itemCode]?.group,
                 norm: i.baseQty,
@@ -175,15 +215,20 @@ export class MaterialRequestService {
   }
 
   /**
-   * Tồn WMS nhiều part tại nhiều kho ERP — 1 lần gọi.
+   * Tồn WMS nhiều mã SAP tại nhiều kho ERP — 1 lần gọi. Tra theo mã SAP (không theo part) vì
+   * part khai ở BOM / SAP hay khác phiên bản với part trên thùng. Chỉ trả các dòng có tồn.
    * includeTotal → thêm dòng warehouseCode = "ALL": tổng tồn mọi vị trí.
    */
   getStock(
-    partNumbers: string[],
+    sapCodes: string[],
     warehouseCodes: string[],
     includeTotal = false,
-  ): Observable<PartWarehouseStock[]> {
-    return this.api.getStockByParts(partNumbers, warehouseCodes, includeTotal);
+  ): Observable<SapWarehouseStock[]> {
+    return this.api.getStockBySaps(
+      [...new Set(sapCodes.map((c) => c.trim()).filter(Boolean))],
+      [...new Set(warehouseCodes.filter(Boolean))],
+      includeTotal,
+    );
   }
 
   /**
@@ -298,7 +343,7 @@ export class MaterialRequestService {
                   this.api.createRequisitionItem({
                     itemCode: i.code,
                     itemName: i.name,
-                    partNumber: i.partNumber || null,
+                    partNumber: fitParts(i.partNumber),
                     uom: i.unit || null,
                     quantity: i.qty,
                     materialRequisition: { id: saved.id },
@@ -338,7 +383,7 @@ export class MaterialRequestService {
           items: request.items.map((i) => ({
             itemCode: i.code,
             itemName: i.name,
-            partNumber: i.partNumber || null,
+            partNumber: fitParts(i.partNumber),
             uom: i.unit || null,
             quantity: i.qty,
           })),
@@ -386,6 +431,9 @@ export class MaterialRequestService {
       : of(null);
   }
 }
+
+/** Độ dài tối đa cột part_number ở BE */
+const PART_NUMBER_MAX = 50;
 
 /** Số request song song khi lưu / xoá dòng vật tư */
 const ITEM_CONCURRENCY = 6;

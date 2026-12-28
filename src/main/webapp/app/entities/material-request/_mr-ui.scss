@@ -1,4 +1,6 @@
 // Style dùng chung cho Đề nghị lĩnh vật tư + Kịch bản người duyệt
+@import "./icon-btn";
+
 $blue: #2563eb;
 $blue-head: #4f86e8;
 $muted: #6b7280;
@@ -24,6 +26,19 @@ $orange: #ea580c;
   border: 1px solid $border;
   border-radius: 12px;
   box-sizing: border-box;
+}
+
+// Màn chỉ có 1 bảng: khung cao đúng màn hình, bảng cuộn bên trong nên header và phân trang luôn thấy
+.mr-page.fit {
+  @media (min-height: 560px) {
+    height: calc(100vh - 150px);
+    min-height: 0;
+
+    .mr-table-wrap {
+      flex: 0 1 auto;
+      min-height: 0;
+    }
+  }
 }
 
 // Phân trang / chân trang dính đáy khung trắng
@@ -129,37 +144,6 @@ $orange: #ea580c;
     height: 28px;
     padding: 0 10px;
     font-size: 12px;
-  }
-}
-
-.mr-icon-btn {
-  width: 32px;
-  height: 32px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: #fff;
-  display: inline-grid;
-  place-items: center;
-  cursor: pointer;
-  color: $blue;
-  padding: 0;
-
-  mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
-
-  &.danger {
-    color: $red;
-    border-color: #fecaca;
-    background: #fef2f2;
-  }
-
-  &.plain {
-    border: 0;
-    background: none;
-    color: $muted;
   }
 }
 
@@ -272,7 +256,16 @@ $orange: #ea580c;
 
 .mr-table {
   width: 100%;
-  border-collapse: collapse;
+  // separate: viền ô đi theo header khi header dính
+  border-collapse: separate;
+  border-spacing: 0;
+
+  // Đóng băng header (kèm ô lọc) khi cuộn trong .mr-table-wrap
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
 
   th {
     background: $blue-head;
@@ -324,6 +317,24 @@ $orange: #ea580c;
     color: $muted;
     font-size: 12px;
     margin-top: 2px;
+  }
+}
+
+/* Đang lấy dữ liệu của 1 ô trong bảng */
+.mr-spin {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #bfdbfe;
+  border-top-color: $blue;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: mr-spin 0.8s linear infinite;
+}
+
+@keyframes mr-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 

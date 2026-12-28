@@ -68,23 +68,13 @@
       </select>
     </label>
     <label>
-      Kịch bản duyệt
-      <select [(ngModel)]="form.scenarioId">
-        <option [ngValue]="null">Kịch bản duyệt...</option>
-        <option
-          *ngFor="let o of scenarioOptions"
-          [ngValue]="o.s.id"
-          [disabled]="!o.match"
-        >
-          {{ o.s.name }}{{ o.match ? "" : " (không áp dụng cho kho đã chọn)" }}
-        </option>
-      </select>
+      Người phê duyệt
       <small [class.cd-red]="form.toWarehouse && !approver">{{
         approver
-          ? "Người phê duyệt: " + approverNames()
+          ? approverGroups()
           : form.toWarehouse
-            ? "Kho nhận / kho xuất chưa có kịch bản duyệt"
-            : "Người phê duyệt tự gán theo kho nhận / kho xuất"
+            ? "Kho nhận chưa có nhóm duyệt"
+            : "Tự gán theo kho nhận"
       }}</small>
     </label>
     <label class="half">
@@ -163,7 +153,7 @@
       >
         <div class="m-row">
           <span class="cm-code grow"
-            ><b>{{ r.code }}</b> {{ r.info?.partNumber }}</span
+            ><b>{{ r.code }}</b></span
           >
           <button
             type="button"
@@ -180,18 +170,19 @@
         </div>
         <ng-container *ngIf="r.state === 'ok'">
           <div>{{ r.info?.name }}</div>
-          <select
-            *ngIf="r.info && (r.partOptions?.length ?? 0) > 1"
-            class="cm-part"
-            [class.err]="needsPart(r)"
-            [(ngModel)]="r.info.partNumber"
-            (ngModelChange)="refreshStock()"
-          >
-            <option value="">
-              -- Chọn part ({{ r.partOptions?.length }}) --
-            </option>
-            <option *ngFor="let p of r.partOptions" [value]="p">{{ p }}</option>
-          </select>
+          <div class="m-sub sm cm-parts">
+            Part BOM: {{ r.info?.partNumber || "—" }}<br />
+            Part trong kho:
+            <ng-container
+              *ngIf="r.info?.stockParts === undefined; else partsDone"
+            >
+              <span class="mr-spin" title="Đang lấy thông tin"></span>
+              <span class="mr-muted"> Đang lấy...</span>
+            </ng-container>
+            <ng-template #partsDone>{{
+              r.info?.stockParts || "—"
+            }}</ng-template>
+          </div>
         </ng-container>
         <span class="cd-tag cm-tag" *ngIf="dupOf(i)"
           >Trùng dòng {{ dupOf(i) }}</span
@@ -204,9 +195,14 @@
         <div class="m-row cm-qty" *ngIf="r.state !== 'notfound'">
           <span class="m-sub sm grow" [class.cd-amber]="stockLow(r)">
             Tồn kho {{ form.fromWarehouse }}:
-            {{
+            <span
+              class="mr-spin"
+              title="Đang lấy thông tin"
+              *ngIf="r.stockLoading"
+            ></span>
+            <ng-container *ngIf="!r.stockLoading">{{
               r.info?.stockIssue == null ? "—" : (r.info?.stockIssue | number)
-            }}
+            }}</ng-container>
             {{ r.info?.unit }}
             <ng-container *ngIf="stockLow(r)"
               ><br />SL lớn hơn tồn</ng-container
@@ -382,33 +378,20 @@
             </select>
           </div>
           <div class="mr-field">
-            <label>Kịch bản duyệt</label>
-            <select class="mr-select" [(ngModel)]="form.scenarioId">
-              <option [ngValue]="null">-- Chọn kịch bản --</option>
-              <option
-                *ngFor="let o of scenarioOptions"
-                [ngValue]="o.s.id"
-                [disabled]="!o.match"
-              >
-                {{ o.s.name
-                }}{{ o.match ? "" : " (không áp dụng cho kho đã chọn)" }}
-              </option>
-            </select>
-          </div>
-          <div class="mr-field">
             <label>Người phê duyệt</label>
             <div
               class="cd-approver"
+              [title]="approverNames()"
               [class.none]="form.toWarehouse && !approver"
             >
               <ng-container *ngIf="approver; else noApprover">{{
-                approverNames()
+                approverGroups()
               }}</ng-container>
               <ng-template #noApprover>
                 {{
                   form.toWarehouse
-                    ? "Kho nhận / kho xuất chưa có kịch bản duyệt"
-                    : "Tự gán theo kho nhận / kho xuất"
+                    ? "Kho nhận chưa có nhóm duyệt"
+                    : "Tự gán theo kho nhận"
                 }}
               </ng-template>
             </div>
@@ -422,7 +405,7 @@
               [(ngModel)]="form.requiredDate"
             />
           </div>
-          <div class="mr-field cd-span3">
+          <div class="mr-field cd-full">
             <label>Mô tả yêu cầu</label>
             <input
               class="mr-input"
@@ -497,7 +480,8 @@
                 <th class="cd-w-qty">
                   SL yêu cầu <span class="cd-in">nhập</span>
                 </th>
-                <th class="cd-w-pn">Part number</th>
+                <th class="cd-w-pn">Part BOM</th>
+                <th class="cd-w-pn">Part trong kho</th>
                 <th class="cd-w-name">Tên vật tư</th>
                 <th class="cd-w-spec" *ngIf="hasSpec">Thông số kỹ thuật</th>
                 <th class="cd-w-vendor" *ngIf="hasSpec">Nhà cung cấp</th>
@@ -557,31 +541,22 @@
                   </td>
                   <ng-container *ngSwitchCase="'ok'">
                     <td class="cd-ro">
-                      <select
-                        *ngIf="
-                          r.info && (r.partOptions?.length ?? 0) > 1;
-                          else onePart
-                        "
-                        class="mr-select cd-part"
-                        [class.err]="needsPart(r)"
-                        [(ngModel)]="r.info.partNumber"
-                        (ngModelChange)="refreshStock()"
-                        [title]="
-                          needsPart(r)
-                            ? 'Có nhiều part — chọn 1 để lấy tồn'
-                            : ''
-                        "
+                      <div class="one" jhiClampTip="Part BOM">
+                        {{ r.info?.partNumber }}
+                      </div>
+                    </td>
+                    <td class="cd-ro">
+                      <div
+                        *ngIf="r.info?.stockParts === undefined; else partsDone"
                       >
-                        <option value="">
-                          -- Chọn part ({{ r.partOptions?.length }}) --
-                        </option>
-                        <option *ngFor="let p of r.partOptions" [value]="p">
-                          {{ p }}
-                        </option>
-                      </select>
-                      <ng-template #onePart>{{
-                        r.info?.partNumber
-                      }}</ng-template>
+                        <span class="mr-spin" title="Đang lấy thông tin"></span>
+                        <span class="mr-muted"> Đang lấy...</span>
+                      </div>
+                      <ng-template #partsDone>
+                        <div class="one" jhiClampTip="Part trong kho">
+                          {{ r.info?.stockParts }}
+                        </div>
+                      </ng-template>
                     </td>
                     <td class="cd-ro">
                       <div class="cd-name">
@@ -619,13 +594,30 @@
                     </td>
                     <td class="cd-ro">{{ r.info?.unit }}</td>
                     <td class="cd-ro cd-num">
+                      <span
+                        class="mr-spin"
+                        title="Đang lấy thông tin"
+                        *ngIf="r.info?.stockParts === undefined"
+                      ></span>
                       {{ r.info?.stockTotal | number }}
                     </td>
                     <td class="cd-ro cd-num" [class.cd-amber]="stockLow(r)">
-                      {{ r.info?.stockIssue | number }}
+                      <span
+                        class="mr-spin"
+                        title="Đang lấy thông tin"
+                        *ngIf="r.stockLoading"
+                      ></span>
+                      {{ r.stockLoading ? "" : (r.info?.stockIssue | number) }}
                     </td>
                     <td class="cd-ro cd-num">
-                      {{ r.info?.stockReceive | number }}
+                      <span
+                        class="mr-spin"
+                        title="Đang lấy thông tin"
+                        *ngIf="r.stockLoading"
+                      ></span>
+                      {{
+                        r.stockLoading ? "" : (r.info?.stockReceive | number)
+                      }}
                     </td>
                   </ng-container>
                   <ng-container *ngSwitchDefault>
@@ -640,12 +632,11 @@
                   <button
                     *ngIf="r.code || r.qty"
                     type="button"
-                    class="mr-icon-btn plain"
-                    [class.cd-red]="r.state === 'notfound'"
+                    class="mr-icon-btn danger"
                     title="Xoá dòng"
                     (click)="removeRow(i)"
                   >
-                    <mat-icon>close</mat-icon>
+                    <mat-icon>delete</mat-icon>
                   </button>
                 </td>
               </tr>
@@ -662,6 +653,9 @@
             >· {{ dupCount }} trùng mã</span
           >
           <span class="spacer"></span>
+          <button type="button" class="mr-btn sm" (click)="addRows(1)">
+            <mat-icon>add</mat-icon> 1 dòng
+          </button>
           <button type="button" class="mr-btn sm" (click)="addRows()">
             <mat-icon>add</mat-icon> 10 dòng
           </button>

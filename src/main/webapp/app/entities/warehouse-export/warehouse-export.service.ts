@@ -22,6 +22,12 @@ import { environment } from "app/environments/environment";
 import { ListMaterialService } from "app/entities/list-material/services/list-material.service";
 import { extractReelIdFromScan } from "app/entities/list-material/services/scan-code.util";
 import { PalletMngtService } from "app/entities/pallet-management/list/pallet-mngt.service";
+import { fitParts } from "app/entities/material-request/material-request.service";
+import {
+  extraCodesOf,
+  JRNL_MEMO_MAX,
+  withExtraCodes,
+} from "./transfer/extra-material";
 import { toLabelDate } from "./rd-label/rd-label.model";
 import {
   ExportHistoryFilter,
@@ -162,6 +168,8 @@ interface RequisitionDto {
   approverScenarioId?: number | null;
   updatedAt?: string | null;
   description?: string | null;
+  /** Có ghi mã các vật tư phát sinh (transfer/extra-material.ts) */
+  jrnlMemo?: string | null;
   totalQuantity?: number | null;
   /** GET /material-requisitions/{id}/full, chi tiết phiên: dòng vật tư của phiếu */
   items?: Array<RequisitionItemDto | null> | null;
@@ -589,8 +597,6 @@ export interface ExportRequestListRow {
   /** Xuất chuyển kho: người phê duyệt + thời điểm duyệt ("" khi BE không còn giữ) */
   approver?: string;
   approvedAt?: string;
-  /** Kịch bản duyệt đã chọn ở đề nghị (nhiều kịch bản có thể dùng chung kho) */
-  scenarioId?: number;
   /** Xuất chuyển kho: tổng SL yêu cầu của phiếu (OWTQ totalQuantity) */
   requiredQty?: number;
   /** Xuất chuyển kho: SL / số thùng đã scan (summary) — undefined khi chưa tải */
@@ -999,6 +1005,50 @@ export class WarehouseExportService {
           err.status === 404 ? of(null) : throwError(() => err),
         ),
       );
+  }
+
+  /** Thêm vật tư phát sinh vào phiếu → phiếu sau khi lưu */
+  addExtraItem(
+    id: number,
+    item: {
+      code: string;
+      name: string;
+      partNumber: string;
+      uom: string;
+      qty: number;
+    },
+    user: string,
+  ): Observable<ExportRequest> {
+    return this.updateRequisitionItems(id, user, (items, extras) => {
+      if (items.some((i) => (i.itemCode ?? "").trim() === item.code)) {
+        throw new Error(`Mã ${item.code} đã có trong đề nghị.`);
+      }
+      return {
+        items: [
+          ...items,
+          {
+            itemCode: item.code,
+            itemName: item.name || null,
+            partNumber: fitParts(item.partNumber),
+            uom: item.uom || null,
+            quantity: item.qty,
+          },
+        ],
+        extras: [...extras, item.code],
+      };
+    });
+  }
+
+  /** Bỏ vật tư phát sinh khỏi phiếu */
+  removeExtraItem(
+    id: number,
+    code: string,
+    user: string,
+  ): Observable<ExportRequest> {
+    return this.updateRequisitionItems(id, user, (items, extras) => ({
+      items: items.filter((i) => (i.itemCode ?? "").trim() !== code),
+      extras: extras.filter((c) => c !== code),
+    }));
   }
 
   /**
@@ -2964,7 +3014,6 @@ export class WarehouseExportService {
       requestDate: this.formatSapDate(d.docDueDate),
       status: requisitionStatusLabel(d.status),
       approver: d.approver ?? "",
-      scenarioId: d.approverScenarioId ?? undefined,
       // BE chưa có trường ngày duyệt: updatedAt chỉ đúng khi phiếu còn APPROVED
       approvedAt:
         d.status === REQUISITION_STATUS.APPROVED
@@ -3013,9 +3062,17 @@ export class WarehouseExportService {
         criteria[param] = v(key);
       }
     }
-    // Chỉ phiếu có kho xuất hoặc kho nhận thuộc các kho được phân quyền
+    // Chỉ phiếu có kho xuất thuộc các kho được phân quyền. BE có .in thì bỏ qua .contains
+    // → ô lọc Kho xuất áp luôn vào danh sách kho
     if (v("whsCodes")) {
-      criteria["whsCode.in"] = v("whsCodes");
+      const whs = v("whsCodes")
+        .split(",")
+        .filter((c) => c.toLowerCase().includes(v("filler").toLowerCase()));
+      if (!whs.length) {
+        return of({ rows: [], total: 0 });
+      }
+      delete criteria["fromWhsCode.contains"];
+      criteria["fromWhsCode.in"] = whs.join(",");
     }
     const code = v("docEntry");
     if (code) {
@@ -3119,8 +3176,44 @@ export class WarehouseExportService {
     }).pipe(map((rows) => rows.at(0) ?? null));
   }
 
+  /**
+   * Sửa danh sách vật tư của phiếu — PUT /material-requisitions/{id}/full (PUT /{id} chỉ lưu đầu
+   * phiếu, không lưu dòng vật tư). Đọc lại phiếu ngay trước khi ghi vì dòng không gửi sẽ bị BE xoá;
+   * trường đầu phiếu không gửi thì BE giữ nguyên, itemCount / totalQuantity BE tự tính.
+   */
+  private updateRequisitionItems(
+    id: number,
+    user: string,
+    change: (
+      items: RequisitionItemDto[],
+      extras: string[],
+    ) => { items: RequisitionItemDto[]; extras: string[] },
+  ): Observable<ExportRequest> {
+    const url = `${this.requisitionUrl}/${id}/full`;
+    return this.http.get<RequisitionDto>(url).pipe(
+      switchMap((d) => {
+        const { items, extras } = change(
+          (d.items ?? []).filter((i): i is RequisitionItemDto => !!i),
+          extraCodesOf(d.jrnlMemo),
+        );
+        const jrnlMemo = withExtraCodes(d.jrnlMemo, extras);
+        if (jrnlMemo.length > JRNL_MEMO_MAX) {
+          throw new Error("Phiếu đã có quá nhiều vật tư phát sinh.");
+        }
+        return this.http.put<RequisitionDto>(url, {
+          id,
+          items,
+          jrnlMemo,
+          updatedBy: user,
+        });
+      }),
+      map((d) => this.toRequisitionRequest(d)),
+    );
+  }
+
   /** Phiếu bảng chung (kèm items) → yêu cầu xuất; lineNum = vị trí dòng */
   private toRequisitionRequest(d: RequisitionDto): ExportRequest {
+    const extras = extraCodesOf(d.jrnlMemo);
     return {
       code: requisitionCode(d),
       requisitionId: d.id,
@@ -3140,6 +3233,7 @@ export class WarehouseExportService {
             lineNum: idx,
             requisitionItemId: i.id,
             toWhsCode: (d.toWhsCode ?? "").trim() || undefined,
+            extra: extras.includes((i.itemCode ?? "").trim()),
           }),
         ),
       transferInfo: {

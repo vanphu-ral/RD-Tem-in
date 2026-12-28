@@ -173,7 +173,10 @@ public class ApprovalScenarioFullService {
             if (steps.isEmpty()) {
                 throw bad(label + " chưa có nhóm ký duyệt", "stepsrequired");
             }
-            Set<Long> groupsInArea = new HashSet<>();
+            // 1 nhom = 1 buoc khong ghi nguoi (ca nhom) hoac nhieu buoc, moi buoc 1 nguoi khac nhau
+            Set<Long> wholeGroupsInArea = new HashSet<>();
+            Set<Long> pickedGroupsInArea = new HashSet<>();
+            Set<String> approversInArea = new HashSet<>();
             for (ApprovalScenarioFullDTO.Step s : steps) {
                 ApprovalGroup group = s.getApprovalGroupId() == null
                     ? null
@@ -187,22 +190,32 @@ public class ApprovalScenarioFullService {
                         "groupnotfound"
                     );
                 }
-                if (!groupsInArea.add(group.getId())) {
+                String approver = s.getApproverUserId() == null
+                    ? ""
+                    : s.getApproverUserId().trim();
+                boolean duplicated = approver.isEmpty()
+                    ? pickedGroupsInArea.contains(group.getId()) ||
+                    !wholeGroupsInArea.add(group.getId())
+                    : wholeGroupsInArea.contains(group.getId());
+                if (duplicated) {
                     throw bad(
                         label + ": nhóm '" + group.getName() + "' bị lặp",
                         "groupduplicated"
                     );
                 }
-                String approver = s.getApproverUserId() == null
-                    ? ""
-                    : s.getApproverUserId().trim();
                 if (approver.isEmpty()) {
+                    continue;
+                }
+                pickedGroupsInArea.add(group.getId());
+                if (!approversInArea.add(group.getId() + "|" + approver)) {
                     throw bad(
                         label +
                         ": nhóm '" +
                         group.getName() +
-                        "' chưa chọn người được duyệt",
-                        "approverrequired"
+                        "' có người " +
+                        approver +
+                        " bị lặp",
+                        "approverduplicated"
                     );
                 }
                 if (
@@ -281,9 +294,17 @@ public class ApprovalScenarioFullService {
             int order = 1;
             for (ApprovalScenarioFullDTO.Step s : a.getSteps()) {
                 ApprovalGroup group = groups.get(s.getApprovalGroupId());
-                String approver = s.getApproverUserId().trim();
-                String approverName = s.getApproverUserName();
-                if (approverName == null || approverName.isBlank()) {
+                String approver = s.getApproverUserId() == null ||
+                    s.getApproverUserId().isBlank()
+                    ? null
+                    : s.getApproverUserId().trim();
+                String approverName = approver == null
+                    ? null
+                    : s.getApproverUserName();
+                if (
+                    approver != null &&
+                    (approverName == null || approverName.isBlank())
+                ) {
                     approverName = membersByGroup
                         .get(group.getId())
                         .get(approver)

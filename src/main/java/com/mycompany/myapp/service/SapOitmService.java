@@ -1,6 +1,7 @@
 package com.mycompany.myapp.service;
 
 import com.mycompany.myapp.domain.partner4.SapOitm;
+import com.mycompany.myapp.service.dto.SapItemDTO;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,6 +52,9 @@ public interface SapOitmService {
      * Part numbers (U_PartNumber) for an item code — comma-separated values split into a list.
      */
     List<String> findPartNumbersByItemCode(String itemCode);
+
+    /** Tìm vật tư theo tên: tên chứa các từ đã gõ, đúng thứ tự. */
+    List<SapItemDTO> searchByName(String name);
 
     /**
      * Get the "id" sapOitm.

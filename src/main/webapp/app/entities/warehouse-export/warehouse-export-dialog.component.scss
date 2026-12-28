@@ -5,6 +5,8 @@ $border: #e5e7eb;
 $text: #111827;
 $muted: #6b7280;
 
+@import "../material-request/icon-btn";
+
 :host {
   display: block;
   height: 100%;
@@ -455,7 +457,7 @@ $muted: #6b7280;
   border: 1px solid #fca5a5;
   border-radius: 12px;
   background: #fef2f2;
-  overflow: hidden;
+  overflow: clip; // clip: vẫn bo góc mà không chặn header dính
 
   &.enough {
     border-color: #86efac;
@@ -531,7 +533,7 @@ $muted: #6b7280;
   border: 1px solid $border;
   border-radius: 8px;
   background: #fff;
-  overflow: hidden;
+  overflow: clip; // clip: vẫn bo góc mà không chặn header dính
 }
 
 /* ===== Bảng ===== */
@@ -581,6 +583,7 @@ $muted: #6b7280;
 
   .col-del {
     width: 48px;
+    white-space: nowrap;
     text-align: center;
   }
 
@@ -670,6 +673,12 @@ $muted: #6b7280;
   margin-left: auto;
   color: #9ca3af;
   font-style: italic;
+}
+
+/* Bảng chính: header đóng băng; bảng thùng lồng bên trong thì không */
+.pl-table > thead > tr > th {
+  position: sticky;
+  z-index: 2;
 }
 
 .pl-table,
@@ -858,7 +867,7 @@ $muted: #6b7280;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background: #fff;
-  color: #1e4976;
+  color: #2563eb;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -1421,35 +1430,6 @@ $muted: #6b7280;
   text-align: left;
   color: $muted;
   font-style: italic;
-}
-
-.we-del {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid $border;
-  border-radius: 6px;
-  background: #fff;
-  color: #6b7280;
-  cursor: pointer;
-
-  &:hover {
-    color: #dc2626;
-    border-color: #fca5a5;
-  }
-
-  mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
 }
 
 /* Xoá tất cả thùng của phiên (đầu panel "Thông tin đã scan") */
@@ -3724,6 +3704,35 @@ $muted: #6b7280;
   .we-ov-bar {
     flex: 1;
   }
+}
+
+.we-extra-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Mobile: vật tư đang khai báo — hiện đủ mã + tên */
+.we-declare-item {
+  padding: 10px 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  background: #eff6ff;
+  overflow-wrap: anywhere;
+
+  b {
+    margin-right: 8px;
+  }
+}
+
+.mx-link.extra {
+  margin: 0 14px 0 auto;
+  color: #c2410c;
 }
 
 /* Form khai báo SL trên mobile */

@@ -39,6 +39,8 @@ export interface TransferItem {
   requiredQty: number;
   /** Tồn kho xuất (null = chưa có số liệu) */
   stockIssue: number | null;
+  /** Vật tư phát sinh, thêm lúc đang xuất */
+  extra: boolean;
 }
 
 /** 1 dòng đã xuất trong 1 phiên */
@@ -83,8 +85,6 @@ export interface TransferRequest {
   toWhs: string;
   toArea: string;
   approver: string;
-  /** Kịch bản duyệt đã chọn ở đề nghị */
-  scenarioId?: number;
   approvedAt: string;
   requestDate: string;
   source: TransferSource;
@@ -93,4 +93,8 @@ export interface TransferRequest {
   sapClosed: boolean;
   items: TransferItem[];
   sessions: TransferSession[];
+  /** Đang tra tồn kho xuất */
+  stockLoading: boolean;
+  /** Mã nhân viên → "mã - họ tên" (người phê duyệt, người thực hiện) */
+  userLabels: Record<string, string>;
 }

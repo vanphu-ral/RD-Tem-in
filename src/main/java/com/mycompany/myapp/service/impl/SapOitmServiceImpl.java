@@ -3,6 +3,7 @@ package com.mycompany.myapp.service.impl;
 import com.mycompany.myapp.domain.partner4.SapOitm;
 import com.mycompany.myapp.repository.partner4.SapOitmRepository;
 import com.mycompany.myapp.service.SapOitmService;
+import com.mycompany.myapp.service.dto.SapItemDTO;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -100,6 +101,28 @@ public class SapOitmServiceImpl implements SapOitmService {
             .map(String::trim)
             .filter(part -> !part.isEmpty())
             .distinct()
+            .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SapItemDTO> searchByName(String name) {
+        LOG.debug("Request to search SapOitms by name: {}", name);
+        if (name == null || name.isBlank()) {
+            return List.of();
+        }
+        // Ky tu dac biet cua LIKE trong ten vat tu phai tim dung nguyen van
+        String escaped = name
+            .trim()
+            .replace("[", "[[]")
+            .replace("%", "[%]")
+            .replace("_", "[_]");
+        return sapOitmRepository
+            .findItemsByNameLike("%" + escaped.replaceAll("\\s+", "%") + "%")
+            .stream()
+            .map(row ->
+                new SapItemDTO(((String) row[0]).trim(), (String) row[1])
+            )
             .collect(Collectors.toList());
     }
 

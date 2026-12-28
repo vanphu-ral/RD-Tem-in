@@ -3,6 +3,7 @@ package com.mycompany.myapp.web.rest;
 import com.mycompany.myapp.domain.partner4.SapOitm;
 import com.mycompany.myapp.repository.partner4.SapOitmRepository;
 import com.mycompany.myapp.service.SapOitmService;
+import com.mycompany.myapp.service.dto.SapItemDTO;
 import com.mycompany.myapp.web.rest.errors.BadRequestAlertException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -215,6 +216,15 @@ public class SapOitmResource {
     ) {
         LOG.debug("REST request to get part numbers by itemCode: {}", itemCode);
         return sapOitmService.findPartNumbersByItemCode(itemCode);
+    }
+
+    /**
+     * {@code GET /sap-oitms/search?name=} : ma + ten vat tu tim theo ten (toi da 100).
+     */
+    @GetMapping("/search")
+    public List<SapItemDTO> searchByName(@RequestParam("name") String name) {
+        LOG.debug("REST request to search SapOitms by name: {}", name);
+        return sapOitmService.searchByName(name);
     }
 
     /**

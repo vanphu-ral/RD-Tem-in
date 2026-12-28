@@ -66,7 +66,7 @@
         <span class="dm-no">{{ i + 1 }}</span>
         <div class="dm-main">
           <div class="dm-code">
-            <b>{{ it.code }}</b> {{ partsOf(it).join(", ") }}
+            <b>{{ it.code }}</b> {{ it.partNumber }}
           </div>
           <div>{{ it.name }}</div>
         </div>
@@ -77,7 +77,7 @@
             [class.out]="it.stockIssue === 0"
             >{{
               it.stockIssue == null
-                ? stockOf(partsOf(it)[0], r.fromWarehouse)
+                ? stockOf(it, "", r.fromWarehouse)
                 : "Tồn " + (it.stockIssue | number)
             }}</span
           >
@@ -96,23 +96,16 @@
 
     <div class="dm-sec"><span>Nhóm ký duyệt</span></div>
     <div class="m-card">
-      <label class="dm-choice" *ngIf="choices.length > 1">
-        Kịch bản duyệt ({{ choices.length }} kịch bản cùng kho)
-        <select [(ngModel)]="choice" [disabled]="busy">
-          <option *ngFor="let c of choices" [ngValue]="c">
-            {{ c.approver?.scenario?.name }}
-          </option>
-        </select>
-      </label>
       <ng-container *ngIf="approver; else noScenario">
         <div class="dm-group" *ngFor="let g of approver.groups">
           <span>{{ g.group.printTitle }}</span>
-          <b *ngFor="let u of g.users">{{ u.code }} - {{ u.name }}</b>
+          <b *ngIf="signedName(g.group.id) as name">{{ name }}</b>
+          <b *ngIf="!r.approvedBy">{{ g.users.length }} người duyệt được</b>
         </div>
       </ng-container>
       <div class="dm-result" *ngIf="r.approvedBy">
         {{ r.status === "rejected" ? "Từ chối" : "Đã duyệt" }} bởi
-        <b>{{ r.approvedBy }}</b
+        <b>{{ scenarios.knownLabel(r.approvedBy) }}</b
         ><span *ngIf="r.approvedAt"> lúc {{ r.approvedAt }}</span>
         <div *ngIf="r.refuseReason">Lý do: {{ r.refuseReason }}</div>
       </div>
@@ -141,9 +134,7 @@
 </div>
 
 <ng-template #noScenario>
-  <div class="mr-err-text">
-    Kho nhận / kho xuất chưa có kịch bản người duyệt.
-  </div>
+  <div class="mr-err-text">Kho nhận chưa có nhóm duyệt đề nghị.</div>
 </ng-template>
 
 <!-- ===================== DESKTOP ===================== -->
@@ -215,22 +206,9 @@
         <h4>
           Nhóm ký duyệt
           <span class="mr-muted dd-small" *ngIf="approver"
-            >theo kịch bản {{ approver.scenario.name }} ·
-            {{ approver.role === "receive" ? "kho nhận" : "kho xuất" }}
-            {{ approver.warehouseCode }}</span
+            >theo kho nhận {{ approver.warehouseCode }}</span
           >
         </h4>
-        <label class="dd-choice" *ngIf="choices.length > 1">
-          Kịch bản duyệt
-          <select class="mr-select" [(ngModel)]="choice" [disabled]="busy">
-            <option *ngFor="let c of choices" [ngValue]="c">
-              {{ c.approver?.scenario?.name }}
-            </option>
-          </select>
-          <span class="mr-muted"
-            >{{ choices.length }} kịch bản cùng kho — chọn 1 để duyệt</span
-          >
-        </label>
         <div class="dd-groups" *ngIf="approver; else noScenario">
           <div
             class="dd-group"
@@ -239,21 +217,27 @@
             <span class="dd-order">{{ i + 1 }}</span>
             <b>{{ g.group.printTitle }}</b>
             <span class="dd-users">
-              <span class="dd-user" *ngFor="let u of g.users"
-                >{{ u.code }} - {{ u.name }}</span
+              <span class="dd-user" *ngIf="signedName(g.group.id) as name">{{
+                name
+              }}</span>
+              <span
+                class="mr-muted"
+                *ngIf="!r.approvedBy"
+                [title]="userNames(g.users)"
+                >{{ g.users.length }} người duyệt được</span
               >
             </span>
           </div>
         </div>
         <div class="dd-result" *ngIf="r.approvedBy">
           {{ r.status === "rejected" ? "Từ chối" : "Đã duyệt" }} bởi
-          <b>{{ r.approvedBy }}</b
+          <b>{{ scenarios.knownLabel(r.approvedBy) }}</b
           ><span *ngIf="r.approvedAt"> lúc {{ r.approvedAt }}</span>
           <div *ngIf="r.refuseReason">Lý do: {{ r.refuseReason }}</div>
         </div>
       </div>
 
-      <div class="mr-card">
+      <div class="mr-card dd-list">
         <h4>
           Danh sách vật tư ({{ r.items.length }} mã · {{ totalQty | number }})
         </h4>
@@ -323,16 +307,24 @@
                       <b>{{ it.qty | number }}</b>
                     </td>
                   </ng-container>
-                  <td class="mr-muted dd-part">{{ p }}</td>
+                  <td class="mr-muted dd-part">
+                    {{ p || "Không có part" }}
+                    <span
+                      class="dd-in-stock"
+                      *ngIf="isStockOnly(it, p)"
+                      title="Có trong kho, không khai trên phiếu"
+                      >trong kho</span
+                    >
+                  </td>
                   <td
                     class="num"
                     [class.dd-amber]="
                       it.stockIssue != null && it.qty > it.stockIssue
                     "
                   >
-                    {{ stockOf(p, r.fromWarehouse) }}
+                    {{ stockOf(it, p, r.fromWarehouse) }}
                   </td>
-                  <td class="num">{{ stockOf(p, r.toWarehouse) }}</td>
+                  <td class="num">{{ stockOf(it, p, r.toWarehouse) }}</td>
                 </tr>
               </ng-container>
               <tr *ngIf="!filteredItems.length">

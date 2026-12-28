@@ -12,55 +12,60 @@ import {
   apiErrorText,
 } from "../approval-scenario.service";
 import {
-  ApprovalScenario,
-  ROLE_LABEL,
+  WarehouseGroup,
   WarehouseRole,
+  WarehouseScenario,
+  foldText,
 } from "../approval-scenario.models";
 import {
   ScenarioEditDialogComponent,
   ScenarioEditDialogData,
 } from "../scenario-edit-dialog/scenario-edit-dialog.component";
-import { ClampTipDirective } from "app/shared/clamp-tip/clamp-tip.directive";
-import { FULL_DIALOG } from "app/entities/material-request/shared/full-dialog";
-import { MrConfirmService } from "app/entities/material-request/shared/mr-confirm-dialog.component";
 
-interface WarehouseLookupRow {
-  warehouse: string;
-  role: WarehouseRole;
-  scenario: ApprovalScenario | null;
-  groups: { name: string; users: string[] }[];
-}
+type ColumnKey = "warehouse" | WarehouseRole | "updated";
 
+/** Kịch bản người duyệt: mỗi kho 1 dòng, gọi các nhóm ký duyệt vào từng vai trò */
 @Component({
   selector: "jhi-approval-scenario-list",
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatDialogModule,
-    MatIconModule,
-    ClampTipDirective,
-  ],
+  imports: [CommonModule, FormsModule, MatDialogModule, MatIconModule],
   templateUrl: "./approval-scenario-list.component.html",
   styleUrls: ["./approval-scenario-list.component.scss"],
 })
 export class ApprovalScenarioListComponent implements OnInit {
-  tab: "scenario" | "warehouse" = "scenario";
-  search = "";
-  scenarios: ApprovalScenario[] = [];
-  readonly roleLabel = ROLE_LABEL;
-  /** Chỉ ROLE_ADMIN_TEM được thêm / sửa / xoá; tài khoản khác chỉ xem */
+  filters: Record<ColumnKey, string> = {
+    warehouse: "",
+    receive: "",
+    issue: "",
+    updated: "",
+  };
+  readonly columns: { key: ColumnKey; title: string; placeholder: string }[] = [
+    { key: "warehouse", title: "Kho nhận", placeholder: "Mã, tên kho..." },
+    {
+      key: "receive",
+      title: "Nhóm duyệt đề nghị",
+      placeholder: "Nhóm, mã NV, họ tên...",
+    },
+    {
+      key: "issue",
+      title: "Nhóm ký trên phiếu",
+      placeholder: "Nhóm, mã NV, họ tên...",
+    },
+    { key: "updated", title: "Cập nhật", placeholder: "Người, ngày..." },
+  ];
+  rows: WarehouseScenario[] = [];
+  readonly roles: WarehouseRole[] = ["receive", "issue"];
+  /** Chỉ ROLE_ADMIN_TEM được sửa; tài khoản khác chỉ xem */
   readonly canEdit = inject(AccountService).hasAnyAuthority(
     Authority.ADMIN_TEM,
   );
 
   constructor(
-    private service: ApprovalScenarioService,
+    public service: ApprovalScenarioService,
     private dialog: MatDialog,
     private router: Router,
     private location: Location,
     private notify: NotificationService,
-    private confirm: MrConfirmService,
   ) {}
 
   ngOnInit(): void {
@@ -68,101 +73,38 @@ export class ApprovalScenarioListComponent implements OnInit {
   }
 
   load(): void {
-    this.service.getScenarios().subscribe({
-      next: (list) => (this.scenarios = list),
+    this.service.getWarehouseScenarios().subscribe({
+      next: (list) => (this.rows = list),
       error: (e: unknown) =>
-        this.notify.error(apiErrorText(e, "Không tải được danh sách kịch bản")),
+        this.notify.error(apiErrorText(e, "Không tải được kịch bản")),
     });
   }
 
-  get filteredScenarios(): ApprovalScenario[] {
-    const q = this.search.trim().toLowerCase();
-    if (!q) {
-      return this.scenarios;
-    }
-    return this.scenarios.filter((s) =>
-      [s.name, ...this.warehouseLabels(s), this.groupNames(s)]
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
+  /** Lọc theo ô tìm ở header từng cột (không phân biệt hoa thường, dấu) */
+  get filteredRows(): WarehouseScenario[] {
+    return this.rows.filter((r) =>
+      this.columns.every((c) =>
+        foldText(this.cellText(r, c.key)).includes(
+          foldText(this.filters[c.key]),
+        ),
+      ),
     );
   }
 
-  /** Tab Tra theo kho: mọi kho, kho chưa có kịch bản để cuối */
-  get lookupRows(): WarehouseLookupRow[] {
-    const rows: WarehouseLookupRow[] = [];
-    for (const w of this.service.warehouses) {
-      const hits = this.scenarios.flatMap((s) =>
-        s.active
-          ? s.warehouses
-              .filter((x) => x.warehouseCode === w.code)
-              .map((x) => ({ s, x }))
-          : [],
-      );
-      if (!hits.length) {
-        rows.push({
-          warehouse: this.service.warehouseLabel(w.code),
-          role: "receive",
-          scenario: null,
-          groups: [],
-        });
-        continue;
-      }
-      for (const { s, x } of hits) {
-        rows.push({
-          warehouse: this.service.warehouseLabel(w.code),
-          role: x.role,
-          scenario: s,
-          groups: x.groups.map((g) => ({
-            name: this.service.group(g.groupId)?.name ?? "?",
-            users: g.userCodes.map((c) => {
-              const u = this.service.user(c);
-              return u ? `${u.code} - ${u.name}` : (c ?? "");
-            }),
-          })),
-        });
-      }
-    }
-    const q = this.search.trim().toLowerCase();
-    const filtered = q
-      ? rows.filter((r) =>
-          [
-            r.warehouse,
-            r.scenario?.name ?? "",
-            ...r.groups.flatMap((g) => [g.name, ...g.users]),
-          ]
-            .join(" ")
-            .toLowerCase()
-            .includes(q),
-        )
-      : rows;
-    return filtered.sort((a, b) => Number(!a.scenario) - Number(!b.scenario));
+  /** Cấu hình đang ngừng dùng coi như chưa gọi nhóm nào */
+  groupsOf(r: WarehouseScenario, role: WarehouseRole): WarehouseGroup[] {
+    return r.active ? r[role] : [];
   }
 
-  warehouseLabels(s: ApprovalScenario): string[] {
-    return s.warehouses.map((w) =>
-      this.service.warehouseLabel(w.warehouseCode),
-    );
+  userNames(g: WarehouseGroup): string {
+    return this.service
+      .usersOf(g)
+      .map((u) => this.service.knownLabel(u.code))
+      .join("\n");
   }
 
-  /** Các nhóm dùng trong kịch bản, giữ thứ tự xuất hiện */
-  groupNames(s: ApprovalScenario): string {
-    const ids: number[] = [];
-    for (const w of s.warehouses) {
-      for (const g of w.groups) {
-        if (g.groupId != null && !ids.includes(g.groupId)) {
-          ids.push(g.groupId);
-        }
-      }
-    }
-    return ids.map((id) => this.service.group(id)?.name ?? "").join(", ");
-  }
-
-  roleOf(s: ApprovalScenario): string {
-    const roles = new Set(s.warehouses.map((w) => w.role));
-    return roles.size === 1
-      ? `(${ROLE_LABEL[[...roles][0]].toLowerCase()})`
-      : "";
+  updatedText(r: WarehouseScenario): string {
+    return r.active ? `${r.updatedBy} · ${r.updatedAt}` : "";
   }
 
   back(): void {
@@ -173,12 +115,13 @@ export class ApprovalScenarioListComponent implements OnInit {
     void this.router.navigate(["/approval-scenario/sign-groups"]);
   }
 
-  edit(scenario?: ApprovalScenario): void {
+  edit(scenario: WarehouseScenario): void {
     this.dialog
       .open<ScenarioEditDialogComponent, ScenarioEditDialogData, boolean>(
         ScenarioEditDialogComponent,
         {
-          ...FULL_DIALOG,
+          width: "760px",
+          maxWidth: "96vw",
           autoFocus: false,
           disableClose: true,
           data: { scenario },
@@ -188,28 +131,19 @@ export class ApprovalScenarioListComponent implements OnInit {
       .subscribe((saved) => saved && this.load());
   }
 
-  remove(s: ApprovalScenario): void {
-    this.confirm
-      .ask({
-        title: `Xoá kịch bản ${s.name}?`,
-        message: "Đề nghị về các kho của kịch bản này sẽ không gửi duyệt được.",
-        confirmText: "Xoá",
-        danger: true,
-      })
-      .subscribe((ok) => {
-        if (!ok) {
-          return;
-        }
-        this.service.deleteScenario(s.id).subscribe({
-          next: () => {
-            this.notify.success(`Đã xoá kịch bản ${s.name}`);
-            this.load();
-          },
-          error: (e: unknown) => {
-            this.notify.error(apiErrorText(e, "Không xoá được kịch bản"));
-            this.load();
-          },
-        });
-      });
+  private cellText(r: WarehouseScenario, key: ColumnKey): string {
+    if (key === "warehouse") {
+      return this.service.warehouseLabel(r.warehouseCode);
+    }
+    if (key === "updated") {
+      return this.updatedText(r);
+    }
+    const groups = this.groupsOf(r, key);
+    if (!groups.length) {
+      return key === "receive" ? "Chưa có nhóm duyệt" : "";
+    }
+    return groups
+      .map((g) => `${this.service.group(g.groupId)?.name} ${this.userNames(g)}`)
+      .join(" ");
   }
 }
