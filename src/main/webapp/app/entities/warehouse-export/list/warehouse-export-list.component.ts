@@ -5,7 +5,7 @@ import {
   OnInit,
   ViewChild,
 } from "@angular/core";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { MatDialog, MatDialogModule } from "@angular/material/dialog";
@@ -308,6 +308,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private notificationService: NotificationService,
     private route: ActivatedRoute,
+    private router: Router,
     private accountService: AccountService,
     private transferService: TransferService,
     private ssoUser: SsoUserService,
@@ -342,6 +343,25 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
       this.requestFilter$.pipe(debounceTime(400)).subscribe(() => {
         this.pageIndex = 0;
         this.loadPage(true);
+      }),
+    );
+    // Chuông thông báo (Cần xuất): ?open=<id phiếu>&code=<mã> → như bấm vào dòng: tạo phiên và mở chi tiết xuất
+    this.subscriptions.add(
+      this.route.queryParamMap.subscribe((q) => {
+        const id = Number(q.get("open"));
+        const code = q.get("code");
+        if (!id || !code) {
+          return;
+        }
+        // Bỏ param khỏi URL để tải lại trang không mở lại
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: {},
+          replaceUrl: true,
+        });
+        this.openRequests([
+          { code, requisitionId: id } as ExportRequestListRow,
+        ]);
       }),
     );
     this.sessionSource.sortingDataAccessor = (row, column) => {

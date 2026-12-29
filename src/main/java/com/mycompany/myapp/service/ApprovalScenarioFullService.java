@@ -190,15 +190,19 @@ public class ApprovalScenarioFullService {
                         "groupnotfound"
                     );
                 }
-                if (!groupsInArea.add(group.getId())) {
+                String approver = s.getApproverUserId() == null
+                    ? ""
+                    : s.getApproverUserId().trim();
+                boolean duplicated = approver.isEmpty()
+                    ? pickedGroupsInArea.contains(group.getId()) ||
+                    !wholeGroupsInArea.add(group.getId())
+                    : wholeGroupsInArea.contains(group.getId());
+                if (duplicated) {
                     throw bad(
                         label + ": nhóm '" + group.getName() + "' bị lặp",
                         "groupduplicated"
                     );
                 }
-                String approver = s.getApproverUserId() == null
-                    ? ""
-                    : s.getApproverUserId().trim();
                 if (approver.isEmpty()) {
                     continue;
                 }
@@ -227,17 +231,6 @@ public class ApprovalScenarioFullService {
                         group.getName() +
                         "'",
                         "approvernotmember"
-                    );
-                }
-                if (!approversInArea.add(group.getId() + "|" + approver)) {
-                    throw bad(
-                        label +
-                        ": user " +
-                        approver +
-                        " bị lặp trong nhóm '" +
-                        group.getName() +
-                        "'",
-                        "approverduplicated"
                     );
                 }
             }

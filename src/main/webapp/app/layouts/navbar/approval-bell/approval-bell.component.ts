@@ -139,13 +139,18 @@ export class ApprovalBellComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Phiếu cần xuất → mở màn xuất tương ứng (Planning ở Xuất kho khuyến nghị) */
+  /** Phiếu cần xuất → màn xuất tương ứng (Planning ở Xuất kho khuyến nghị) mở luôn phiên xuất của phiếu */
   openExport(r: MaterialRequest): void {
     this.close();
+    const open = { open: r.id!, code: r.code };
     if (r.source === "PLANNING") {
-      this.tabs.openTab("Xuất kho khuyến nghị", "/warehouse-export-planning");
+      this.tabs.openTab(
+        "Xuất kho khuyến nghị",
+        "/warehouse-export-planning",
+        open,
+      );
     } else {
-      this.tabs.openTab("Xuất chuyển kho", "/warehouse-export");
+      this.tabs.openTab("Xuất chuyển kho", "/warehouse-export", open);
     }
   }
 

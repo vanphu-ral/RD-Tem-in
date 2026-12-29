@@ -25,9 +25,13 @@ export class TabService {
   /**
    * Mở hoặc chuyển đến tab theo route và title.
    * Nếu tab đã tồn tại → chỉ activate.
-   * Nếu chưa có → thêm mới.
+   * Nếu chưa có → thêm mới. queryParams: gửi kèm lúc điều hướng (vd. mở sẵn 1 phiếu)
    */
-  openTab(title: string, route: string): void {
+  openTab(
+    title: string,
+    route: string,
+    queryParams?: Record<string, string | number>,
+  ): void {
     const existingTab = this.tabs.find((t) => t.route === route);
 
     if (existingTab) {
@@ -50,7 +54,7 @@ export class TabService {
       }, 600);
     }
 
-    this.router.navigate([route]);
+    this.router.navigate([route], { queryParams });
   }
 
   setActive(tabId: string): void {

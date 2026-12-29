@@ -1,0 +1,106 @@
+<!-- Created with Jaspersoft Studio version 7.0.3.final using JasperReports Library version 7.0.3-41034ca841d452f3305ba55b9042260aaa1ab5dd  -->
+<jasperReport name="label_100x40" language="java" columnCount="1" pageWidth="283" pageHeight="113" orientation="Landscape" whenNoDataType="NoPages" columnWidth="273" leftMargin="5" rightMargin="5" topMargin="5" bottomMargin="5" uuid="44ebada7-4e05-43de-aece-47b4acc735f8">
+	<property name="net.sf.jasperreports.compiler.class" value="net.sf.jasperreports.engine.design.JRJdtCompiler"/>
+	<property name="net.sf.jasperreports.default.pdf.font.name" value="Roboto"/>
+	<property name="net.sf.jasperreports.default.pdf.encoding" value="Identity-H"/>
+	<property name="net.sf.jasperreports.default.pdf.embedded" value="true"/>
+	<field name="id" class="java.lang.String"/>
+	<field name="productOfRequestId" class="java.lang.String"/>
+	<field name="ReelID" class="java.lang.String"/>
+	<field name="sapCode" class="java.lang.String"/>
+	<field name="productName" class="java.lang.String"/>
+	<field name="partNumber" class="java.lang.String"/>
+	<field name="lot" class="java.lang.String"/>
+	<field name="initialQuantity" class="java.lang.Integer"/>
+	<field name="vendor" class="java.lang.String"/>
+	<field name="userData1" class="java.lang.String"/>
+	<field name="userData2" class="java.lang.String"/>
+	<field name="userData3" class="java.lang.String"/>
+	<field name="userData4" class="java.lang.String"/>
+	<field name="userData5" class="java.lang.String"/>
+	<field name="storageUnit" class="java.lang.String"/>
+	<field name="expirationDate" class="java.lang.String"/>
+	<field name="manufacturingDate" class="java.lang.String"/>
+	<field name="arrivalDate" class="java.lang.String"/>
+	<field name="QRCode" class="java.lang.String"/>
+	<field name="weight" class="java.lang.Double"/>
+	<field name="dimensions" class="java.lang.String"/>
+	<field name="color" class="java.lang.String"/>
+	<field name="operator" class="java.lang.String"/>
+	<field name="invoiceNo" class="java.lang.String"/>
+	<field name="unit" class="java.lang.String"/>
+	<field name="unitOfsize" class="java.lang.String"/>
+	<field name="unitOfWeight" class="java.lang.String"/>
+	<field name="boxNo" class="java.lang.String"/>
+	<detail>
+		<band height="103" splitType="Stretch">
+			<element kind="rectangle" uuid="c870c85d-450d-45f2-a6ee-8709834fe4c8" x="0" y="0" width="273" height="103">
+				<pen lineWidth="1.0" lineColor="#000000"/>
+			</element>
+			<element kind="component" uuid="e6838700-af56-4258-9c1f-2b554d1c8c86" mode="Opaque" x="5" y="16" width="70" height="70">
+				<component kind="barcode4j:QRCode" margin="0">
+					<codeExpression><![CDATA[$F{QRCode}]]></codeExpression>
+				</component>
+			</element>
+			<element kind="textField" uuid="70c82e6e-5052-42b0-b514-d369f637c601" x="80" y="5" width="185" height="16" fontName="Roboto" fontSize="11.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<expression><![CDATA[$F{productName}]]></expression>
+			</element>
+			<element kind="staticText" uuid="193eb506-ddbf-4c03-bbf5-a3fbb5e624c8" mode="Transparent" x="80" y="22" width="55" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<text><![CDATA[Part Number:]]></text>
+			</element>
+			<element kind="textField" uuid="af729f1b-49f9-4497-81c2-46f0c0ef198f" mode="Transparent" x="135" y="22" width="130" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<expression><![CDATA[$F{partNumber} ]]></expression>
+			</element>
+			<element kind="staticText" uuid="37bb721e-525c-42cd-9724-d0aca28edfe9" mode="Transparent" x="80" y="32" width="55" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<text><![CDATA[Vendor:]]></text>
+			</element>
+			<element kind="textField" uuid="7e7235f8-001a-4ab3-b805-c72fb25581b5" mode="Transparent" x="135" y="32" width="70" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<expression><![CDATA[$F{vendor}]]></expression>
+			</element>
+			<element kind="textField" uuid="b4ec557c-6ce2-497c-9b27-274b307dce00" mode="Transparent" x="205" y="32" width="60" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<expression><![CDATA["Màu sắc: " + ($F{color})]]></expression>
+			</element>
+			<element kind="staticText" uuid="e3903f02-5dcb-4f51-9352-e3aacecf8fed" mode="Transparent" x="80" y="42" width="55" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<text><![CDATA[SN Box:]]></text>
+			</element>
+			<element kind="textField" uuid="d61eac8d-33bb-4673-8d43-fa8e056a1bcd" mode="Transparent" x="135" y="42" width="70" height="18" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Top">
+				<expression><![CDATA[$F{ReelID}]]></expression>
+			</element>
+			<element kind="staticText" uuid="b7b69f45-3200-4757-a6a4-eb98154f8aa1" mode="Transparent" x="205" y="42" width="60" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<text><![CDATA[Người vận hành:]]></text>
+			</element>
+			<element kind="staticText" uuid="8762819b-5ec8-4d4a-b8ff-e92a5316c825" mode="Transparent" x="80" y="60" width="55" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<text><![CDATA[Qty:]]></text>
+			</element>
+			<element kind="textField" uuid="2aa673ea-19ff-49f6-99c8-c18688071bcf" mode="Transparent" x="135" y="60" width="80" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<expression><![CDATA[$F{initialQuantity} ]]></expression>
+			</element>
+			<element kind="staticText" uuid="47bdf4f0-7895-4438-9bcd-be8aa57986f7" mode="Transparent" x="80" y="70" width="55" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<text><![CDATA[Lot No:]]></text>
+			</element>
+			<element kind="textField" uuid="9399dd58-6d1d-46bd-950d-3d9fc86162d6" mode="Transparent" x="135" y="70" width="80" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<expression><![CDATA[$F{lot}]]></expression>
+			</element>
+			<element kind="staticText" uuid="c7a54bf0-d497-4fb2-8e34-503708485370" mode="Transparent" x="80" y="80" width="55" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<text><![CDATA[MFG Date:]]></text>
+			</element>
+			<element kind="textField" uuid="b5c81015-c786-4517-95bb-0219c7ef182f" mode="Transparent" x="135" y="80" width="80" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<expression><![CDATA[$F{manufacturingDate}]]></expression>
+			</element>
+			<element kind="staticText" uuid="b6fb9f95-0e23-47dc-a032-f3bdc1d619b1" mode="Transparent" x="80" y="90" width="55" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<text><![CDATA[Box No:]]></text>
+			</element>
+			<element kind="textField" uuid="51700abc-407e-4b6b-b059-433fdfe99233" mode="Transparent" x="135" y="90" width="80" height="10" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Middle">
+				<expression><![CDATA[$F{boxNo}]]></expression>
+			</element>
+			<element kind="image" uuid="4f35e861-cb5a-43e6-a2e4-3c6ad20c7878" mode="Opaque" x="223" y="60" width="42" height="40" linkType="None" linkTarget="Self">
+				<expression><![CDATA["E:/Downloads/hang.jpg"]]></expression>
+				<property name="com.jaspersoft.studio.unit.height" value="px"/>
+			</element>
+			<element kind="textField" uuid="6009b6a4-93ac-4dbb-b69d-8d719b295470" mode="Transparent" x="205" y="52" width="60" height="8" fontName="Roboto" fontSize="6.0" pdfFontName="Roboto" pdfEncoding="Identity-H" bold="true" vTextAlign="Top">
+				<expression><![CDATA[$F{operator} ]]></expression>
+				<property name="com.jaspersoft.studio.unit.height" value="px"/>
+			</element>
+		</band>
+	</detail>
+</jasperReport>

@@ -1,5 +1,7 @@
 package com.mycompany.myapp.config;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -15,6 +17,8 @@ public class ApplicationProperties {
     private final Panacim panacim = new Panacim();
     private final ScanTotalGateway scanTotalGateway = new ScanTotalGateway();
     private final Wms wms = new Wms();
+    private final PublicFe publicFe = new PublicFe();
+    private final Integration integration = new Integration();
 
     public Sap getSap() {
         return sap;
@@ -30,6 +34,80 @@ public class ApplicationProperties {
 
     public Wms getWms() {
         return wms;
+    }
+
+    public PublicFe getPublicFe() {
+        return publicFe;
+    }
+
+    public Integration getIntegration() {
+        return integration;
+    }
+
+    /** Đăng nhập cho FE Tem_in_public chạy HTTPS riêng — {@code application.public-fe.*}. */
+    public static class PublicFe {
+
+        /** Các origin FE được nhận token sau đăng nhập, vd https://localhost:4200 (trống = tắt) */
+        private List<String> origins = new ArrayList<>();
+
+        /** Địa chỉ SSO quay về, đi qua gateway: .../gateway-local2/tem-in/login/oauth2/code/oidc */
+        private String callbackUrl = "";
+
+        public List<String> getOrigins() {
+            return origins;
+        }
+
+        public void setOrigins(List<String> origins) {
+            this.origins = origins;
+        }
+
+        public String getCallbackUrl() {
+            return callbackUrl;
+        }
+
+        public void setCallbackUrl(String callbackUrl) {
+            this.callbackUrl = callbackUrl;
+        }
+    }
+
+    /** API nội bộ BE gọi hộ FE public (FE chạy HTTPS không gọi được http://192.168.x.x). */
+    public static class Integration {
+
+        /** Danh sách user Keycloak qua APISIX — dùng Bearer của người đăng nhập, không lưu user/pass */
+        private String keycloakUsersUrl =
+            "http://192.168.68.110:9008/apisix/gateway/keycloak/users";
+
+        /** Group SSO lấy từ Planning (/getGroups, /getGroupMembers?groupId=) — dùng Bearer của người đăng nhập */
+        private String planningKeycloakUrl =
+            "http://192.168.68.110:9008/planning/services/keycloak";
+
+        /** QMS eBOM — chi tiết BOM (?production_no=&version=), gateway tự gắn X-API-Key */
+        private String qmsBomDetailsUrl =
+            "http://192.168.68.110:9008/e-bom/api/integrations/qms/bom-details";
+
+        public String getKeycloakUsersUrl() {
+            return keycloakUsersUrl;
+        }
+
+        public void setKeycloakUsersUrl(String keycloakUsersUrl) {
+            this.keycloakUsersUrl = keycloakUsersUrl;
+        }
+
+        public String getPlanningKeycloakUrl() {
+            return planningKeycloakUrl;
+        }
+
+        public void setPlanningKeycloakUrl(String planningKeycloakUrl) {
+            this.planningKeycloakUrl = planningKeycloakUrl;
+        }
+
+        public String getQmsBomDetailsUrl() {
+            return qmsBomDetailsUrl;
+        }
+
+        public void setQmsBomDetailsUrl(String qmsBomDetailsUrl) {
+            this.qmsBomDetailsUrl = qmsBomDetailsUrl;
+        }
     }
 
     /** Chuyển tiếp yêu cầu nhập kho sang WMS — {@code application.wms.*}. */
