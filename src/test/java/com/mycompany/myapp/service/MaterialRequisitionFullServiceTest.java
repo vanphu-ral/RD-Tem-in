@@ -87,6 +87,18 @@ class MaterialRequisitionFullServiceTest {
     }
 
     @Test
+    void createPlanningSkipsApproval() {
+        saveAssignsId(15L);
+        MaterialRequisitionFullDTO dto = new MaterialRequisitionFullDTO();
+        dto.setSource("PLANNING");
+        dto.setStatus("PENDING");
+        dto.setRequestCode("WO-1");
+        dto.setItems(List.of());
+
+        assertThat(service.create(dto).getStatus()).isEqualTo("APPROVED");
+    }
+
+    @Test
     void createRejectsWhenIdIsAlreadyUsedAsCode() {
         saveAssignsId(15L);
         when(

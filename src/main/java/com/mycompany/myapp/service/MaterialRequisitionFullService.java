@@ -37,6 +37,9 @@ public class MaterialRequisitionFullService {
 
     private static final String ENTITY_NAME = "materialRequisition";
     private static final String DEFAULT_SOURCE = "WMS";
+    /** Phieu Planning gui sang (theo WO) khong qua phe duyet: luu la APPROVED, hien ngay o Xuat kho khuyen nghi */
+    private static final String SOURCE_PLANNING = "PLANNING";
+    private static final String STATUS_APPROVED = "APPROVED";
     private static final String SYSTEM_USER = "system";
 
     private final Logger log = LoggerFactory.getLogger(
@@ -108,6 +111,9 @@ public class MaterialRequisitionFullService {
         }
         if (isBlank(requisition.getSource())) {
             requisition.setSource(DEFAULT_SOURCE);
+        }
+        if (SOURCE_PLANNING.equals(requisition.getSource())) {
+            requisition.setStatus(STATUS_APPROVED);
         }
         if (requisition.getCanceled() == null) {
             requisition.setCanceled("N");
