@@ -161,6 +161,15 @@ const SESSION_STATUS_LABELS: Record<string, string> =
  */
 type ListTab = "all" | "processing" | "exported";
 
+/** Lọc theo kho của tài khoản: kho xuất hoặc kho nhận / chỉ kho xuất / chỉ kho nhận */
+type WhsScope = "both" | "from" | "to";
+const WHS_SCOPES: Array<{ value: WhsScope; label: string }> = [
+  { value: "both", label: "Kho xuất hoặc kho nhận" },
+  { value: "from", label: "Kho xuất" },
+  { value: "to", label: "Kho nhận" },
+];
+const WHS_SCOPE_KEY = "warehouse-export.whs-scope";
+
 /** Cấu hình trang theo route: Xuất chuyển kho / Xuất kho khuyến nghị */
 export interface WarehouseExportListRouteData {
   mode: "request" | "planning";
@@ -173,7 +182,7 @@ export interface WarehouseExportListRouteData {
    * Xuất kho khuyến nghị = PLANNING. Không khai báo → mọi nguồn.
    */
   sources?: string[];
-  /** Chỉ hiện phiếu có kho xuất thuộc kho được gán cho tài khoản (claim whsCode) */
+  /** Chỉ hiện phiếu có kho xuất / kho nhận thuộc kho được gán cho tài khoản (claim whsCode) */
   byWarehouse?: boolean;
 }
 
@@ -226,7 +235,6 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
   /** Tab trạng thái phiếu (Xuất chuyển kho / Xuất kho khuyến nghị) */
   readonly requestStatusTabs = [
     { value: STATUS_TO_EXPORT, label: "Chờ + Đang xuất" },
-    { value: "", label: "Tất cả phiếu" },
     { value: REQUISITION_STATUS.APPROVED, label: "Chờ xuất" },
     { value: REQUISITION_STATUS.EXPORTING, label: "Đang xuất" },
     { value: REQUISITION_STATUS.DONE, label: "Hoàn thành" },
@@ -289,8 +297,12 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
   /** Xuất chuyển kho: đang xem giỏ xuất (chỉ các phiếu đã tích) */
   cartView = false;
 
-  /** Kho được phân quyền; rỗng = không giới hạn (admin không gán kho, trang không lọc theo kho) */
-  private myWarehouses: string[] = [];
+  /** Kho được gán cho tài khoản (claim whsCode) */
+  myWarehouses: string[] = [];
+  readonly whsScopes = WHS_SCOPES;
+  whsScope: WhsScope =
+    WHS_SCOPES.find((x) => x.value === localStorage.getItem(WHS_SCOPE_KEY))
+      ?.value ?? "both";
   /** Mã đã tích */
   private selected = new Set<string>();
   /** Dòng của các mã đã tích (giữ qua các trang) → hiển thị ở giỏ xuất */
@@ -885,6 +897,13 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
     return "waiting";
   }
 
+  onWhsScopeChange(): void {
+    localStorage.setItem(WHS_SCOPE_KEY, this.whsScope);
+    this.pageIndex = 0;
+    this.clearListCache();
+    this.loadPage(true);
+  }
+
   /** Angular gọi trackBy không kèm `this` → không gọi method của component ở đây */
   trackRow(_: number, row: ExportRequestListRow): string {
     return `${row.source ?? ""}|${row.requisitionId ?? ""}|${row.code}`;
@@ -1234,13 +1253,23 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
       });
   }
 
-  /** Kho được phân quyền → tải danh sách. ROLE_ADMIN_TEM: thấy phiếu mọi kho, dù có gán kho hay không */
+  /**
+   * Kho được phân quyền → tải danh sách theo kho của tài khoản (kho xuất / kho nhận / cả hai).
+   * Không gán kho: ROLE_ADMIN_TEM thấy phiếu mọi kho, tài khoản khác không thấy phiếu nào.
+   */
   private applyWarehouses(codes: string[]): void {
     const isAdmin = this.accountService.hasAnyAuthority(Authority.ADMIN_TEM);
     this.listLoading = false;
-    this.myWarehouses = isAdmin ? [] : codes;
+    this.myWarehouses = codes;
     this.noWarehouse = !isAdmin && !codes.length;
     this.loadPage();
+  }
+
+  /** Điều kiện kho gửi kèm bộ lọc (trang không lọc theo kho / admin không gán kho → không gửi) */
+  private whsFilter(): Record<string, string> {
+    return this.config.byWarehouse && this.myWarehouses.length
+      ? { whsCodes: this.myWarehouses.join(","), whsScope: this.whsScope }
+      : {};
   }
 
   /** Mobile: số phiếu của từng tab trạng thái theo bộ lọc hiện tại (chỉ lấy tổng, size = 1) */
@@ -1256,7 +1285,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
           {
             ...filters,
             status: t.value,
-            whsCodes: this.myWarehouses.join(","),
+            ...this.whsFilter(),
           },
           this.config.sources,
         ),
@@ -1307,7 +1336,7 @@ export class WarehouseExportListComponent implements OnInit, OnDestroy {
             this.showRequestFilters
               ? {
                   ...this.requestFilters,
-                  whsCodes: this.myWarehouses.join(","),
+                  ...this.whsFilter(),
                 }
               : {},
             this.config.sources,

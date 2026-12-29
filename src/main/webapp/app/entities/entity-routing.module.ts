@@ -141,6 +141,7 @@ import { UserRouteAccessService } from "app/core/auth/user-route-access.service"
           pageTitle: "Xuất kho khuyến nghị",
           mode: "request",
           sources: ["PLANNING"],
+          byWarehouse: true,
           title: "Xuất kho khuyến nghị",
           codeLabel: "Mã lệnh",
           searchPlaceholder: "Nhập mã lệnh...",

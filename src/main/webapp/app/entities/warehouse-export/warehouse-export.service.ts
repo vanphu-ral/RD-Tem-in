@@ -3062,17 +3062,27 @@ export class WarehouseExportService {
         criteria[param] = v(key);
       }
     }
-    // Chỉ phiếu có kho xuất thuộc các kho được phân quyền. BE có .in thì bỏ qua .contains
-    // → ô lọc Kho xuất áp luôn vào danh sách kho
+    // Chỉ phiếu thuộc các kho được phân quyền, theo whsScope: both = kho xuất HOẶC kho nhận
+    // (Criteria whsCode), from / to = chỉ kho xuất / kho nhận. BE có .in thì bỏ qua .contains
+    // → ô lọc Kho xuất / Kho nhận áp luôn vào danh sách kho
     if (v("whsCodes")) {
-      const whs = v("whsCodes")
-        .split(",")
-        .filter((c) => c.toLowerCase().includes(v("filler").toLowerCase()));
-      if (!whs.length) {
-        return of({ rows: [], total: 0 });
+      const scope = v("whsScope") || "from";
+      if (scope === "both") {
+        criteria["whsCode.in"] = v("whsCodes");
+      } else {
+        const [field, key] =
+          scope === "to"
+            ? ["toWhsCode", "toWhsCode"]
+            : ["fromWhsCode", "filler"];
+        const whs = v("whsCodes")
+          .split(",")
+          .filter((c) => c.toLowerCase().includes(v(key).toLowerCase()));
+        if (!whs.length) {
+          return of({ rows: [], total: 0 });
+        }
+        delete criteria[`${field}.contains`];
+        criteria[`${field}.in`] = whs.join(",");
       }
-      delete criteria["fromWhsCode.contains"];
-      criteria["fromWhsCode.in"] = whs.join(",");
     }
     const code = v("docEntry");
     if (code) {

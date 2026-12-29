@@ -848,6 +848,38 @@ $muted: #6b7280;
 }
 
 /* ===== Giỏ xuất / tiến độ / nguồn tạo ===== */
+.wel-whs,
+.m-whs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #475569;
+  font-size: 13px;
+
+  b {
+    color: #0f172a;
+  }
+
+  select {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+  }
+}
+
+.m-whs {
+  justify-content: space-between;
+  padding: 0 12px 8px;
+
+  select {
+    min-width: 0;
+  }
+}
+
 .wel-grow {
   flex: 1;
 }

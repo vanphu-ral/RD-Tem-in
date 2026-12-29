@@ -72,6 +72,24 @@
           <span class="dot" *ngIf="hasSheetFilter"></span>
         </button>
       </div>
+      <!-- Kho của tài khoản (Keycloak whsCode) + lọc theo kho xuất / kho nhận -->
+      <div
+        class="m-whs"
+        *ngIf="config.byWarehouse && showRequestFilters && myWarehouses.length"
+      >
+        <span
+          >Kho của bạn: <b>{{ myWarehouses.join(", ") }}</b></span
+        >
+        <select
+          [(ngModel)]="whsScope"
+          (ngModelChange)="onWhsScopeChange()"
+          aria-label="Lọc phiếu theo kho của tài khoản"
+        >
+          <option *ngFor="let s of whsScopes" [ngValue]="s.value">
+            {{ s.label }}
+          </option>
+        </select>
+      </div>
       <div class="m-chips">
         <button
           type="button"
@@ -241,6 +259,29 @@
       </div>
     </div>
     <span class="wel-grow" *ngIf="useCart"></span>
+    <!-- Kho của tài khoản (Keycloak whsCode) + lọc theo kho xuất / kho nhận -->
+    <div
+      class="wel-whs"
+      *ngIf="
+        config.byWarehouse &&
+        showRequestFilters &&
+        !cartView &&
+        myWarehouses.length
+      "
+    >
+      <span
+        >Kho của bạn: <b>{{ myWarehouses.join(", ") }}</b></span
+      >
+      <select
+        [(ngModel)]="whsScope"
+        (ngModelChange)="onWhsScopeChange()"
+        aria-label="Lọc phiếu theo kho của tài khoản"
+      >
+        <option *ngFor="let s of whsScopes" [ngValue]="s.value">
+          {{ s.label }}
+        </option>
+      </select>
+    </div>
     <button
       *ngIf="!cartView"
       type="button"
