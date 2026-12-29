@@ -2,6 +2,7 @@ package com.mycompany.myapp.web.rest;
 
 import com.mycompany.myapp.config.ApplicationProperties;
 import java.net.URI;
+import javax.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.web.client.RestTemplateBuilder;
@@ -34,6 +35,9 @@ public class IntegrationProxyResource {
     private static final Logger log = LoggerFactory.getLogger(
         IntegrationProxyResource.class
     );
+
+    private static final String TEM_IN_INFO_PATH =
+        "/api/integrations/tem-in-info";
 
     private final ApplicationProperties.Integration config;
     private final RestTemplate restTemplate;
@@ -110,6 +114,34 @@ public class IntegrationProxyResource {
             .buildAndExpand(productionNo, version)
             .toUri();
         return get("qms/bom-details", uri, headers);
+    }
+
+    /** tem-in-info: phiếu OWTQ (SAP), Work Order, DNLNVL Planning — giữ nguyên đường dẫn con và tham số. */
+    @GetMapping(
+        {
+            "/tem-in-info/owtq",
+            "/tem-in-info/owtq/{docEntry}",
+            "/tem-in-info/work-orders/{woId}",
+            "/tem-in-info/planning-work-orders",
+            "/tem-in-info/dnlnvl/full",
+        }
+    )
+    public ResponseEntity<String> temInInfo(HttpServletRequest request) {
+        // Qua gateway URI có thêm tiền tố route nên chỉ lấy phần sau TEM_IN_INFO_PATH
+        String uri = request.getRequestURI();
+        String path = uri.substring(
+            uri.indexOf(TEM_IN_INFO_PATH) + TEM_IN_INFO_PATH.length()
+        );
+        String query = request.getQueryString();
+        return get(
+            "tem-in-info",
+            URI.create(
+                config.getTemInInfoUrl() +
+                path +
+                (query == null ? "" : "?" + query)
+            ),
+            new HttpHeaders()
+        );
     }
 
     /** Không ghi rõ Accept thì Planning có thể trả XML */

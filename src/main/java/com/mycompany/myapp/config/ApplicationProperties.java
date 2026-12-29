@@ -85,6 +85,10 @@ public class ApplicationProperties {
         private String qmsBomDetailsUrl =
             "http://192.168.68.110:9008/e-bom/api/integrations/qms/bom-details";
 
+        /** Service tem-in-info — OWTQ (SAP), Work Order, DNLNVL Planning */
+        private String temInInfoUrl =
+            "http://192.168.68.86:9090/tem-in-info/api";
+
         public String getKeycloakUsersUrl() {
             return keycloakUsersUrl;
         }
@@ -107,6 +111,14 @@ public class ApplicationProperties {
 
         public void setQmsBomDetailsUrl(String qmsBomDetailsUrl) {
             this.qmsBomDetailsUrl = qmsBomDetailsUrl;
+        }
+
+        public String getTemInInfoUrl() {
+            return temInInfoUrl;
+        }
+
+        public void setTemInInfoUrl(String temInInfoUrl) {
+            this.temInInfoUrl = temInInfoUrl;
         }
     }
 
