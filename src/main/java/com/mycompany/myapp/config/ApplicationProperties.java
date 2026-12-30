@@ -53,6 +53,15 @@ public class ApplicationProperties {
         /** Địa chỉ SSO quay về, đi qua gateway: .../gateway-local2/tem-in/login/oauth2/code/oidc */
         private String callbackUrl = "";
 
+        /** API trang chủ đổi mã một lần lấy token: POST {code} + header X-Internal-Key (trống = tắt) */
+        private String homepageExchangeUrl = "";
+
+        /** Khoá nội bộ thống nhất với trang chủ (đổi bằng biến môi trường HOMEPAGE_SSO_SECRET) */
+        private String homepageSecret = "";
+
+        /** FE nhận người dùng vào từ trang chủ */
+        private String homepageReturnUrl = "";
+
         public List<String> getOrigins() {
             return origins;
         }
@@ -67,6 +76,30 @@ public class ApplicationProperties {
 
         public void setCallbackUrl(String callbackUrl) {
             this.callbackUrl = callbackUrl;
+        }
+
+        public String getHomepageExchangeUrl() {
+            return homepageExchangeUrl;
+        }
+
+        public void setHomepageExchangeUrl(String homepageExchangeUrl) {
+            this.homepageExchangeUrl = homepageExchangeUrl;
+        }
+
+        public String getHomepageSecret() {
+            return homepageSecret;
+        }
+
+        public void setHomepageSecret(String homepageSecret) {
+            this.homepageSecret = homepageSecret;
+        }
+
+        public String getHomepageReturnUrl() {
+            return homepageReturnUrl;
+        }
+
+        public void setHomepageReturnUrl(String homepageReturnUrl) {
+            this.homepageReturnUrl = homepageReturnUrl;
         }
     }
 

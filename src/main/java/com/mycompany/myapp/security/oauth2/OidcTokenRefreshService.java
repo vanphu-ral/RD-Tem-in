@@ -38,6 +38,27 @@ public class OidcTokenRefreshService {
         this.restTemplate = restTemplate;
     }
 
+    /** Huỷ phiên SSO từ BE, trình duyệt không phải mở địa chỉ nội bộ của Keycloak. */
+    public void logout(String refreshToken) {
+        ClientRegistration registration =
+            clientRegistrationRepository.findByRegistrationId("oidc");
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("client_id", registration.getClientId());
+        if (StringUtils.hasText(registration.getClientSecret())) {
+            form.add("client_secret", registration.getClientSecret());
+        }
+        form.add("refresh_token", refreshToken.trim());
+        restTemplate.postForEntity(
+            registration.getProviderDetails().getIssuerUri() +
+            "/protocol/openid-connect/logout",
+            new HttpEntity<>(form, headers),
+            Void.class
+        );
+    }
+
     @SuppressWarnings("unchecked")
     public Map<String, Object> refresh(String refreshToken) {
         if (!StringUtils.hasText(refreshToken)) {
