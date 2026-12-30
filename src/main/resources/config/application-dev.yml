@@ -254,6 +254,8 @@ partner8:
 server:
   port: 8085
   forward-headers-strategy: framework
+  # Token SSO của user nhiều quyền vượt 8KB mặc định → Tomcat trả 400 cho mọi API
+  max-http-header-size: 64KB
 
 # ===================================================================
 # JHipster specific properties
@@ -291,8 +293,12 @@ jhipster:
 application:
   # FE Tem_in_public (HTTPS) đăng nhập SSO nội bộ qua BE này, gọi API qua gateway /gateway-local2/tem-in
   public-fe:
-    origins: https://localhost:4200,https://ral-imes-label.rangdong.com.vn:59007,https://ral-imes-qms-public.rangdong.com.vn:59010,https://ral-imes-wms.rangdong.com.vn:59010
+    origins: https://localhost:4200,https://ral-imes-label.rangdong.com.vn:59007,https://ral-imes-label.rangdong.com.vn:59010,https://ral-imes-qms-public.rangdong.com.vn:59010,https://ral-imes-wms.rangdong.com.vn:59010
     callback-url: https://ral-imes-gateway.rangdong.com.vn:59008/gateway-local2/tem-in/login/oauth2/code/oidc
+    # Icon WMS-Mes ở trang chủ → /api/auth/sso-callback?code=<mã một lần> → về FE đã đăng nhập
+    homepage-exchange-url: ${HOMEPAGE_SSO_EXCHANGE_URL:https://homepage-sys.rangdong.com.vn:9003/api/auth/sso-exchange}
+    homepage-secret: ${HOMEPAGE_SSO_SECRET:RD@2026}
+    homepage-return-url: https://ral-imes-wms.rangdong.com.vn:59010
   sap:
     goods-receipt-po-url: http://192.168.68.3:8082/api/PostGoodsReceiptPO
     # Gửi SAP qua gateway (GRPO) — trống: từ chối gửi
